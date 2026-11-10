@@ -7,7 +7,7 @@ import { applyCanvasEvent, resetCanvasForTests } from '../state/canvas';
 import { makeEntry } from '../test-fixtures';
 import { ASK_PLACEHOLDER } from './AskPopover';
 import { CanvasPanel } from './index';
-import { canMove, moveStep, toggleSkip } from './plan-edits';
+import { addStep, canMove, moveStep, newStepId, renameStep, toggleSkip } from './plan-edits';
 import { SESSION_ID, optionsSpec, optionsVisual, planSpec, planVisual } from './test-visuals';
 
 vi.mock('../state/live', () => ({ onServerEvent: () => () => {} }));
@@ -222,5 +222,109 @@ describe('OptionsView', () => {
     show(optionsVisual(), 'external');
     expect(screen.queryByRole('button', { name: /^Choose / })).toBeNull();
     expect(option('redis')).toBeInTheDocument();
+  });
+});
+
+describe('PlanView: the owner\'s own steps and keyboard focus', () => {
+  let restore = () => {};
+  beforeEach(() => resetCanvasForTests());
+  afterEach(() => restore());
+  const bar = () => screen.getByRole('group', { name: 'Unsent changes' });
+  const order = (phase: string) => [...screen.getByRole('region', { name: phase }).querySelectorAll<HTMLElement>('[data-step-id]')]
+    .map((el) => el.dataset.stepId);
+
+  it('after a move, focus stays on the same action of the moved step, across a phase too', async () => {
+    const api = acceptingApi();
+    restore = api.restore;
+    const user = show(planVisual());
+    const up = () => within(step('s3')).getByRole('button', { name: 'Move up' });
+    up().focus();
+    await user.keyboard('{Enter}');
+    expect(order('Foundation')).toEqual(['s1', 's2', 's3']);
+    expect(document.activeElement).toBe(up());
+    await user.keyboard('{Enter}');
+    expect(order('Foundation')).toEqual(['s1', 's3', 's2']);
+    expect(document.activeElement).toBe(up());
+    await user.keyboard('{Enter}');
+    expect(order('Foundation')[0]).toBe('s3');
+    // At the very top "Move up" is spent; focus goes to the way back down, not to the page.
+    expect(document.activeElement).toBe(within(step('s3')).getByRole('button', { name: 'Move down' }));
+  });
+
+  it('Add step between two steps puts a named todo step there and counts one unsent change', async () => {
+    const api = acceptingApi();
+    restore = api.restore;
+    const user = show(planVisual());
+    await user.click(screen.getByRole('button', { name: 'Add a step after Write the schema' }));
+    const field = screen.getByRole('textbox', { name: 'New step after Write the schema' });
+    expect(document.activeElement).toBe(field);
+    await user.type(field, 'Add a migration{Enter}');
+    const steps = [...screen.getByRole('region', { name: 'Foundation' }).querySelectorAll<HTMLElement>('[data-step-id]')];
+    expect(steps.map((el) => el.dataset.stepId?.replace(/^s_[0-9a-z]{4}$/, 'NEW'))).toEqual(['s1', 'NEW', 's2']);
+    expect(steps[1]).toHaveAttribute('data-status', 'todo');
+    expect(steps[1]).toHaveTextContent('Add a migration');
+    expect(bar()).toHaveTextContent('1 change not sent');
+    expect(bar()).toHaveTextContent('added step "Add a migration"');
+    const sent = (api.put.mock.calls[0]![1] as { spec: PlanSpec }).spec;
+    expect(sent.phases[0]!.steps[1]).toMatchObject({ title: 'Add a migration', status: 'todo' });
+    expect(sent.phases[0]!.steps[1]!.id).toMatch(/^s_[0-9a-z]{4}$/);
+  });
+
+  it('Add step at the end of a phase appends; Escape or an empty name adds nothing', async () => {
+    const api = acceptingApi();
+    restore = api.restore;
+    const user = show(planVisual());
+    const add = () => screen.getByRole('button', { name: 'Add a step at the end of Foundation' });
+    await user.click(add());
+    await user.keyboard('half a name{Escape}');
+    expect(api.put).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(add()));
+    await user.click(add());
+    await user.keyboard('   {Enter}');
+    expect(api.put).not.toHaveBeenCalled();
+    await user.click(add());
+    await user.keyboard('Backfill{Enter}');
+    expect(order('Foundation')).toHaveLength(3);
+    expect(screen.getByRole('region', { name: 'Foundation' })).toHaveTextContent('Backfill');
+  });
+
+  it('renames a step in place on double-click and on F2, as one unsent change; Escape keeps the title', async () => {
+    const api = acceptingApi();
+    restore = api.restore;
+    const user = show(planVisual());
+    const name = within(step('s3')).getByText(planSpec.phases[1]!.steps[0]!.title);
+    await user.dblClick(name);
+    const field = () => screen.getByRole('textbox', { name: /^Rename step/ }) as HTMLInputElement;
+    expect(field().value).toBe(planSpec.phases[1]!.steps[0]!.title);
+    await user.clear(field());
+    await user.type(field(), 'Ship behind a flag{Enter}');
+    expect(step('s3')).toHaveTextContent('Ship behind a flag');
+    expect(bar()).toHaveTextContent(/renamed step ".+" to "Ship behind a flag"/);
+
+    within(step('s2')).getByRole('button', { name: 'Skip this step' }).focus();
+    const before = step('s2').querySelector('.step__name')?.textContent;
+    await user.keyboard('{F2}');
+    await user.type(field(), ' and more{Escape}');
+    expect(step('s2').querySelector('.step__name')?.textContent).toBe(before);
+    expect(api.put).toHaveBeenCalledTimes(1);
+  });
+
+  it('a read-only plan offers neither', async () => {
+    const user = show(planVisual(), 'external');
+    expect(screen.queryByRole('button', { name: /^Add a step/ })).toBeNull();
+    await user.dblClick(step('s1').querySelector('.step__name')!);
+    expect(screen.queryByRole('textbox', { name: /^Rename step/ })).toBeNull();
+  });
+
+  it('plan-edits: addStep, renameStep and a fresh id that the plan does not use', () => {
+    const added = addStep(planSpec, 'p1', 1, { id: 's_new1', title: 'Between' });
+    expect(stepIds(added)[0]).toEqual(['s1', 's_new1', 's2']);
+    expect(added.phases[0]!.steps[1]).toEqual({ id: 's_new1', title: 'Between', status: 'todo' });
+    expect(stepIds(planSpec)[0]).toEqual(['s1', 's2']);
+    expect(renameStep(planSpec, 's2', 'Renamed').phases[0]!.steps[1]!.title).toBe('Renamed');
+    const taken = { phases: [{ id: 'p', title: 'P', steps: [{ id: 's_0000', title: 'x', status: 'todo' as const }] }] };
+    const rolls = [0, 0, 0.5];
+    expect(newStepId(taken, () => rolls.shift() ?? 0.9)).toBe('s_i000');
+    expect(newStepId(planSpec)).toMatch(/^s_[0-9a-z]{4}$/);
   });
 });

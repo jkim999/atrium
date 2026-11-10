@@ -252,3 +252,118 @@
   color: var(--text-2);
   font-size: var(--fs-sm);
 }
+
+/* ---------- The owner's own steps: a title field in place, and a point on the line to add one ---------- */
+
+.step__field {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+}
+
+.step-add {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--s-2);
+  min-height: 28px;
+  margin: 0 calc(var(--s-2) * -1);
+  padding: 0 var(--s-2);
+}
+
+.step-add .step__rail {
+  align-items: center;
+  padding-top: 0;
+}
+
+/* The line stops at the last step; the end-of-phase point hangs just below it. */
+.step-add:last-child .step__rail::before {
+  display: none;
+}
+
+.step-add__glyph {
+  position: relative;
+  border-radius: 50%;
+  background: var(--ground);
+  color: var(--text-3);
+}
+
+.step-add__button {
+  justify-self: start;
+  height: 24px;
+  padding: 0 var(--s-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+}
+
+.step-add__button:hover:not(:disabled) {
+  background: var(--ground-2);
+  color: var(--text);
+}
+
+.step-add__button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/*
+ * Between two steps the point sits on the line itself and takes no room, so
+ * nothing moves when it shows: it appears while the pointer is over the phase
+ * or it has focus, and is always there where there is no pointer to hover.
+ */
+.step-add[data-between] {
+  position: relative;
+  display: block;
+  min-height: 0;
+  height: 0;
+}
+
+.step-add__point {
+  position: absolute;
+  top: -9px;
+  left: calc(var(--s-2) + 12px - 9px);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: 50%;
+  background: var(--ground);
+  color: var(--text-2);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
+}
+
+.phase__steps:hover .step-add__point,
+.step-add__point:focus-visible {
+  opacity: 1;
+}
+
+.step-add__point:hover:not(:disabled) {
+  border-color: var(--text-2);
+  color: var(--text);
+}
+
+.step-add__point:disabled {
+  cursor: default;
+}
+
+.phase__steps:hover .step-add__point:disabled {
+  opacity: 0.4;
+}
+
+@media (hover: none) {
+  .step-add__point {
+    opacity: 1;
+  }
+}

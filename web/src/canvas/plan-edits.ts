@@ -61,3 +61,31 @@ export function moveStep(spec: PlanSpec, stepId: string, by: -1 | 1): PlanSpec {
     }),
   };
 }
+
+/** A fresh step id: `s_` and four base-36 characters, not one the plan already uses. */
+export function newStepId(spec: PlanSpec, random: () => number = Math.random): string {
+  const taken = new Set(spec.phases.flatMap((ph) => ph.steps.map((s) => s.id)));
+  for (;;) {
+    const id = `s_${Math.floor(random() * 36 ** 4).toString(36).padStart(4, '0')}`;
+    if (!taken.has(id)) return id;
+  }
+}
+
+/** Puts a new `todo` step into a phase at `index` (0 is the top; the phase's length is the end). */
+export function addStep(spec: PlanSpec, phaseId: string, index: number, step: { id: string; title: string }): PlanSpec {
+  const added: Step = { id: step.id, title: step.title, status: 'todo' };
+  return {
+    ...spec,
+    phases: spec.phases.map((ph) => (ph.id === phaseId
+      ? { ...ph, steps: [...ph.steps.slice(0, index), added, ...ph.steps.slice(index)] }
+      : ph)),
+  };
+}
+
+export function renameStep(spec: PlanSpec, stepId: string, title: string): PlanSpec {
+  return mapStep(spec, stepId, (s) => ({ ...s, title }));
+}
+
+export function stepCount(spec: PlanSpec): number {
+  return spec.phases.reduce((n, ph) => n + ph.steps.length, 0);
+}
