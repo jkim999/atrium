@@ -30,6 +30,8 @@ export const SummarySchema = z.object({
   decisions: z.array(z.string()),
   openQuestions: z.array(z.string()),
   stationLabels: z.record(z.string(), z.string()),
+  /** What the session cannot go on without, in the owner's terms; absent or empty when nothing is. */
+  needsYou: z.string().optional(),
   generatedAt: z.number(),
   coversThroughUuid: z.string(),
   model: z.string(),

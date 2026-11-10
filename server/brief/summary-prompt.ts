@@ -6,6 +6,7 @@ export const CAPS = {
   headline: 80,
   standing: 140,
   next: 140,
+  needsYou: 140,
   item: 140,
   items: 5,
   label: 40,
@@ -91,6 +92,7 @@ const INSTRUCTIONS = `Reply with exactly one JSON object and nothing else, with 
 - "headline": at most 80 characters. What this session is, as a noun phrase.
 - "standing": at most 140 characters. One sentence on where things stand right now. Lead with what needs the owner, if anything does.
 - "next": at most 140 characters. The single next step, and who takes it.
+- "needsYou": at most 140 characters. If the work cannot go on until the owner does something (answers a question, picks an option, approves, checks a result, supplies something), say what, starting with a verb. Otherwise an empty string. A finished task with only optional follow-ups is not waiting, and neither is a session that was cut off or failed.
 - "decisions": 0 to 5 short strings. Choices that were made and would be costly to forget.
 - "openQuestions": 0 to 5 short strings. Things waiting on the owner.
 - "stationLabels": an object mapping each station uuid listed above to a label of 2 to 6 words describing what that turn accomplished, not what was asked.
@@ -145,6 +147,7 @@ function parseFirstJson(text: string): unknown {
 }
 
 const ReplySchema = SummarySchema.pick({ headline: true, standing: true, next: true }).extend({
+  needsYou: z.string().nullish(),
   decisions: z.array(z.string()).default([]),
   openQuestions: z.array(z.string()).default([]),
   stationLabels: z.record(z.string(), z.string()).default({}),
@@ -167,6 +170,7 @@ export function parseReply(reply: string, stationUuids: ReadonlySet<string>): Su
   const headline = clip(r.headline, CAPS.headline);
   const standing = clip(r.standing, CAPS.standing);
   if (headline === '' || standing === '') return null;
+  const needsYou = clip(r.needsYou ?? '', CAPS.needsYou);
   const labels = Object.entries(r.stationLabels)
     .filter(([uuid]) => stationUuids.has(uuid))
     .map(([uuid, label]) => [uuid, clip(label, CAPS.label)] as const)
@@ -178,5 +182,6 @@ export function parseReply(reply: string, stationUuids: ReadonlySet<string>): Su
     decisions: tidyList(r.decisions),
     openQuestions: tidyList(r.openQuestions),
     stationLabels: Object.fromEntries(labels),
+    ...(needsYou !== '' && { needsYou }),
   };
 }

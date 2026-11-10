@@ -38,7 +38,7 @@ const summaryFor = (b: Brief): Summary => ({
 describe('deriveAttention — spec §6.2 rows', () => {
   it('rule table follows the spec order', () => {
     expect(ATTENTION_RULES.map((r) => r.attention)).toEqual([
-      'needs_you', 'failed', 'working', 'needs_you', 'working', 'needs_you', 'ready', 'quiet',
+      'needs_you', 'failed', 'working', 'needs_you', 'working', 'needs_you', 'needs_you', 'ready', 'quiet',
     ]);
   });
 
@@ -250,6 +250,39 @@ describe('a driver failure the hub reported', () => {
   it('a pending permission still outranks it', async () => {
     const brief = await briefOf('plain', { pending: { kind: 'permission', text: 'npm test' } });
     expect(derive(brief, { live: 'atrium', failed: 'boom' }).attention).toBe('needs_you');
+  });
+});
+
+describe('a summary that says the session waits on the owner', () => {
+  const done = () => transcript().human('build it').say('Built on a branch.').human('and review').say('Reviewed; two fixes made.');
+  const withNeed = (b: Brief, needsYou: string | undefined, covers = b.stations.at(-1)?.uuid ?? ''): Brief =>
+    ({ ...b, summary: { ...summaryFor(b), coversThroughUuid: covers, ...(needsYou !== undefined && { needsYou }) } });
+  const at = (b: Brief): number => b.stations.at(-1)?.endedAt ?? NOW;
+
+  it('raises a session the owner has already looked at, with the need as its sentence', () => {
+    const b = withNeed(briefFrom(done()), 'Choose: merge the branch, open a PR, or keep it.');
+    expect(b.stations.every((s) => s.seen)).toBe(true);
+    expect(derive(b, { now: at(b) + 60_000 })).toMatchObject({
+      attention: 'needs_you', standing: 'Choose: merge the branch, open a PR, or keep it.', standingSource: 'summary', standingAt: 123,
+    });
+  });
+
+  it('does not when nothing is needed, the summary is behind, the session is busy, or a week has passed', () => {
+    const b = briefFrom(done());
+    const now = at(b) + 60_000;
+    expect(derive(withNeed(b, undefined), { now }).attention).toBe('quiet');
+    expect(derive(withNeed(b, '  '), { now }).attention).toBe('quiet');
+    expect(derive(withNeed(b, 'Pick one.', b.stations[0]?.uuid), { now }).attention).toBe('quiet');
+    const busy = withNeed(briefFrom(done(), { live: { busy: true } }), 'Pick one.');
+    expect(derive(busy, { now, live: 'external', busy: true }).attention).toBe('working');
+    expect(derive(withNeed(b, 'Pick one.'), { now: at(b) + 8 * 24 * 60 * 60_000 })).toMatchObject({
+      attention: 'quiet', standing: 'Standing from summary',
+    });
+  });
+
+  it('does not for a turn that was interrupted', () => {
+    const cut = briefFrom(transcript().human('a').say('r').human('b').say('partial').interrupt());
+    expect(derive(withNeed(cut, 'Pick one.'), { now: at(cut) + 1000 }).attention).toBe('quiet');
   });
 });
 

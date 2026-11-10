@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { getRequestListener } from '@hono/node-server';
 import { homedir } from 'node:os';
+import { BackgroundSummaries } from './brief/background-summaries';
 import { Summarizer } from './brief/summarizer';
 import { appendCustomTitle } from './claude/rename';
 import { CANVAS_GUIDE } from './canvas/guide';
@@ -31,6 +32,8 @@ export type ServerOptions = Partial<Pick<AppDeps, 'webRoot' | 'dev' | 'rename' |
   driver?: AgentDriver;
   /** Runner hub tuning and canvas tools (Task 7 passes `toolsFor` / `systemAppend`). */
   run?: Partial<Omit<HubOptions, 'driver' | 'index' | 'state' | 'claudeHome'>>;
+  /** Summarise idle sessions the owner has not opened (on for the real process, off in tests). */
+  backgroundSummaries?: boolean;
 };
 
 export type RunningServer = {
@@ -108,6 +111,8 @@ export async function startServer(
   index.setHubView(runner);
   const sockets = createSockets(token, index);
   const summarizer = new Summarizer({ oneShot: (o) => driver.oneShot(o), state, index, sockets });
+  const background = new BackgroundSummaries({ index, state, summarizer: options.summarizer ?? summarizer });
+  if (options.backgroundSummaries === true) background.start();
 
   const server = createServer();
   let port: number;
@@ -140,6 +145,7 @@ export async function startServer(
   let closing: Promise<void> | null = null;
   const close = (): Promise<void> => {
     closing ??= (async () => {
+      background.stop();
       runner.shutdown();
       disconnectRunner();
       disconnect();
@@ -169,7 +175,7 @@ async function run(): Promise<void> {
   const config = loadConfig();
   let running: RunningServer;
   try {
-    running = await startServer(config);
+    running = await startServer(config, { backgroundSummaries: true });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE') {
       console.error(`Port ${config.port} is in use. Set ATRIUM_PORT.`);

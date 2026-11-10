@@ -57,7 +57,16 @@ export function BriefWaiting({ entry, brief, asked: call, open, onDecide, onGoTo
       </div>
     );
   }
-  if (!brief.pending) return null;
+  if (!brief.pending) {
+    // No request is open, but the summary says the work is stopped on the owner.
+    if (entry.attention !== 'needs_you' || entry.standingSource !== 'summary') return null;
+    return (
+      <div className="ses-brief__waiting ses-brief__waiting--here">
+        <p className="ses-brief-ask__where">Waiting on you</p>
+        <p className="ses-brief__request">{withCode(entry.standing)}</p>
+      </div>
+    );
+  }
   if (open.length > 0) {
     return (
       <div className="ses-brief__waiting ses-brief__waiting--here">

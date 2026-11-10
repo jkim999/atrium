@@ -33,6 +33,8 @@ export type AttentionRule = { attention: Attention; row: string; when: (c: Ctx) 
 
 export const STANDING_MAX = 140;
 export const PERMISSION_HINT_MS = 30_000;
+/** A summary's "needs you" stops raising a session after a week without activity: by then it is shelved. */
+export const NEEDS_YOU_FRESH_MS = 7 * 24 * 60 * 60_000;
 const ASK_TOOL = 'AskUserQuestion';
 
 // eslint-disable-next-line no-control-regex
@@ -107,6 +109,20 @@ export function inferredQuestion(c: Pick<Ctx, 'last'>): string | null {
 function pendingToolHint(c: Ctx): boolean {
   if (c.live !== 'external' || c.busy || c.lastToolPendingSince === undefined || c.lastToolName === ASK_TOOL) return false;
   return c.now - c.lastToolPendingSince > PERMISSION_HINT_MS;
+}
+
+/**
+ * What a summary says the session is waiting on the owner for. It counts only while the summary
+ * covers the last turn, that turn ran to its end, and the session has been active within a week.
+ * Unlike the unseen-turn rows it does not clear when looked at: looking is not answering.
+ */
+function summaryNeedsYou(c: Ctx): string | null {
+  const { summary } = c.brief;
+  const last = c.last;
+  const text = summary?.needsYou?.trim() ?? '';
+  if (summary === null || last === undefined || text === '') return null;
+  if (last.outcome !== 'done' || summary.coversThroughUuid !== last.uuid) return null;
+  return c.now - (last.endedAt ?? last.at) <= NEEDS_YOU_FRESH_MS ? text : null;
 }
 
 /** A recap counts only when written at or after the start of the last station. */
@@ -186,6 +202,13 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
     attention: 'working', row: 'Live terminal session, not busy, trailing tool call unanswered for over 30 s (hint)',
     when: pendingToolHint,
     standing: hintStanding,
+  },
+  {
+    attention: 'needs_you', row: 'Not busy, and a summary covering the last turn says the session waits on the owner',
+    when: (c) => !isBusy(c) && summaryNeedsYou(c) !== null,
+    standing: (c) => ({
+      standing: summaryNeedsYou(c) ?? '', standingSource: 'summary', standingAt: c.brief.summary?.generatedAt,
+    }),
   },
   {
     attention: 'needs_you', row: 'Not busy, last station unseen, last assistant text ends in a question',

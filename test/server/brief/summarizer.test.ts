@@ -39,6 +39,26 @@ async function brief(id: string): Promise<Brief> {
   return d.brief;
 }
 
+describe('needsYou in a reply', () => {
+  const reply = (needsYou: unknown): string => JSON.stringify({ headline: 'H', standing: 'S', next: 'N', needsYou });
+
+  it('is kept when the model names something, clipped to its cap', () => {
+    expect(parseReply(reply('Approve the plan.'), new Set())?.needsYou).toBe('Approve the plan.');
+    expect(parseReply(reply(`Choose ${'one of these '.repeat(30)}`), new Set())?.needsYou?.length).toBeLessThanOrEqual(140);
+  });
+
+  it('is absent when empty, null or missing', () => {
+    expect(parseReply(reply(''), new Set())).not.toHaveProperty('needsYou');
+    expect(parseReply(reply(null), new Set())).not.toHaveProperty('needsYou');
+    expect(parseReply(JSON.stringify({ headline: 'H', standing: 'S', next: 'N' }), new Set())).not.toHaveProperty('needsYou');
+  });
+
+  it('is asked for in the prompt', async () => {
+    s = await startTestServer();
+    expect(summaryPrompt(await brief(s.ids.plain))).toContain('"needsYou"');
+  });
+});
+
 describe('Summarizer', () => {
   it('saves, refreshes the entry and emits summary.ready', async () => {
     s = await startTestServer();
