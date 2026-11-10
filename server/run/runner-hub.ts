@@ -64,6 +64,8 @@ type Held = {
   interrupting: boolean;
   /** An "Interrupted" notice was already streamed for the current turn. */
   interruptShown: boolean;
+  /** Last time the session was opened, sent to, or changed state (for making room at the cap). */
+  lastUsed: number;
 };
 type Init = { promise: Promise<void>; resolve(): void; reject(err: Error): void };
 
@@ -194,10 +196,19 @@ export class RunnerHub extends EventEmitter {
     return entry;
   }
 
+  /**
+   * At the cap, close the least recently used driver that is idle with nothing waiting on the
+   * owner (it can be continued again at any time); refuse only when every held session is busy.
+   */
   private checkCap(): void {
-    if (this.held.size >= this.maxRunning) {
+    if (this.held.size < this.maxRunning) return;
+    const idle = [...this.held]
+      .filter(([id, h]) => !h.busy && this.broker.pendingFor(id).length === 0)
+      .sort(([, a], [, b]) => a.lastUsed - b.lastUsed)[0];
+    if (idle === undefined) {
       throw new RunError('too_many_running', `At most ${this.maxRunning} sessions can run in Atrium at once.`);
     }
+    this.dropHeld(idle[0], idle[1]);
   }
 
   private async otherLive(id: string): Promise<LiveProc | undefined> {
@@ -233,7 +244,7 @@ export class RunnerHub extends EventEmitter {
     this.inits.set(id, init);
     this.held.set(id, {
       session, busy: false, station: null, queued: new Map(), errorShown: false, idleTimer: null,
-      ran: false, interrupting: false, interruptShown: false,
+      ran: false, interrupting: false, interruptShown: false, lastUsed: Date.now(),
     });
     void this.pump(id, session);
     void this.refreshOwnPids().then(() => this.touch(id));
@@ -248,6 +259,7 @@ export class RunnerHub extends EventEmitter {
     const kind = text.trimStart().startsWith('[canvas]') ? 'canvas' : 'prompt';
     const item: TimelineItem = { type: 'user', id: uuid, stationUuid: uuid, at: Date.now(), text, kind };
     this.clearIdle(id);
+    this.update(id, { lastUsed: Date.now() });
     if (this.failures.delete(id)) this.touch(id);
     if (h.busy) {
       this.update(id, { queued: new Map([...h.queued, [uuid, item]]) });
@@ -318,6 +330,7 @@ export class RunnerHub extends EventEmitter {
   private stateChanged(id: string, state: 'running' | 'idle'): void {
     const h = this.held.get(id);
     if (h === undefined) return;
+    this.update(id, { lastUsed: Date.now() });
     if (state === 'running') {
       this.clearIdle(id);
       this.update(id, { busy: true, ran: true, errorShown: false, interruptShown: false });

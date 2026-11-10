@@ -69,6 +69,17 @@ describe('RunnerHub', () => {
     expect(streamedItems(events, ids.plain).at(-1)).toMatchObject({ text: 'Done: and then this' });
   });
 
+  it('at the cap, the least recently used idle session is closed to make room', async () => {
+    const h = makeHub({ maxRunning: 2 });
+    await h.continue(ids.plain);
+    await h.continue(ids.command);
+    await h.send(ids.command, 'go slow');
+    await h.continue(ids.compacted);
+    expect(h.has(ids.plain)).toBe(false);
+    expect(h.has(ids.command)).toBe(true);
+    expect(h.has(ids.compacted)).toBe(true);
+  });
+
   it('refuses send with also_open while another live pid holds the session', async () => {
     writeRegistryEntry(homes.claudeHome, { pid: process.pid, sessionId: ids.plain, cwd: '/work/alpha' });
     const h = makeHub();
@@ -86,9 +97,10 @@ describe('RunnerHub', () => {
     h2.shutdown();
   });
 
-  it('caps concurrently held sessions with too_many_running', async () => {
+  it('caps concurrently held sessions with too_many_running while every held one is busy', async () => {
     const h = makeHub({ maxRunning: 1 });
     await h.continue(ids.plain);
+    await h.send(ids.plain, 'go slow');
     expect(await code(h.continue(ids.command))).toBe('too_many_running');
     expect(await code(h.create({ cwd: homes.atriumHome, prompt: 'x' }))).toBe('too_many_running');
     expect(await code(h.fork(ids.plain))).toBe('too_many_running');
@@ -193,6 +205,7 @@ describe('also_open over HTTP', () => {
   it('beyond the cap -> 429 too_many_running', async () => {
     s = await startRunServer({ run: { maxRunning: 1 } });
     expect((await s.api(`/api/sessions/${s.ids.plain}/continue`, { body: {} })).status).toBe(200);
+    await s.api(`/api/sessions/${s.ids.plain}/messages`, { body: { text: 'go slow' } });
     const res = await s.api(`/api/sessions/${s.ids.command}/continue`, { body: {} });
     expect(res.status).toBe(429);
     expect(res.body.error.code).toBe('too_many_running');
