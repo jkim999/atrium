@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
 import { MAX_TAIL, type Brief, type SessionEntry, type Summary } from '../../shared/schema';
-import { truncateWords } from '../../shared/text';
+import { collapseWhitespace, truncateWords } from '../../shared/text';
 import { buildBrief } from '../brief/digest';
 import { deriveAttention } from '../brief/attention';
 import { toolSummary } from '../brief/timeline';
@@ -73,8 +73,14 @@ function toolHintOf(chain: RawEntry[]): ToolHint | null {
   return call === null ? null : { name: call.name, summary: toolSummary(call.name, call.input), at: call.at };
 }
 
-function titleOf(meta: TranscriptMeta, goal: string): string {
-  return meta.customTitle ?? meta.aiTitle ?? (goal === '' ? 'Untitled session' : truncateWords(goal, TITLE_MAX));
+/**
+ * A custom title, else Claude's own, else the saved summary's headline, else the goal.
+ * Sessions started in Atrium often have neither title, and several can share a first prompt.
+ */
+function titleOf(meta: TranscriptMeta, goal: string, summary: Summary | null): string {
+  const headline = collapseWhitespace(summary?.headline ?? '');
+  const derived = headline !== '' ? headline : goal;
+  return meta.customTitle ?? meta.aiTitle ?? (derived === '' ? 'Untitled session' : truncateWords(derived, TITLE_MAX));
 }
 
 /** Derive the brief and index entry for one session; null when it has no stations. */
@@ -108,7 +114,7 @@ export function buildSession(input: EntryInput): Built | null {
   const model = modelOf(chain);
   const entry: SessionEntry = {
     id: input.id,
-    title: titleOf(meta, brief.goal),
+    title: titleOf(meta, brief.goal, input.summary),
     cwd,
     project,
     ...(meta.branch !== undefined && meta.branch !== 'HEAD' && { branch: meta.branch }),

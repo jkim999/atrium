@@ -96,7 +96,11 @@ function factsOf(cut: StationCut): CutFacts {
   return { activity, toolCalls: tools.length, edits, lastText: texts.at(-1) ?? '', endedAt: times.at(-1) };
 }
 
-type OutcomeCtx = { isLast: boolean; live: BriefInput['live']; pending: Brief['pending']; asking: boolean };
+type OutcomeCtx = {
+  isLast: boolean; live: BriefInput['live']; pending: Brief['pending']; asking: boolean;
+  /** Not live anywhere, and the chain ends on a tool call that never got its result. */
+  cutOff: boolean;
+};
 
 /** Spec §6.1 outcome, first match. */
 function outcomeOf(cut: StationCut, ctx: OutcomeCtx): Outcome {
@@ -104,6 +108,7 @@ function outcomeOf(cut: StationCut, ctx: OutcomeCtx): Outcome {
   if (cut.apiError !== undefined) return 'error';
   if (ctx.isLast && (ctx.pending !== null || ctx.asking)) return 'waiting';
   if (ctx.isLast && ctx.live?.busy === true) return 'running';
+  if (ctx.isLast && ctx.cutOff) return 'interrupted';
   return 'done';
 }
 
@@ -208,7 +213,11 @@ export function buildBrief(input: BriefInput): Brief {
   const cuts = cutStations(input.chain);
   const derived = input.pending ?? chainQuestion(input.chain);
   const asking = input.pending === null && derived !== null;
-  const ctx = (i: number): OutcomeCtx => ({ isLast: i === cuts.length - 1, live: input.live, pending: input.pending, asking });
+  // Nothing is running it, yet its last tool call has no result: the turn was cut off mid-request.
+  const cutOff = input.live === null && trailingToolCall(input.chain) !== null;
+  const ctx = (i: number): OutcomeCtx => ({
+    isLast: i === cuts.length - 1, live: input.live, pending: input.pending, asking, cutOff,
+  });
   const seen = seenIndex(input, cuts);
   const stations = cuts.map((cut, i) => ({ ...toStation(cut, i, ctx(i), input.summary), seen: i <= seen }));
   const goalCut = cuts.find((c) => c.kind !== 'command') ?? cuts[0];

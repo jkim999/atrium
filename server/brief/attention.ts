@@ -109,6 +109,24 @@ function fallback(c: Ctx, fromSummary: (s: NonNullable<Brief['summary']>) => str
   return { standing: label, standingSource: 'label' };
 }
 
+/**
+ * A last turn that did not run to its end must say so, whatever a summary or recap
+ * written around it says: cut off with a tool call unanswered (nothing is running the
+ * session any more), or interrupted. Null when the last turn ended normally.
+ */
+function cutShort(c: Ctx): string | null {
+  if (c.last?.outcome !== 'interrupted') return null;
+  const waitingOn = c.live === 'none' && c.lastToolName !== undefined && c.lastToolName !== ASK_TOOL;
+  if (waitingOn) return `Cut off while waiting to run ${c.lastToolSummary ?? c.lastToolName ?? 'a tool'}`;
+  return `Interrupted — ${lastSaid(c)}`;
+}
+
+/** The last two rows: the cut-short sentence when there is one, else summary, recap or label. */
+function restingStanding(c: Ctx, fromSummary: (s: NonNullable<Brief['summary']>) => string, label: (c: Ctx) => string): Standing {
+  const short = cutShort(c);
+  return short === null ? fallback(c, fromSummary, label(c)) : { standing: short, standingSource: 'label' };
+}
+
 const stripApi = (s: string): string => s.replace(/^API Error:\s*/i, '');
 
 /** The error to quote: the transcript's own API error first, else the hub's driver failure. */
@@ -165,12 +183,12 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
   {
     attention: 'ready', row: 'Not busy, last station unseen',
     when: (c) => !isBusy(c) && lastUnseen(c),
-    standing: (c) => fallback(c, (s) => s.headline, `Finished — ${lastSaid(c)}`),
+    standing: (c) => restingStanding(c, (s) => s.headline, (x) => `Finished — ${lastSaid(x)}`),
   },
   {
     attention: 'quiet', row: 'Otherwise',
     when: () => true,
-    standing: (c) => fallback(c, (s) => s.standing, lastSaid(c)),
+    standing: (c) => restingStanding(c, (s) => s.standing, lastSaid),
   },
 ];
 

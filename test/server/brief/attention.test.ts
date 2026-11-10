@@ -244,3 +244,54 @@ describe('a driver failure the hub reported', () => {
     expect(derive(brief, { live: 'atrium', failed: 'boom' }).attention).toBe('needs_you');
   });
 });
+
+describe('a turn that was cut short reads as cut short', () => {
+  it('interrupted last station → "Interrupted — <what Claude last said>", source label, in quiet and ready', () => {
+    const b = transcript().human('take it slow please').say('Working through it carefully now. More to come.').interrupt();
+    expect(derive(briefFrom(b))).toEqual({
+      attention: 'quiet', standing: 'Interrupted — Working through it carefully now.', standingSource: 'label',
+    });
+    expect(derive(briefFrom(b, { originAtrium: true }))).toEqual({
+      attention: 'ready', standing: 'Interrupted — Working through it carefully now.', standingSource: 'label',
+    });
+  });
+
+  it('interrupted with no reply → the station label; a summary does not hide the interruption', () => {
+    const brief = briefFrom(transcript().human('rebuild the index').interrupt());
+    expect(derive(brief).standing).toBe('Interrupted — rebuild the index');
+    expect(derive({ ...brief, summary: summaryFor(brief) })).toMatchObject({
+      standing: 'Interrupted — rebuild the index', standingSource: 'label',
+    });
+  });
+
+  it('interrupted does not outrank the rows above it', () => {
+    const brief = briefFrom(transcript().human('go').say('On it.').interrupt(), { live: { busy: true } });
+    expect(derive(brief, { live: 'atrium', busy: true }).attention).toBe('working');
+    expect(derive(brief, { live: 'atrium', failed: 'boom' }).attention).toBe('failed');
+  });
+
+  it('not live, chain ends on an unanswered tool call → last station interrupted, "Cut off while waiting to run …"', () => {
+    const b = transcript().human('needs permission').say('Running the tests.').tool('Bash', { command: 'npm test' });
+    const brief = briefFrom(b);
+    expect(brief.stations.at(-1)?.outcome).toBe('interrupted');
+    const out = derive(brief, { lastToolPendingSince: NOW - 60_000, lastToolName: 'Bash', lastToolSummary: 'npm test' });
+    expect(out).toEqual({ attention: 'quiet', standing: 'Cut off while waiting to run npm test', standingSource: 'label' });
+    expect(derive(briefFrom(b, { originAtrium: true }), { lastToolName: 'Bash', lastToolSummary: 'npm test' }))
+      .toMatchObject({ attention: 'ready', standing: 'Cut off while waiting to run npm test' });
+  });
+
+  it('a live session with the same trailing call is not cut off', () => {
+    const b = transcript().human('go').tool('Bash', { command: 'make' });
+    expect(briefFrom(b, { live: { busy: true } }).stations.at(-1)?.outcome).toBe('running');
+    expect(briefFrom(b, { live: { busy: false } }).stations.at(-1)?.outcome).toBe('done');
+    const out = derive(briefFrom(b, { live: { busy: false } }), { live: 'external', lastToolName: 'Bash', lastToolSummary: 'make' });
+    expect(out.standing).not.toMatch(/^Cut off/);
+  });
+
+  it('an unanswered AskUserQuestion keeps its needs-you "Asked: …"', async () => {
+    const brief = await briefOf('asking');
+    expect(brief.stations.at(-1)?.outcome).toBe('waiting');
+    expect(derive(brief, { lastToolName: 'AskUserQuestion', lastToolSummary: 'AskUserQuestion' }))
+      .toMatchObject({ attention: 'needs_you', standing: 'Asked: Which database should it use?' });
+  });
+});
