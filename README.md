@@ -1,0 +1,132 @@
+# Atrium
+
+Atrium is a local web app where one person runs and oversees their Claude Code sessions.
+It does two things a terminal cannot:
+
+1. **Every session is re-enterable at a glance.** Each session is drawn as a line of
+   stations (one per turn), with the part you have not seen in amber, a standing sentence
+   saying where it is, and a brief: the goal, what happened since you left, what it is
+   waiting on. Returning is reading a picture, not a transcript.
+2. **Visuals are native to building.** Claude can put typed visuals (diagrams, plans,
+   option comparisons) on a canvas beside the conversation, and you answer through them:
+   select a node and ask, rename and send edits, choose an option, approve a plan.
+
+Atrium reads Claude Code's own transcripts under `~/.claude/projects`, so sessions started
+in the terminal appear in Atrium and sessions started in Atrium can be resumed in the
+terminal. Sessions Atrium did not start are read-only until you continue them here.
+
+## Run it
+
+```sh
+npm install
+npm start          # builds the web app, then serves it on http://127.0.0.1:4317
+```
+
+The server prints a launch link (`http://127.0.0.1:4317/?t=<token>`); open it. The token
+moves into session storage and leaves the address bar.
+
+```sh
+npm run demo       # a synthetic Claude home on the fake driver; no model is called
+```
+
+`npm run demo` writes the standard test sessions plus four invented ones (a session waiting
+on a question, one that failed, one finished with unseen turns, a long quiet one with a
+recap) into a fresh temp directory, prints that directory, and starts the server with
+`ATRIUM_DRIVER=fake`. Prompts the fake driver understands: `please ask permission`,
+`ask me a question`, `draw a diagram`, `make a plan`, `give me options`, `go slow`,
+`please fail`, `crash`; anything else replies `Done: <prompt>`.
+
+Other scripts: `npm run dev` (server with reload plus Vite on 5173), `npm run typecheck`,
+`npm test` (unit and integration, server and web), `npm run test:cov`, `npm run e2e`
+(Playwright on the fake driver, port 4399).
+
+`start`, `dev` and `demo` run Node with `--max-semi-space-size=2` (through `NODE_OPTIONS`),
+which roughly halves the server's resident memory with hundreds of sessions indexed.
+
+## Environment
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ATRIUM_PORT` | `4317` | Port on 127.0.0.1. If it is taken the server exits with a message. |
+| `ATRIUM_CLAUDE_HOME` | `~/.claude` | The Claude Code home whose transcripts and live registry are read. |
+| `ATRIUM_HOME` | `~/.atrium` | Atrium's own state: token, seen marks, pins, summaries, canvas visuals. |
+| `ATRIUM_DRIVER` | `sdk` | `sdk` runs sessions through the Claude Agent SDK; `fake` uses a scripted stand-in that calls no model. |
+
+Tests and the demo always point both homes at temp directories.
+
+## Security model
+
+- The server binds `127.0.0.1` only and rejects requests whose `Host` or `Origin` is not that loopback address and port (DNS rebinding).
+- A random 32-byte token in `ATRIUM_HOME/token` (mode 0600) is required on every `/api` call (`Authorization: Bearer`) and as the first WebSocket message; it is compared in constant time.
+- Every request body, transcript line, stored visual and tool input is validated with zod; session ids must be UUIDs before they touch a path, and a new session's directory must exist.
+- The page is served with `script-src 'self'` and no inline script; transcript and visual text is rendered as text or sanitised markdown, never as HTML.
+- Atrium adds no permissions of its own except auto-allowing its canvas tools; every other tool call goes through your Claude Code permission rules and your answers.
+
+## Verified
+
+Everything below was verified on the **fake driver** only (`server/run/fake-driver.ts`),
+which writes transcripts in the same shapes as the CLI and emits the same driver events.
+
+- Unit and integration: `npm run typecheck && npm test` — 680 tests (server: HTTP and
+  WebSocket against temp homes, runner hub, permissions, canvas store/tools/feedback,
+  summaries, index; web: components and stores against stubs).
+- Line coverage of `shared/` and `server/` (excluding `server/run/sdk-driver.ts` and
+  `server/main.ts`): 97% lines, 84% branches.
+- End to end (`npm run e2e`, Playwright, Chromium, reduced motion), passing three times in a
+  row with `--repeat-each=3`:
+  - the Network groups sessions with needs-you first and puts the count in the tab title; `j` and `Enter` open a session;
+  - a session with unseen turns shows "3 turns since you left", and its unseen chip is gone back home;
+  - a new session asks permission, Allow once lets the reply stream, and the line gains a station;
+  - a drawn diagram: select a node, ask, and a canvas chip and the fake's `Noted:` reply appear;
+  - renaming a node shows "1 change not sent"; Send puts a "renamed node" chip in the conversation;
+  - options: Choose marks the option chosen;
+  - a pending permission card survives a reload;
+  - the needs-you count in the title rises while a permission waits and falls when it is answered;
+  - a pass through Network, Session and Canvas logs no console errors and no CSP violations, and both font families load;
+  - the Network works by keyboard alone (`j`, `k`, `Enter`, `g h`).
+
+The real Claude Agent SDK path (`server/run/sdk-driver.ts`) has **not** been run against a
+model in the integration task. The coordinator's separate live runs on 2026-11-10 (model
+`claude-haiku-5-5`, four short real sessions, before integration) confirmed:
+
+- a new session with a chosen `sessionId`; the sent uuid equals the transcript's station uuid, with `origin.kind` human;
+- live item ids equal the ids derived from the transcript (thinking, tools, text), and text streams as deltas;
+- the canvas `draw_diagram` tool is available on turn 1, auto-allowed, and stores a visual;
+- a Bash permission request reaches the bridge with `description`, a string id and `allowAlways: true`;
+- `AskUserQuestion` reaches the bridge with its questions, and answering with `updatedInput: { ...input, answers }` works;
+- `resume` continues a session; `interrupt()` stops a foreground Bash call within about 100 ms; `close()` ends cleanly.
+
+Those runs also found four behaviours the fake did not model (`init` on every turn, a bare
+`idle` after resume, queued messages folded into the running turn, and a diagnostic error
+result after an interrupt). The hub now handles each and the fake driver models each; this
+is verified on the fake driver only. The coordinator will update this section after the
+full live check of the integrated product.
+
+## Not yet verified
+
+Against the real SDK, as built (the live check list from the runner task):
+
+1. A sent `SDKUserMessage` with `uuid` and `origin: {kind:'human'}` is written to the transcript with that same uuid and origin, and starts a station.
+2. `SDKAssistantMessage.message.id`, the tool_use ids and the API-error assistant `uuid` equal what the CLI writes to the transcript, so stream ids match `GET timeline`.
+3. Every assistant text block gets `content_block_start` and `text_delta` stream events before its `assistant` message, and the per-message text ordinals line up.
+4. When `system/init` arrives in streaming-input mode: before or after the first user message? This matters for `create` and for whether `fork` gets init within 5 s.
+5. `Options.sessionId` is honoured for a new session and for `resume` + `forkSession`. Also check when the fork's transcript file appears.
+6. `session_state_changed` is emitted without opt-in, and `idle` comes after queued turns. Also check whether `user_message_uuid` is present on stream/assistant messages.
+7. A message sent mid-turn becomes its own turn rather than being folded in, so that the pending item clears at the right time.
+8. `canUseTool` gets `mcpServer: {source:'sdk', name:'atrium'}` for canvas tools; if it does, they are auto-allowed. `requestId`, `title`, `suppressAlwaysAllowRule` and `suggestions` are populated.
+9. `query.interrupt()` aborts a parked `canUseTool` signal, and the CLI writes its interrupt marker.
+10. Omitting `session_id` on sent messages is accepted.
+11. `query.close()` ends the iterator without throwing. A killed child surfaces as an iterator throw or end, and stderr's last line is meaningful.
+12. `createSdkMcpServer` with `alwaysLoad: true` makes the `draw_*` tools available on turn 1.
+
+Also not verified: summaries from a real model (`oneShot` on the SDK), `PATCH title`
+through the SDK's `renameSession` on the real `~/.claude`, the SDK driver with a
+non-default `ATRIUM_CLAUDE_HOME` (it does not set `CLAUDE_CONFIG_DIR`), and the light
+colour scheme.
+
+## Not in this build
+
+Desktop packaging; letting terminal sessions draw on the canvas (a stdio MCP bridge); git
+worktree management and a diff review queue; multi-machine sync; notifications outside the
+browser tab; editing files in Atrium; Codex or other agent backends; free-form drawing on
+the canvas; exporting visuals.
