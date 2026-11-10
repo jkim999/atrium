@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import type { Stats } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { watch, type FSWatcher } from 'chokidar';
 import type { Attention, Brief, SessionEntry } from '../../shared/schema';
@@ -8,15 +9,17 @@ import { readRegistry, type LiveProc } from '../claude/registry';
 import type { RawEntry } from '../claude/transcript';
 import type { Config } from '../config';
 import type { AtriumState, StateChange } from '../store/state';
-import { buildSession, type Built, type LiveInfo, type ToolHint } from './entry';
-import { ReaderCache } from './readers';
+import { buildSession, type LiveInfo, type ToolHint } from './entry';
+import { createReader, readOnce, type Reader } from './readers';
 import { parseTranscriptPath, scanTranscripts, type TranscriptFile } from './scan';
 
 export const DEBOUNCE_MS = 150;
 export const INITIAL_SCAN = 50;
 export const REGISTRY_POLL_MS = 5000;
 export const RECENT_DIRS_MAX = 20;
-const SCAN_CONCURRENCY = 4;
+const SCAN_CONCURRENCY = 2;
+export const READ_CONCURRENCY = 2;
+export const DETAIL_LRU = 6;
 const HINT_MS = 30_000;
 const ATTENTION_ORDER: readonly Attention[] = ['needs_you', 'failed', 'working', 'ready', 'quiet'];
 
@@ -38,7 +41,35 @@ export type ListOptions = { programmatic: boolean; archived: boolean };
 export type IndexOptions = { now?: () => number; registryPollMs?: number };
 
 type Sig = { size: number; mtimeMs: number; inputs: string };
-type Slot = { file: TranscriptFile; sig: Sig | null; built: Built | null; announced: boolean };
+/** Everything kept per session: the entry and what is needed to recompute it. `brief` only while retained. */
+type Slot = {
+  file: TranscriptFile;
+  sig: Sig | null;
+  entry: SessionEntry | null;
+  tool: ToolHint | null;
+  brief: Brief | null;
+  announced: boolean;
+};
+type Retained = { reader: Reader; entries: number };
+
+/** Counts for tests and diagnostics: what the index is holding in memory. */
+export type IndexStats = { sessions: number; retainedReaders: number; retainedEntries: number; retainedBriefs: number };
+
+class Gate {
+  private active = 0;
+  private waiting: Array<() => void> = [];
+  constructor(private readonly limit: number) {}
+  async run<T>(job: () => Promise<T>): Promise<T> {
+    if (this.active >= this.limit) await new Promise<void>((resolve) => this.waiting.push(resolve));
+    this.active += 1;
+    try {
+      return await job();
+    } finally {
+      this.active -= 1;
+      this.waiting.shift()?.();
+    }
+  }
+}
 
 /**
  * The always-current list of sessions with attention state. Events:
@@ -48,7 +79,9 @@ type Slot = { file: TranscriptFile; sig: Sig | null; built: Built | null; announ
  */
 export class SessionIndex extends EventEmitter {
   private readonly slots = new Map<string, Slot>();
-  private readonly readers = new ReaderCache();
+  private readonly retained = new Map<string, Retained>();
+  private detailed: string[] = [];
+  private readonly gate = new Gate(READ_CONCURRENCY);
   private readonly locks = new Map<string, Promise<unknown>>();
   private readonly briefWatch = new Set<string>();
   private flushScheduled = false;
@@ -120,13 +153,13 @@ export class SessionIndex extends EventEmitter {
   list(opts: ListOptions): SessionEntry[] {
     const rank = (e: SessionEntry): number => ATTENTION_ORDER.indexOf(e.attention);
     return [...this.slots.values()]
-      .flatMap((s) => (s.built === null ? [] : [s.built.entry]))
+      .flatMap((s) => (s.entry === null ? [] : [s.entry]))
       .filter((e) => (opts.programmatic || e.origin !== 'programmatic') && (opts.archived || !e.archived))
       .sort((a, b) => rank(a) - rank(b) || b.updatedAt - a.updatedAt);
   }
 
   get(id: string): SessionEntry | null {
-    return this.slots.get(id)?.built?.entry ?? null;
+    return this.slots.get(id)?.entry ?? null;
   }
 
   /** Force a recompute now and return the fresh entry (use after changing state). */
@@ -135,12 +168,43 @@ export class SessionIndex extends EventEmitter {
   }
 
   async detail(id: string): Promise<SessionDetailData | null> {
-    const entry = await this.refreshId(id);
+    if (!this.slots.has(id)) return null;
+    this.markDetailed(id);
+    const needsBuild = this.slots.get(id)?.brief == null;
+    const entry = await this.refreshId(id, needsBuild);
     const slot = this.slots.get(id);
-    if (entry === null || slot?.built == null) return null;
-    const size = (await stat(slot.file.path)).size;
-    const { entries } = await this.readers.get(id, slot.file.path, size).read();
-    return { entry, brief: slot.built.brief, chain: activeChain(entries) };
+    const held = this.retained.get(id);
+    if (entry === null || slot?.brief == null || held === undefined) return null;
+    const { entries } = await held.reader.read();
+    return { entry, brief: slot.brief, chain: activeChain(entries) };
+  }
+
+  stats(): IndexStats {
+    const held = [...this.retained.values()];
+    return {
+      sessions: this.slots.size,
+      retainedReaders: held.length,
+      retainedEntries: held.reduce((n, r) => n + r.entries, 0),
+      retainedBriefs: [...this.slots.values()].filter((s) => s.brief !== null).length,
+    };
+  }
+
+  private isRetained(id: string): boolean {
+    return this.briefWatch.has(id) || this.detailed.includes(id);
+  }
+
+  private markDetailed(id: string): void {
+    this.detailed = [...this.detailed.filter((x) => x !== id), id];
+    const evicted = this.detailed.slice(0, Math.max(0, this.detailed.length - DETAIL_LRU));
+    this.detailed = this.detailed.slice(evicted.length);
+    evicted.forEach((x) => this.releaseIfFree(x));
+  }
+
+  private releaseIfFree(id: string): void {
+    if (this.isRetained(id)) return;
+    this.retained.delete(id);
+    const slot = this.slots.get(id);
+    if (slot?.brief) this.slots.set(id, { ...slot, brief: null });
   }
 
   recentDirs(): string[] {
@@ -150,10 +214,12 @@ export class SessionIndex extends EventEmitter {
 
   watchBrief(id: string): void {
     this.briefWatch.add(id);
+    if (this.slots.get(id)?.brief == null) void this.refreshId(id, true);
   }
 
   unwatchBrief(id: string): void {
     this.briefWatch.delete(id);
+    this.releaseIfFree(id);
   }
 
   // ---- scanning and watching ----
@@ -202,6 +268,9 @@ export class SessionIndex extends EventEmitter {
   private pollTick(): void {
     for (const slot of this.slots.values()) this.queued.add(slot.file.path);
     this.queueRegistry();
+    void scanTranscripts(projectsDir(this.config)).then((files) => {
+      for (const f of files) if (!this.slots.has(f.id)) this.queue(f.path);
+    });
   }
 
   private queueRegistry(): void {
@@ -248,7 +317,7 @@ export class SessionIndex extends EventEmitter {
       if (this.procKey(before, p.sessionId) !== this.procKey(this.procs, p.sessionId)) ids.add(p.sessionId);
     }
     for (const [id, slot] of this.slots) {
-      if (slot.built?.tool != null && slot.built.entry.live === 'external') ids.add(id);
+      if (slot.tool !== null && slot.entry?.live === 'external') ids.add(id);
     }
     await Promise.all([...ids].map((id) => this.refreshId(id)));
   }
@@ -302,7 +371,7 @@ export class SessionIndex extends EventEmitter {
   }
 
   private async compute(file: TranscriptFile, force: boolean): Promise<SessionEntry | null> {
-    const slot = this.slots.get(file.id) ?? { file, sig: null, built: null, announced: false };
+    const slot = this.slots.get(file.id) ?? { file, sig: null, entry: null, tool: null, brief: null, announced: false };
     let st;
     try {
       st = await stat(file.path);
@@ -310,12 +379,23 @@ export class SessionIndex extends EventEmitter {
       return this.drop(file.id, slot);
     }
     const live = this.liveOf(file.id);
-    const inputs = this.inputsKey(file.id, slot.built?.tool ?? null, live);
+    const inputs = this.inputsKey(file.id, slot.tool, live);
     const sig = slot.sig;
     if (!force && sig && sig.size === st.size && sig.mtimeMs === st.mtimeMs && sig.inputs === inputs) {
-      return slot.built?.entry ?? null;
+      return slot.entry;
     }
-    const read = await this.readers.get(file.id, file.path, st.size).read();
+    return this.gate.run(() => this.rebuild(file, slot, st, live));
+  }
+
+  private readerFor(id: string, path: string, size: number): Reader {
+    if (!this.isRetained(id)) return { read: () => readOnce(path, size) };
+    const held = this.retained.get(id)?.reader ?? createReader(path, size);
+    this.retained.set(id, { reader: held, entries: this.retained.get(id)?.entries ?? 0 });
+    return held;
+  }
+
+  private async rebuild(file: TranscriptFile, slot: Slot, st: Stats, live: LiveInfo): Promise<SessionEntry | null> {
+    const read = await this.readerFor(file.id, file.path, st.size).read();
     if (read.missing) return this.drop(file.id, slot);
     const built = buildSession({
       id: file.id,
@@ -333,34 +413,41 @@ export class SessionIndex extends EventEmitter {
       archived: this.state.isArchived(file.id),
       now: this.now(),
     });
+    const kept = this.isRetained(file.id);
+    const held = this.retained.get(file.id);
+    if (held !== undefined) this.retained.set(file.id, { ...held, entries: read.entries.length });
+    if (built === null) return this.drop(file.id, slot);
     const next: Slot = {
       file: { ...file, mtimeMs: st.mtimeMs },
-      sig: { size: st.size, mtimeMs: st.mtimeMs, inputs: this.inputsKey(file.id, built?.tool ?? null, live) },
-      built,
+      sig: { size: st.size, mtimeMs: st.mtimeMs, inputs: this.inputsKey(file.id, built.tool, live) },
+      entry: built.entry,
+      tool: built.tool,
+      brief: kept ? built.brief : null,
       announced: slot.announced,
     };
+    if (this.briefWatch.has(file.id)) this.emit('brief', { sessionId: file.id, brief: built.brief } satisfies BriefEvent);
     return this.publish(file.id, next);
   }
 
   private publish(id: string, slot: Slot): SessionEntry | null {
-    if (slot.built === null) return this.drop(id, slot);
+    if (slot.entry === null) return this.drop(id, slot);
     this.slots.set(id, { ...slot, announced: true });
-    this.changedBatch.set(id, slot.built.entry);
+    this.changedBatch.set(id, slot.entry);
     this.removedBatch.delete(id);
-    if (this.briefWatch.has(id)) this.emit('brief', { sessionId: id, brief: slot.built.brief } satisfies BriefEvent);
     this.scheduleFlush();
-    return slot.built.entry;
+    return slot.entry;
   }
 
   private drop(id: string, slot: Slot): null {
-    this.readers.delete(id);
+    this.retained.delete(id);
     if (slot.announced) {
       this.changedBatch.delete(id);
       this.removedBatch.add(id);
       this.scheduleFlush();
+      this.slots.delete(id);
+    } else {
+      this.slots.set(id, { file: slot.file, sig: null, entry: null, tool: null, brief: null, announced: false });
     }
-    if (slot.announced) this.slots.delete(id);
-    else this.slots.set(id, { file: slot.file, sig: null, built: null, announced: false });
     return null;
   }
 

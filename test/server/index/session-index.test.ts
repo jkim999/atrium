@@ -322,3 +322,49 @@ describe('detail and recentDirs', () => {
     expect(new Set(dirs).size).toBe(20);
   });
 });
+
+describe('memory', () => {
+  it('keeps no readers, entries or briefs for sessions nobody watches or details', async () => {
+    for (let i = 0; i < 12; i += 1) {
+      const id = `abcdef01-0000-4000-8000-${String(i).padStart(12, '0')}`;
+      transcript().human(`task ${i}`).say('ok').write(homes.claudeHome, id);
+    }
+    await index.start();
+    await index.whenScanned();
+    expect(index.stats()).toMatchObject({ sessions: 12, retainedReaders: 0, retainedEntries: 0, retainedBriefs: 0 });
+  });
+
+  it('retains only watched and recently detailed sessions (LRU of 6)', async () => {
+    const ids = Array.from({ length: 9 }, (_, i) => `abcdef01-0000-4000-8000-${String(i).padStart(12, '0')}`);
+    ids.forEach((id, i) => transcript().human(`task ${i}`).say('ok').write(homes.claudeHome, id));
+    await index.start();
+    for (const id of ids) await index.detail(id);
+    expect(index.stats().retainedReaders).toBe(6);
+    expect(index.stats().retainedBriefs).toBe(6);
+    index.watchBrief(ids[0] as string);
+    await until(() => index.stats().retainedReaders === 7);
+    index.unwatchBrief(ids[0] as string);
+    expect(index.stats().retainedReaders).toBe(6);
+    expect(index.stats().retainedEntries).toBeGreaterThan(0);
+  });
+
+  it('updates the entry of a non-retained session when its file changes', async () => {
+    const b = transcript().human('one').say('a');
+    const path = b.write(homes.claudeHome, ID_A);
+    await index.start();
+    const before = index.get(ID_A)?.stationCount ?? 0;
+    const had = b.lines(ID_A).length;
+    b.human('two').say('b');
+    appendFileSync(path, b.lines(ID_A).slice(had).join('\n') + '\n');
+    await until(() => (index.get(ID_A)?.stationCount ?? 0) > before);
+    expect(index.stats()).toMatchObject({ retainedReaders: 0, retainedEntries: 0 });
+  });
+
+  it('detail still returns the full chain', async () => {
+    transcript().human('one').say('a').human('two').say('b').write(homes.claudeHome, ID_A);
+    await index.start();
+    const d = await index.detail(ID_A);
+    expect(d?.chain).toHaveLength(4);
+    expect((await index.detail(ID_A))?.chain).toHaveLength(4);
+  });
+});

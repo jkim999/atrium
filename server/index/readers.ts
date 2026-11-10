@@ -93,6 +93,111 @@ export class TailReader implements Reader {
   }
 }
 
+const CHUNK = 64 * 1024;
+const pool: Buffer[] = [];
+
+type Block = Record<string, unknown>;
+
+function slimBlock(b: unknown): unknown {
+  if (typeof b !== 'object' || b === null) return b;
+  const block = b as Block;
+  if (block.type === 'tool_result') return { type: 'tool_result', tool_use_id: block.tool_use_id, is_error: block.is_error, content: '' };
+  if (block.type === 'thinking') return { type: 'thinking' };
+  return b;
+}
+
+/**
+ * The brief needs a tool result only for its id and error flag, and never reads
+ * thinking text or the top-level `toolUseResult` payload. The index drops those
+ * bulky parts from entries it does not retain; retained readers keep everything.
+ */
+export function slimEntry(e: RawEntry): RawEntry {
+  const { toolUseResult: _dropped, ...rest } = e;
+  const message = rest.message as { content?: unknown } | undefined;
+  if (message === undefined || !Array.isArray(message.content)) return rest as RawEntry;
+  return { ...rest, message: { ...message, content: message.content.map(slimBlock) } } as RawEntry;
+}
+
+function lineEntries(text: string): { entries: RawEntry[]; bad: number } {
+  const entries: RawEntry[] = [];
+  let bad = 0;
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue;
+    const parsed = parseLine(line);
+    if (parsed === 'bad') bad += 1;
+    else if (parsed !== 'skip') entries.push(parsed.linkOnly === true ? parsed : slimEntry(parsed));
+  }
+  return { entries, bad };
+}
+
+function completeJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * One-shot full read for sessions the index does not retain. Streams the file
+ * through a pooled, reused 1 MB buffer (fresh buffers per read were what kept the
+ * process RSS high after the entries were released). Files above BIG_FILE_BYTES
+ * are read from their last TAIL_BYTES only. The caller owns the returned entries.
+ */
+export async function readOnce(path: string, size?: number): Promise<ReadResult> {
+  let handle;
+  try {
+    handle = await open(path, 'r');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return { entries: [], unreadable: 0, changed: false, missing: true };
+    throw err;
+  }
+  const buf = pool.pop() ?? Buffer.allocUnsafe(CHUNK);
+  try {
+    const total = size ?? (await handle.stat()).size;
+    let pos = total > BIG_FILE_BYTES ? total - TAIL_BYTES : 0;
+    let skipFirst = pos > 0;
+    let parts: Buffer[] = [];
+    const entries: RawEntry[] = [];
+    let unreadable = 0;
+    while (pos < total) {
+      const { bytesRead } = await handle.read(buf, 0, Math.min(CHUNK, total - pos), pos);
+      if (bytesRead === 0) break;
+      pos += bytesRead;
+      const chunk = buf.subarray(0, bytesRead);
+      const nl = chunk.lastIndexOf(0x0a);
+      if (nl === -1) {
+        parts.push(Buffer.from(chunk));
+        continue;
+      }
+      // Join a long line once, when its newline arrives, instead of re-copying per chunk.
+      const complete = Buffer.concat([...parts, chunk.subarray(0, nl + 1)]);
+      parts = nl + 1 < chunk.length ? [Buffer.from(chunk.subarray(nl + 1))] : [];
+      let text = complete.toString('utf8');
+      if (skipFirst) {
+        const first = text.indexOf('\n');
+        if (first === -1) continue;
+        text = text.slice(first + 1);
+        skipFirst = false;
+      }
+      const got = lineEntries(text);
+      for (const e of got.entries) entries.push(e);
+      unreadable += got.bad;
+    }
+    const tail = skipFirst ? '' : Buffer.concat(parts).toString('utf8');
+    if (tail.trim() !== '' && completeJson(tail)) {
+      const got = lineEntries(tail);
+      entries.push(...got.entries);
+      unreadable += got.bad;
+    }
+    return { entries, unreadable, changed: true, missing: false };
+  } finally {
+    pool.push(buf);
+    await handle.close();
+  }
+}
+
 /** A tail reader for huge files, the plain incremental reader otherwise. */
 export function createReader(path: string, size: number): Reader {
   return size > BIG_FILE_BYTES ? new TailReader(path) : new TranscriptReader(path);
