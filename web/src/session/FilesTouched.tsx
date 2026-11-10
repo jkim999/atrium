@@ -1,4 +1,5 @@
 import type { Brief } from '@shared/schema';
+import { Stamp } from './Stamp';
 import { baseName, dirName, plural, relativePath } from './format';
 
 export type FilesTouchedProps = { files: Brief['files']; cwd: string };
@@ -20,17 +21,17 @@ function byDirectory(files: Brief['files'], cwd: string): Group[] {
 /** Files the session edited, grouped by directory, with how many times each was edited. */
 export function FilesTouched({ files, cwd }: FilesTouchedProps) {
   return (
-    <section className="brief__section">
-      <h3 className="brief__label">{files.length === 0 ? 'Files touched' : `Files touched · ${files.length}`}</h3>
-      {files.length === 0 && <p className="brief__quiet">No files edited yet.</p>}
+    <section className="ses-brief__section">
+      <Stamp as="h3" className="ses-brief__label" parts={files.length === 0 ? ['Files touched'] : ['Files touched', files.length]} />
+      {files.length === 0 && <p className="ses-brief__quiet">No files edited yet.</p>}
       {byDirectory(files, cwd).map((group) => (
-        <div key={group.dir} className="files" role="group" aria-label={group.dir}>
-          <p className="files__dir" aria-hidden="true">{group.dir}</p>
+        <div key={group.dir} className="ses-files" role="group" aria-label={group.dir}>
+          <p className="ses-files__dir" aria-hidden="true">{group.dir}</p>
           <ul>
             {group.files.map((file) => (
-              <li key={file.path} className="files__file">
-                <span className="files__name truncate" title={file.path}>{file.name}</span>
-                <span className="files__edits">{plural(file.edits, 'edit')}</span>
+              <li key={file.path} className="ses-files__file">
+                <span className="ses-files__name truncate" title={file.path}>{file.name}</span>
+                <span className="ses-files__edits">{plural(file.edits, 'edit')}</span>
               </li>
             ))}
           </ul>

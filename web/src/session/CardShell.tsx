@@ -38,16 +38,17 @@ export type CardShellProps = {
 export function CardShell({ title, kind, error, children }: CardShellProps) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
-    ref.current?.focus({ preventScroll: false });
+    // The first open card takes focus; a later one does not pull it away from a card being answered.
+    if (!document.activeElement?.closest('.ses-card')) ref.current?.focus();
   }, []);
   return (
-    <section ref={ref} className="card" data-kind={kind} role="group" aria-label={title} tabIndex={-1}>
-      <header className="card__head">
+    <section ref={ref} className="ses-card" data-kind={kind} role="group" aria-label={title} tabIndex={-1}>
+      <header className="ses-card__head">
         <StationGlyph outcome="waiting" />
-        <h3 className="card__title">{title}</h3>
+        <h3 className="ses-card__title">{title}</h3>
       </header>
       {children}
-      {error && <p className="card__error" role="alert">{error}</p>}
+      {error && <p className="ses-card__error" role="alert">{error}</p>}
     </section>
   );
 }
@@ -64,12 +65,12 @@ export type ResolvedRecordProps = { request: PermissionRequest; outcome: Resolut
 export function ResolvedRecord({ request, outcome }: ResolvedRecordProps) {
   const subject = request.kind === 'tool' ? request.toolName : (request.title ?? request.toolName);
   return (
-    <p className="card-record" data-resolved={outcome} data-kind={request.kind}>
+    <p className="ses-card-record" data-resolved={outcome} data-kind={request.kind}>
       <StationGlyph outcome={outcome === 'cancelled' ? 'interrupted' : 'done'} />
-      <span className="card-record__outcome">{WORDS[request.kind][outcome]}</span>
-      <span className="card-record__subject">{subject}</span>
-      <span className="card-record__summary truncate">{request.inputSummary}</span>
-      {outcome === 'cancelled' && <span className="card-record__why">the turn ended first</span>}
+      <span className="ses-card-record__outcome">{WORDS[request.kind][outcome]}</span>
+      <span className="ses-card-record__subject">{subject}</span>
+      <span className="ses-card-record__summary truncate">{request.inputSummary}</span>
+      {outcome === 'cancelled' && <span className="ses-card-record__why">the turn ended first</span>}
     </p>
   );
 }

@@ -1,6 +1,6 @@
 /* Cards: a point on the line where the owner is needed. Amber line above, no box. */
 
-.cards {
+.ses-cards {
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
@@ -8,7 +8,7 @@
   padding-left: var(--s-5);
 }
 
-.card {
+.ses-card {
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
@@ -18,48 +18,48 @@
   scroll-margin: var(--s-4);
 }
 
-.card:focus-visible {
+.ses-card:focus-visible {
   border-radius: 0;
 }
 
-.card__head {
+.ses-card__head {
   display: flex;
   gap: var(--s-2);
   align-items: center;
 }
 
-.card__title {
+.ses-card__title {
   font-size: var(--fs-lg);
   overflow-wrap: anywhere;
 }
 
-.card__text {
+.ses-card__text {
   max-width: 65ch;
   color: var(--text-2);
 }
 
-.card__summary {
+.ses-card__summary {
   display: flex;
   gap: var(--s-2);
   align-items: baseline;
   min-width: 0;
 }
 
-.card__summary code {
+.ses-card__summary code {
   padding: 2px 6px;
   border-radius: var(--radius);
   background: var(--ground-3);
   overflow-wrap: anywhere;
 }
 
-.card__tool {
+.ses-card__tool {
   flex: none;
   color: var(--text-3);
   font-family: var(--mono);
   font-size: var(--fs-sm);
 }
 
-.card__pre {
+.ses-card__pre {
   max-height: 280px;
   padding: var(--s-2) var(--s-3);
   overflow: auto;
@@ -71,21 +71,21 @@
   overflow-wrap: anywhere;
 }
 
-.card__plan {
+.ses-card__plan {
   max-height: 50vh;
   padding: var(--s-3) var(--s-2) var(--s-3) 0;
   overflow: auto;
   border-block: 1px solid var(--rule);
 }
 
-.card__actions {
+.ses-card__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-2);
   align-items: center;
 }
 
-.card__deny {
+.ses-card__deny {
   display: flex;
   flex: 1;
   gap: var(--s-2);
@@ -93,16 +93,16 @@
   padding-left: var(--s-3);
 }
 
-.card__deny .field {
+.ses-card__deny .ses-field {
   flex: 1;
 }
 
-.card__hint {
+.ses-card__hint {
   color: var(--text-3);
   font-size: var(--fs-sm);
 }
 
-.card__error {
+.ses-card__error {
   padding: var(--s-1) var(--s-2);
   border-radius: var(--radius);
   background: var(--scarlet-wash);
@@ -110,7 +110,7 @@
 }
 
 /* What remains once settled. */
-.card-record {
+.ses-card-record {
   display: flex;
   gap: var(--s-2);
   align-items: center;
@@ -120,24 +120,24 @@
   font-size: var(--fs-sm);
 }
 
-.card-record__outcome {
+.ses-card-record__outcome {
   flex: none;
   color: var(--text-2);
   font-weight: var(--fw-medium);
 }
 
-.card-record__subject,
-.card-record__summary {
+.ses-card-record__subject,
+.ses-card-record__summary {
   font-family: var(--mono);
 }
 
-.card-record__subject,
-.card-record__why {
+.ses-card-record__subject,
+.ses-card-record__why {
   flex: none;
 }
 
 /* Questions */
-.question {
+.ses-question {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -147,13 +147,13 @@
   border: 0;
 }
 
-.question__legend {
+.ses-question__legend {
   margin-bottom: var(--s-1);
   padding: 0;
   font-weight: var(--fw-medium);
 }
 
-.question__header {
+.ses-question__header {
   margin-right: var(--s-2);
   padding: 0 4px;
   border: 1px solid var(--rule-strong);
@@ -164,7 +164,7 @@
   font-weight: var(--fw);
 }
 
-.choice {
+.ses-choice {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0 var(--s-2);
@@ -174,40 +174,40 @@
   cursor: pointer;
 }
 
-.choice:hover {
+.ses-choice:hover {
   background: var(--ground-3);
 }
 
-.choice input[type='radio'],
-.choice input[type='checkbox'] {
+.ses-choice input[type='radio'],
+.ses-choice input[type='checkbox'] {
   width: 14px;
   height: 14px;
   margin: 0;
 }
 
-.choice__detail {
+.ses-choice__detail {
   grid-column: 2;
   color: var(--text-2);
   font-size: var(--fs-sm);
 }
 
-.choice__other {
+.ses-choice__other {
   grid-column: 2;
   max-width: 360px;
   margin-top: var(--s-1);
 }
 
-.question:disabled .choice {
+.ses-question:disabled .ses-choice {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
 @media (max-width: 860px) {
-  .cards {
+  .ses-cards {
     padding-left: 0;
   }
 
-  .card__deny {
+  .ses-card__deny {
     flex-basis: 100%;
     padding-left: 0;
   }

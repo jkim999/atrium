@@ -41,14 +41,14 @@ export function Header(props: HeaderProps) {
   };
 
   return (
-    <header className="session-head">
-      <Link className="session-head__home" to="/" aria-label="Back to the Network" title="Back to the Network (g h)">
+    <header className="ses-head">
+      <Link className="ses-head__home" to="/" aria-label="Back to the Network" title="Back to the Network (g h)">
         <ArrowLeft size={16} aria-hidden="true" />
       </Link>
       <TitleBlock entry={entry} renaming={renaming} onRenaming={startRenaming} onRename={rename} error={error} now={now} />
-      <div className="session-head__line">
+      <div className="ses-head__line">
         {stations.length === 0 ? (
-          <p className="session-head__empty">No turns yet.</p>
+          <p className="ses-head__empty">No turns yet.</p>
         ) : (
           <Line
             marks={stations}
@@ -62,7 +62,7 @@ export function Header(props: HeaderProps) {
           />
         )}
       </div>
-      <div className="session-head__tools">
+      <div className="ses-head__tools">
         <HeaderMenu
           entry={entry}
           onRename={() => startRenaming(true)}

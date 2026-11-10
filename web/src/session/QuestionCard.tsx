@@ -28,13 +28,13 @@ function QuestionField({ question, answer, onChange, disabled }: FieldProps) {
   const pickOther = () =>
     onChange(question.multiSelect ? { ...answer, other: !answer.other } : { ...answer, picked: [], other: true });
   return (
-    <fieldset className="question" disabled={disabled}>
-      <legend className="question__legend">
-        {question.header && <span className="question__header">{question.header}</span>}
+    <fieldset className="ses-question" disabled={disabled}>
+      <legend className="ses-question__legend">
+        {question.header && <span className="ses-question__header">{question.header}</span>}
         {question.question}
       </legend>
       {question.options.map((option) => (
-        <label key={option.label} className="choice">
+        <label key={option.label} className="ses-choice">
           <input
             type={type}
             name={name}
@@ -42,15 +42,15 @@ function QuestionField({ question, answer, onChange, disabled }: FieldProps) {
             checked={answer.picked.includes(option.label)}
             onChange={() => onChange(toggle(answer, option.label, question.multiSelect))}
           />
-          <span className="choice__label">{option.label}</span>
-          {option.description && <span className="choice__detail">{option.description}</span>}
+          <span className="ses-choice__label">{option.label}</span>
+          {option.description && <span className="ses-choice__detail">{option.description}</span>}
         </label>
       ))}
-      <label className="choice">
+      <label className="ses-choice">
         <input type={type} name={name} aria-label="Other" checked={answer.other} onChange={pickOther} />
-        <span className="choice__label">Other</span>
+        <span className="ses-choice__label">Other</span>
         <input
-          className="field choice__other"
+          className="ses-field ses-choice__other"
           type="text"
           aria-label="Other answer"
           placeholder="Type your own answer"
@@ -77,7 +77,7 @@ export function QuestionCard({ request, onDecide }: CardProps) {
     });
   return (
     <CardShell title={request.title ?? 'Claude has a question'} kind="question" error={error}>
-      {questions.length === 0 && <p className="card__text">{request.inputSummary}</p>}
+      {questions.length === 0 && <p className="ses-card__text">{request.inputSummary}</p>}
       {questions.map((question) => (
         <QuestionField
           key={question.question}
@@ -87,14 +87,14 @@ export function QuestionCard({ request, onDecide }: CardProps) {
           onChange={(answer) => setAnswers({ ...answers, [question.question]: answer })}
         />
       ))}
-      <div className="card__actions">
+      <div className="ses-card__actions">
         <Button variant="primary" loading={busy === 'allow'} disabled={!complete || (busy !== null && busy !== 'allow')} onClick={submit}>
           Submit answers
         </Button>
         <Button variant="quiet" loading={busy === 'deny'} disabled={busy !== null && busy !== 'deny'} onClick={() => run('deny', { decision: 'deny' })}>
           Dismiss
         </Button>
-        {!complete && questions.length > 1 && <span className="card__hint">Answer every question to submit.</span>}
+        {!complete && questions.length > 1 && <span className="ses-card__hint">Answer every question to submit.</span>}
       </div>
     </CardShell>
   );

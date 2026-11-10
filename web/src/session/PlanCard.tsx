@@ -16,16 +16,16 @@ export function PlanCard({ request, onDecide }: CardProps) {
   const keep = () => run('deny', note.trim() ? { decision: 'deny', note: note.trim() } : { decision: 'deny' });
   return (
     <CardShell title={request.title ?? 'Claude proposes a plan'} kind="plan" error={error}>
-      <div className="card__plan" tabIndex={0}>
+      <div className="ses-card__plan" tabIndex={0}>
         <Markdown text={planText(request.input)} />
       </div>
-      <div className="card__actions">
+      <div className="ses-card__actions">
         <Button variant="primary" loading={busy === 'allow'} disabled={busy !== null && busy !== 'allow'} onClick={() => run('allow', { decision: 'allow' })}>
           Approve
         </Button>
-        <span className="card__deny">
+        <span className="ses-card__deny">
           <input
-            className="field"
+            className="ses-field"
             type="text"
             aria-label="What should change"
             placeholder="What should change (optional)"

@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
 import { Skeleton } from '../ui/Skeleton';
+import { Stamp } from './Stamp';
 import { ago } from './format';
 
 export type SummaryBlockProps = {
@@ -18,8 +19,8 @@ export type SummaryBlockProps = {
 function List({ title, items }: { title: string; items: string[] }) {
   if (items.length === 0) return null;
   return (
-    <div className="summary__list">
-      <h3 className="brief__label">{title}</h3>
+    <div className="ses-summary__list">
+      <h3 className="ses-brief__label">{title}</h3>
       <ul>
         {items.map((item) => <li key={item}>{item}</li>)}
       </ul>
@@ -30,24 +31,24 @@ function List({ title, items }: { title: string; items: string[] }) {
 function Written({ summary, state, onRefresh, now }: Pick<SummaryBlockProps, 'state' | 'onRefresh' | 'now'> & { summary: NonNullable<Brief['summary']> }) {
   return (
     <>
-      <div className="summary__meta">
+      <div className="ses-summary__meta">
         {/* Model-written text is always marked as such, with its age (PRODUCT.md: derived, never asserted). */}
-        <p className="brief__label">{`Summary · ${summary.model} · ${ago(summary.generatedAt, now)}`}</p>
+        <Stamp className="ses-brief__label" parts={['Summary', summary.model, ago(summary.generatedAt, now)]} />
         <IconButton label="Refresh summary" size="sm" disabled={state === 'pending'} onClick={onRefresh}>
           <RefreshCw size={14} aria-hidden="true" />
         </IconButton>
       </div>
-      <h2 className="summary__headline">{summary.headline}</h2>
-      {summary.standing && <p className="summary__standing">{summary.standing}</p>}
+      <h2 className="ses-summary__headline">{summary.headline}</h2>
+      {summary.standing && <p className="ses-summary__standing">{summary.standing}</p>}
       {summary.next && (
-        <div className="summary__list">
-          <h3 className="brief__label">Next</h3>
+        <div className="ses-summary__list">
+          <h3 className="ses-brief__label">Next</h3>
           <p>{summary.next}</p>
         </div>
       )}
       <List title="Decisions" items={summary.decisions} />
       <List title="Open questions" items={summary.openQuestions} />
-      {state === 'pending' && <p className="brief__quiet" role="status">Writing a newer summary…</p>}
+      {state === 'pending' && <p className="ses-brief__quiet" role="status">Writing a newer summary…</p>}
     </>
   );
 }
@@ -55,14 +56,14 @@ function Written({ summary, state, onRefresh, now }: Pick<SummaryBlockProps, 'st
 /** The model-written summary when there is one, else Claude Code's own recap; both labelled with their age. */
 export function SummaryBlock({ summary, recap, state, offer, onRefresh, now }: SummaryBlockProps) {
   const failed = state === 'failed' && (
-    <p className="brief__quiet">
+    <p className="ses-brief__quiet">
       The summary could not be written. Everything below still comes straight from the transcript.{' '}
-      <button type="button" className="link" onClick={onRefresh}>Try again</button>
+      <button type="button" className="ses-link" onClick={onRefresh}>Try again</button>
     </p>
   );
   if (summary) {
     return (
-      <section className="summary">
+      <section className="ses-summary">
         <Written summary={summary} state={state} onRefresh={onRefresh} now={now} />
         {failed}
       </section>
@@ -70,7 +71,7 @@ export function SummaryBlock({ summary, recap, state, offer, onRefresh, now }: S
   }
   if (state === 'pending') {
     return (
-      <section className="summary" role="status" aria-label="Writing a summary">
+      <section className="ses-summary" role="status" aria-label="Writing a summary">
         <Skeleton width="40%" height={10} />
         <Skeleton height={20} />
         <Skeleton width="85%" />
@@ -80,11 +81,11 @@ export function SummaryBlock({ summary, recap, state, offer, onRefresh, now }: S
   }
   if (!recap && !failed && !offer) return null;
   return (
-    <section className="summary">
+    <section className="ses-summary">
       {recap && (
         <>
-          <p className="brief__label">{`Claude Code recap · ${ago(recap.at, now)}`}</p>
-          <p className="summary__standing">{recap.text}</p>
+          <Stamp className="ses-brief__label" parts={['Claude Code recap', ago(recap.at, now)]} />
+          <p className="ses-summary__standing">{recap.text}</p>
         </>
       )}
       {failed}

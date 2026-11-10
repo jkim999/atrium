@@ -51,7 +51,7 @@ export function HeaderMenu(props: HeaderMenuProps) {
     <Popover
       label="Session menu"
       placement="bottom-end"
-      className="menu"
+      className="ses-menu"
       trigger={(trigger) => (
         <IconButton label="Session menu" {...trigger}>
           <Ellipsis size={16} aria-hidden="true" />
@@ -59,10 +59,10 @@ export function HeaderMenu(props: HeaderMenuProps) {
       )}
     >
       {(close) => (
-        <ul className="menu__list">
+        <ul className="ses-menu__list">
           {itemsFor(props).map((item) => (
             <li key={item.label}>
-              <button type="button" className="menu__item" onClick={() => choose(item, close)}>
+              <button type="button" className="ses-menu__item" onClick={() => choose(item, close)}>
                 {item.icon}
                 {item.label}
               </button>

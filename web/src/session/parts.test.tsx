@@ -15,6 +15,10 @@ import { parseCanvasMessage } from './items/canvas-message';
 
 type Tool = Extract<TimelineItem, { type: 'tool' }>;
 
+/** A `Stamp` label by its full text (its parts sit in separate nodes). */
+const stamp = (text: string) =>
+  screen.getByText((_, el) => el?.classList.contains('ses-stamp') === true && el.textContent === text);
+
 describe('ToolItem', () => {
   it('is one line until opened, then shows input, result and the truncated note', async () => {
     const user = userEvent.setup();
@@ -39,8 +43,7 @@ describe('CanvasChip', () => {
   it('shows the visual title and the ask sentence, not the raw message', () => {
     render(<CanvasChip text={ask} />);
     expect(screen.getByText('why is this separate?')).toBeTruthy();
-    expect(screen.getByText('Auth flow')).toBeTruthy();
-    expect(screen.getByText('Token service')).toBeTruthy();
+    expect(stamp('Asked · Auth flow · Token service')).toBeTruthy();
     expect(screen.queryByText(/revision 4/)).toBeNull();
   });
 
@@ -158,7 +161,7 @@ describe('BriefPanel', () => {
     const onSummary = vi.fn();
     const detail = makeDetail({ brief: { summary } });
     render(<BriefPanel {...base} entry={detail.entry} brief={detail.brief} onSummary={onSummary} />);
-    expect(screen.getByText('Summary · haiku · 5m ago')).toBeTruthy();
+    expect(stamp('Summary · haiku · 5m ago')).toBeTruthy();
     expect(screen.getByRole('heading', { name: summary.headline })).toBeTruthy();
     expect(screen.getByText('Chunks are 5 MB')).toBeTruthy();
     expect(screen.getByText('Keep the old endpoint?')).toBeTruthy();
@@ -177,7 +180,7 @@ describe('BriefPanel', () => {
   it('falls back to the Claude Code recap, labelled with its age', () => {
     const detail = makeDetail({ brief: { recap: { text: 'Fixed the flaky upload test.', at: NOW - 2 * 3_600_000 } } });
     render(<BriefPanel {...base} entry={detail.entry} brief={detail.brief} />);
-    expect(screen.getByText('Claude Code recap · 2h ago')).toBeTruthy();
+    expect(stamp('Claude Code recap · 2h ago')).toBeTruthy();
     expect(screen.getByText('Fixed the flaky upload test.')).toBeTruthy();
   });
 

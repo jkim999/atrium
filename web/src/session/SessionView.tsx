@@ -1,6 +1,6 @@
 import type { SessionDetail } from '@shared/schema';
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { type CSSProperties, type RefObject, useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CanvasPanel } from '../canvas';
 import { useOpenSession } from '../state/open-session';
 import { useSessions } from '../state/sessions';
@@ -16,23 +16,18 @@ import { lastErrorNotice, lastUserPrompt, openRequests } from './model';
 import { type PanelState, usePanel } from './panel-prefs';
 import './session.css';
 
-const MAX_PAGES_TO_FIND_A_STATION = 40;
+/** How many older pages a jump to a station may load before giving up quietly. */
+const MAX_PAGES_TO_FIND_A_STATION = 10;
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
-/** The station a link asked for: `/s/:id?station=<uuid>` or `/s/:id#<uuid>`. */
-function useRequestedStation(): string | null {
-  const location = useLocation();
-  return new URLSearchParams(location.search).get('station') ?? (location.hash.slice(1) || null);
-}
-
 /** Finds a station's divider, paging older turns in until it is on screen or there is nothing older. */
-function useStationJump(conversation: React.RefObject<ConversationHandle | null>) {
+function useStationJump(conversation: RefObject<ConversationHandle | null>) {
   const [active, setActive] = useState<string | null>(null);
   const jump = async (uuid: string) => {
     setActive(uuid);
-    for (let page = 0; page < MAX_PAGES_TO_FIND_A_STATION; page += 1) {
+    for (let page = 0; page <= MAX_PAGES_TO_FIND_A_STATION; page += 1) {
       if (conversation.current?.scrollToStation(uuid)) return;
-      if (!useOpenSession.getState().hasMore) return;
+      if (page === MAX_PAGES_TO_FIND_A_STATION || !useOpenSession.getState().hasMore) return;
       try {
         await useOpenSession.getState().loadOlder();
       } catch (error) {
@@ -43,6 +38,24 @@ function useStationJump(conversation: React.RefObject<ConversationHandle | null>
     }
   };
   return { active, jump };
+}
+
+/**
+ * `/s/:id?station=<uuid>` (a station clicked on the Network): jump to that
+ * turn once, then drop the parameter so a reload does not jump again.
+ */
+function useStationFromLink(jump: (uuid: string) => Promise<void>): void {
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('station');
+  useEffect(() => {
+    if (!requested) return;
+    void jump(requested);
+    const rest = new URLSearchParams(params);
+    rest.delete('station');
+    setParams(rest, { replace: true });
+    // Runs when the link names a station; `jump` and `params` are recreated every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requested]);
 }
 
 type SessionSideProps = {
@@ -96,13 +109,7 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
   const [renaming, setRenaming] = useState(false);
   const [olderError, setOlderError] = useState(false);
   const { active, jump } = useStationJump(conversation);
-  const requested = useRequestedStation();
-
-  useEffect(() => {
-    if (requested) void jump(requested);
-    // Only when the link's station changes: `jump` is recreated every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requested]);
+  useStationFromLink(jump);
 
   useSessionKeys({
     onHome: () => navigate('/'),
@@ -128,7 +135,7 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
   const mode = panel.collapsed ? 'collapsed' : panel.expanded ? 'expanded' : 'open';
 
   return (
-    <div className="session" data-panel={mode} style={{ '--panel-w': `${panel.width}px` } as CSSProperties}>
+    <div className="ses" data-panel={mode} style={{ '--panel-w': `${panel.width}px` } as CSSProperties}>
       <Header
         entry={entry}
         brief={brief}
@@ -142,8 +149,8 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
         panelCollapsed={panel.collapsed}
         onShowPanel={() => panel.setCollapsed(false)}
       />
-      <section className="session__main" aria-label="Conversation">
-        {olderError && <p className="session__inline-error" role="alert">Earlier turns could not be loaded. Try "Load earlier" again.</p>}
+      <section className="ses__main" aria-label="Conversation">
+        {olderError && <p className="ses__inline-error" role="alert">Earlier turns could not be loaded. Try "Load earlier" again.</p>}
         <Conversation
           ref={conversation}
           items={store.items}

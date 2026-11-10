@@ -13,7 +13,7 @@ export type SessionPendingProps = {
 
 function Bones({ widths }: { widths: Array<[string, number]> }) {
   return (
-    <div className="session-skeleton">
+    <div className="ses-skeleton">
       {widths.map(([width, height], index) => (
         // The rows are fixed placeholders; their order never changes.
         <Skeleton key={`${index}:${width}`} width={width} height={height} />
@@ -30,31 +30,31 @@ function Bones({ widths }: { widths: Array<[string, number]> }) {
 export function SessionPending({ title, error, onRetry }: SessionPendingProps) {
   const loading = error === null;
   return (
-    <div className="session" data-panel={loading ? 'open' : 'collapsed'}>
-      <div className="session-head">
-        <Link className="session-head__home" to="/" aria-label="Back to the Network">
+    <div className="ses" data-panel={loading ? 'open' : 'collapsed'}>
+      <div className="ses-head">
+        <Link className="ses-head__home" to="/" aria-label="Back to the Network">
           <ArrowLeft size={16} aria-hidden="true" />
         </Link>
-        <div className="title-block">
-          {title ? <h1 className="title-block__name truncate">{title}</h1> : <Skeleton width={180} height={18} />}
+        <div className="ses-title-block">
+          {title ? <h1 className="ses-title-block__name truncate">{title}</h1> : <Skeleton width={180} height={18} />}
           {loading && <Skeleton width={220} height={10} />}
         </div>
-        <div className="session-head__line">{loading && <Skeleton height={2} />}</div>
+        <div className="ses-head__line">{loading && <Skeleton height={2} />}</div>
       </div>
       {loading ? (
         <>
-          <div className="session__main" role="status" aria-label="Loading session">
+          <div className="ses__main" role="status" aria-label="Loading session">
             <Bones widths={[['72%', 32], ['100%', 14], ['88%', 14], ['64%', 32], ['94%', 14], ['80%', 14]]} />
           </div>
-          <div className="panel">
+          <div className="ses-panel">
             <Bones widths={[['55%', 18], ['100%', 14], ['80%', 14], ['40%', 10], ['70%', 14]]} />
           </div>
         </>
       ) : (
-        <div className="session__main session__failed" role="alert">
+        <div className="ses__main ses__failed" role="alert">
           <h2>This session could not be loaded</h2>
           <p>{error} The session itself is untouched.</p>
-          <div className="notice-page__actions">
+          <div className="ses-actions">
             <Button variant="primary" onClick={onRetry}>Try again</Button>
             <Link to="/">Back to the Network</Link>
           </div>

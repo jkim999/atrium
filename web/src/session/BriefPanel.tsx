@@ -26,9 +26,9 @@ export function BriefPanel({ entry, brief, deltaSnapshot, summaryState, canAnswe
   const ticking = useNow();
   const at = now ?? ticking;
   return (
-    <div className="brief">
+    <div className="ses-brief">
       {brief.pending && !canAnswerHere && (
-        <p className="brief__waiting">{`Waiting in the terminal: ${brief.pending.text}`}</p>
+        <p className="ses-brief__waiting">{`Waiting in the terminal: ${brief.pending.text}`}</p>
       )}
       {deltaSnapshot && (
         <SinceYouLeft delta={deltaSnapshot} brief={brief} catchingUp={summaryState === 'pending'} onCatchUp={onSummary} />
@@ -42,15 +42,15 @@ export function BriefPanel({ entry, brief, deltaSnapshot, summaryState, canAnswe
         now={at}
       />
       {brief.goal && (
-        <section className="brief__section">
-          <h3 className="brief__label">Goal</h3>
-          <p className="brief__goal">{brief.goal}</p>
+        <section className="ses-brief__section">
+          <h3 className="ses-brief__label">Goal</h3>
+          <p className="ses-brief__goal">{brief.goal}</p>
         </section>
       )}
       <TaskList tasks={brief.tasks} />
       <FilesTouched files={brief.files} cwd={entry.cwd} />
       {brief.unreadableLines > 0 && (
-        <p className="brief__quiet" title="Lines of the transcript that could not be parsed and were skipped.">
+        <p className="ses-brief__quiet" title="Lines of the transcript that could not be parsed and were skipped.">
           {`${plural(brief.unreadableLines, 'line')} unreadable`}
         </p>
       )}

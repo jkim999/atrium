@@ -1,29 +1,29 @@
 /* The dock under the conversation: last failure, then the field or the note that replaces it. */
 
-.composer-dock {
+.ses-composer-dock {
   flex: none;
   padding: var(--s-3) var(--s-5);
   border-top: 1px solid var(--rule);
 }
 
-.composer-dock > * {
+.ses-composer-dock > * {
   max-width: var(--conv-measure);
   margin-inline: auto;
 }
 
-.composer {
+.ses-composer {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
 }
 
-.composer__field {
+.ses-composer__field {
   display: flex;
   gap: var(--s-2);
   align-items: flex-end;
 }
 
-.composer__input {
+.ses-composer__input {
   flex: 1;
   min-width: 0;
   min-height: var(--control-md);
@@ -38,16 +38,16 @@
   transition: border-color var(--dur-1) var(--ease-out);
 }
 
-.composer__input:hover:not(:disabled) {
+.ses-composer__input:hover:not(:disabled) {
   border-color: var(--text-3);
 }
 
-.composer__input:disabled {
+.ses-composer__input:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
-.composer__hint {
+.ses-composer__hint {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -56,26 +56,26 @@
   font-size: var(--fs-xs);
 }
 
-.composer__hint .kbd:not(:first-child) {
+.ses-composer__hint .kbd:not(:first-child) {
   margin-left: var(--s-2);
 }
 
-.composer__hint .kbd + .kbd {
+.ses-composer__hint .kbd + .kbd {
   margin-left: 0;
 }
 
-.composer__note {
+.ses-composer__note {
   color: var(--text-2);
 }
 
-.composer__actions {
+.ses-composer__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-2);
   align-items: center;
 }
 
-.composer__error {
+.ses-composer__error {
   align-self: flex-start;
   padding: var(--s-1) var(--s-2);
   border-radius: var(--radius);
@@ -83,7 +83,7 @@
   font-size: var(--fs-sm);
 }
 
-.composer__failure {
+.ses-composer__failure {
   display: flex;
   gap: var(--s-2);
   align-items: center;
@@ -93,18 +93,18 @@
   background: var(--scarlet-wash);
 }
 
-.composer__failure svg {
+.ses-composer__failure svg {
   color: var(--scarlet);
 }
 
-.composer__failure-text {
+.ses-composer__failure-text {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 @media (max-width: 860px) {
-  .composer-dock {
+  .ses-composer-dock {
     padding-inline: var(--s-4);
   }
 }

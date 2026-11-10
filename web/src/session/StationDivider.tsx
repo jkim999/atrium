@@ -18,7 +18,7 @@ export type StationDividerProps = {
 export function StationDivider({ uuid, station, label, at, now, pending, flash }: StationDividerProps) {
   return (
     <header
-      className="station"
+      className="ses-station"
       data-station={uuid ?? undefined}
       data-flash={flash || undefined}
       data-unseen={station ? !station.seen : undefined}
@@ -26,14 +26,14 @@ export function StationDivider({ uuid, station, label, at, now, pending, flash }
     >
       <StationGlyph outcome={station?.outcome ?? 'waiting'} unseen={station ? !station.seen : false} />
       {station ? (
-        <span className="station__no num">{station.index + 1}</span>
+        <span className="ses-station__no num">{station.index + 1}</span>
       ) : (
-        <span className="station__no">{pending ? 'Queued' : 'New'}</span>
+        <span className="ses-station__no">{pending ? 'Queued' : 'New'}</span>
       )}
       {station && <span className="visually-hidden">{outcomeWord(station.outcome)}</span>}
-      {label && <span className="station__label truncate">{label}</span>}
-      <span className="station__rule" aria-hidden="true" />
-      <time className="station__time num" dateTime={new Date(at).toISOString()}>{clock(at, now)}</time>
+      {label && <span className="ses-station__label truncate">{label}</span>}
+      <span className="ses-station__rule" aria-hidden="true" />
+      <time className="ses-station__time num" dateTime={new Date(at).toISOString()}>{clock(at, now)}</time>
     </header>
   );
 }

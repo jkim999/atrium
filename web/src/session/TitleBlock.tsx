@@ -38,7 +38,7 @@ function TitleField({ title, onCommit, onCancel }: { title: string; onCommit: (t
   return (
     <input
       ref={ref}
-      className="field title-block__field"
+      className="ses-field ses-title-block__field"
       type="text"
       aria-label="Session title"
       defaultValue={title}
@@ -65,8 +65,8 @@ export function TitleBlock({ entry, renaming, onRenaming, onRename, error, now }
   const tag = SOURCE_TAG[entry.standingSource];
   const age = tag === 'recap' && entry.standingAt !== undefined ? ` · ${ago(entry.standingAt, now)}` : '';
   return (
-    <div className="title-block">
-      <div className="title-block__title">
+    <div className="ses-title-block">
+      <div className="ses-title-block__title">
         {renaming ? (
           <TitleField
             title={entry.title}
@@ -79,19 +79,19 @@ export function TitleBlock({ entry, renaming, onRenaming, onRename, error, now }
         ) : (
           <>
             {/* The pencil is the keyboard path; clicking the title is the pointer shortcut. */}
-            <h1 className="title-block__name truncate" title={entry.title} onClick={() => onRenaming(true)}>{entry.title}</h1>
-            <IconButton className="title-block__edit" label="Rename session" size="sm" onClick={() => onRenaming(true)}>
+            <h1 className="ses-title-block__name truncate" title={entry.title} onClick={() => onRenaming(true)}>{entry.title}</h1>
+            <IconButton className="ses-title-block__edit" label="Rename session" size="sm" onClick={() => onRenaming(true)}>
               <Pencil size={12} aria-hidden="true" />
             </IconButton>
           </>
         )}
       </div>
-      {error && <p className="title-block__error" role="alert">{error}</p>}
-      <p className="title-block__meta truncate">{metaParts(entry).join(' · ')}</p>
-      <p className="title-block__standing" title={entry.standing}>
+      {error && <p className="ses-title-block__error" role="alert">{error}</p>}
+      <p className="ses-title-block__meta truncate">{metaParts(entry).join(' · ')}</p>
+      <p className="ses-title-block__standing" title={entry.standing}>
         <StateMark attention={entry.attention} size="sm" decorative />
-        <span className="title-block__state" data-attention={entry.attention}>{attentionLabel(entry.attention)}</span>
-        {tag && <span className="title-block__tag">{`${tag}${age}`}</span>}
+        <span className="ses-title-block__state" data-attention={entry.attention}>{attentionLabel(entry.attention)}</span>
+        {tag && <span className="ses-title-block__tag">{`${tag}${age}`}</span>}
         <span className="truncate">{entry.standing}</span>
       </p>
     </div>

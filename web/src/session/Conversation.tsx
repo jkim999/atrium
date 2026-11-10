@@ -153,7 +153,7 @@ type TurnProps = { group: StationGroup; station: Station | undefined; brief: Bri
 function Turn({ group, station, brief, now, flash }: TurnProps) {
   const headed = station !== undefined || group.blocks[0]?.kind === 'prompt';
   return (
-    <section className="turn" aria-label={turnName(station, group)}>
+    <section className="ses-turn" aria-label={turnName(station, group)}>
       {headed && (
         <StationDivider
           uuid={group.stationUuid}
@@ -165,7 +165,7 @@ function Turn({ group, station, brief, now, flash }: TurnProps) {
           flash={flash}
         />
       )}
-      <div className="turn__body">{group.blocks.map(renderBlock)}</div>
+      <div className="ses-turn__body">{group.blocks.map(renderBlock)}</div>
     </section>
   );
 }
@@ -184,16 +184,16 @@ export function Conversation({ items, brief, hasMore, loadingOlder, onLoadOlder,
   };
 
   return (
-    <div className="conv">
-      <div className="conv__scroll" ref={scroller} onScroll={onScroll} tabIndex={-1}>
-        <div className="conv__col">
+    <div className="ses-conv">
+      <div className="ses-conv__scroll" ref={scroller} onScroll={onScroll} tabIndex={-1}>
+        <div className="ses-conv__col">
           {hasMore && (
-            <div className="conv__older">
+            <div className="ses-conv__older">
               <Button size="sm" variant="quiet" loading={loadingOlder} onClick={loadOlder}>Load earlier</Button>
             </div>
           )}
           {groups.length === 0 && !children && (
-            <p className="conv__empty">No turns yet. What you send and what Claude does will appear here, one station per turn.</p>
+            <p className="ses-conv__empty">No turns yet. What you send and what Claude does will appear here, one station per turn.</p>
           )}
           {groups.map((group) => (
             <Turn
@@ -209,7 +209,7 @@ export function Conversation({ items, brief, hasMore, loadingOlder, onLoadOlder,
         </div>
       </div>
       {away && (
-        <Button className="conv__jump" size="sm" icon={<ArrowDown size={14} aria-hidden="true" />} onClick={jump}>
+        <Button className="ses-conv__jump" size="sm" icon={<ArrowDown size={14} aria-hidden="true" />} onClick={jump}>
           Jump to latest
         </Button>
       )}

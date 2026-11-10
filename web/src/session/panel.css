@@ -1,0 +1,76 @@
+/* The side panel: Brief | Canvas beside the conversation. Grid placement is in session.css. */
+
+.ses-panel {
+  position: relative;
+  display: flex;
+  grid-area: panel;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--rule);
+  background: var(--ground-2);
+}
+
+.ses-panel[hidden],
+.ses-panel__body[hidden] {
+  display: none;
+}
+
+.ses-panel__resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  z-index: 1;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.ses-panel__resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: var(--line-w);
+  background: transparent;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+
+.ses-panel__resizer:hover::after,
+.ses-panel__resizer:active::after,
+.ses-panel__resizer:focus-visible::after {
+  background: var(--rule-strong);
+}
+
+.ses-panel__bar {
+  display: flex;
+  flex: none;
+  gap: var(--s-1);
+  align-items: center;
+  padding: 0 var(--s-2) 0 var(--s-4);
+  border-bottom: 1px solid var(--rule);
+}
+
+.ses-panel__bar .tabs {
+  flex: 1;
+  border-bottom: 0;
+}
+
+.ses-panel__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ses-panel__body--canvas {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ses-panel__body--canvas > * {
+  flex: 1;
+  min-height: 0;
+}

@@ -1,7 +1,7 @@
 import type { SessionDetail, TimelineItem } from '@shared/schema';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, setApiForTests } from '../api/client';
 import type { LineProps } from '../network/Line';
@@ -13,7 +13,12 @@ import { SessionView } from './index';
 vi.mock('../canvas', () => ({ CanvasPanel: () => <div data-testid="canvas-panel" /> }));
 vi.mock('../network/Line', () => ({
   Line: (props: LineProps) => (
-    <div data-testid="line" data-running={String(Boolean(props.running))} data-last={props.marks.at(-1)?.outcome}>
+    <div
+      data-testid="line"
+      data-running={String(Boolean(props.running))}
+      data-last={props.marks.at(-1)?.outcome}
+      data-active={props.activeUuid}
+    >
       {props.marks.map((mark) => (
         <button key={mark.uuid} type="button" onClick={() => props.onStation?.(mark.uuid)}>
           {`go to turn ${mark.index + 1}`}
@@ -58,9 +63,15 @@ describe('SessionView', () => {
   const id = () => detail.entry.id;
   const emit = (event: Parameters<ReturnType<typeof store>['apply']>[0]) => act(() => store().apply(event));
 
-  async function show() {
+  function Where() {
+    const location = useLocation();
+    return <output data-testid="where">{`${location.pathname}${location.search}`}</output>;
+  }
+
+  async function show(query = '') {
     const view = render(
-      <MemoryRouter initialEntries={[`/s/${id()}`]}>
+      <MemoryRouter initialEntries={[`/s/${id()}${query}`]}>
+        <Where />
         <Routes>
           <Route path="/s/:id" element={<SessionView />} />
           <Route path="/" element={<p>the network</p>} />
@@ -232,6 +243,32 @@ describe('SessionView', () => {
     const target = scrollIntoView.mock.contexts[0] as HTMLElement;
     expect(target.dataset.station).toBe('st-1');
     expect(target.dataset.flash).toBe('true');
+  });
+
+  it('opens at the station a Network link names, then drops the parameter', async () => {
+    await show('?station=st-1');
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    const target = scrollIntoView.mock.contexts[0] as HTMLElement;
+    expect(target.dataset.station).toBe('st-1');
+    expect(target.dataset.flash).toBe('true');
+    expect(screen.getByTestId('line').dataset.active).toBe('st-1');
+    expect(screen.getByTestId('where').textContent).toBe(`/s/${id()}`);
+  });
+
+  it('pages older turns in to reach a linked station, and gives up quietly after ten pages', async () => {
+    const page = (n: number) => Array.from({ length: 100 }, (_, i) => toolItem(`p${n}-${i}`, 'st-2'));
+    let pages = 0;
+    get.mockImplementation(async (path: string) => {
+      if (!path.includes('/timeline')) return detail;
+      pages += 1;
+      return page(pages);
+    });
+    await show('?station=st-0');
+    await waitFor(() => expect(pages).toBe(11), { timeout: 5000 });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(pages).toBe(11);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('switches the side panel from the keyboard, but not while typing', async () => {

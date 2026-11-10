@@ -46,7 +46,7 @@ function ink(outcome: Outcome, unseen: boolean): string {
 export function StationGlyph({ outcome, unseen = false, size = 16 }: StationGlyphProps) {
   return (
     <svg
-      className="station-glyph"
+      className="ses-station-glyph"
       data-glyph={outcome}
       width={size}
       height={size}

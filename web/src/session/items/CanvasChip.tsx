@@ -1,4 +1,5 @@
 import { Shapes } from 'lucide-react';
+import { Stamp } from '../Stamp';
 import { parseCanvasMessage } from './canvas-message';
 
 export type CanvasChipProps = {
@@ -11,14 +12,10 @@ export type CanvasChipProps = {
 export function CanvasChip({ text, pending = false }: CanvasChipProps) {
   const message = parseCanvasMessage(text);
   return (
-    <div className="chip" data-pending={pending || undefined} title={text}>
-      <Shapes className="chip__icon" size={14} aria-hidden="true" />
-      <p className="chip__where">
-        <span className="chip__verb">{message.verb}</span>
-        {message.title && <span className="chip__title">{message.title}</span>}
-        {message.target && <span className="chip__target">{message.target}</span>}
-      </p>
-      <p className="chip__sentence">{message.sentence}</p>
+    <div className="ses-chip" data-pending={pending || undefined} title={text}>
+      <Shapes className="ses-chip__icon" size={14} aria-hidden="true" />
+      <Stamp className="ses-chip__where" parts={[message.verb, message.title, message.target].filter((part) => part !== null)} />
+      <p className="ses-chip__sentence">{message.sentence}</p>
     </div>
   );
 }

@@ -17,7 +17,7 @@ const CARD = { tool: PermissionCard, question: QuestionCard, plan: PlanCard } as
 export function Cards({ permissions, resolutions, onDecide }: CardsProps) {
   if (permissions.length === 0) return null;
   return (
-    <div className="cards">
+    <div className="ses-cards">
       {permissions.map((request) => {
         const outcome = resolutions[request.id];
         if (outcome) return <ResolvedRecord key={request.id} request={request} outcome={outcome} />;

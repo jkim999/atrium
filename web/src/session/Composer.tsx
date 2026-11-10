@@ -50,13 +50,13 @@ function ComposerNote({ entry, onContinue, onFork }: Pick<ComposerProps, 'entry'
   const external = entry.live === 'external';
   const pid = entry.externalPid === undefined ? '' : ` (pid ${entry.externalPid})`;
   return (
-    <div className="composer composer--note">
-      <p className="composer__note">
+    <div className="ses-composer ses-composer--note">
+      <p className="ses-composer__note">
         {external
           ? `Running in a terminal${pid}. Atrium is observing.`
           : 'This session is not running. Continue it here, or branch off a copy.'}
       </p>
-      <div className="composer__actions">
+      <div className="ses-composer__actions">
         {!external && (
           <Button variant="primary" loading={busy === 'continue'} disabled={busy === 'fork'} onClick={() => run('continue', onContinue)}>
             Continue here
@@ -72,7 +72,7 @@ function ComposerNote({ entry, onContinue, onFork }: Pick<ComposerProps, 'entry'
         </Button>
         <CopyResume id={entry.id} />
       </div>
-      {error && <p className="composer__error" role="alert">{error}</p>}
+      {error && <p className="ses-composer__error" role="alert">{error}</p>}
     </div>
   );
 }
@@ -82,9 +82,9 @@ type FailureProps = { text: string; retryPrompt: string | null; onSend: Composer
 function Failure({ text, retryPrompt, onSend }: FailureProps) {
   const { busy, error, run } = useAction();
   return (
-    <div className="composer__failure" role="alert">
+    <div className="ses-composer__failure" role="alert">
       <CircleAlert size={16} aria-hidden="true" />
-      <p className="composer__failure-text">{error ?? text}</p>
+      <p className="ses-composer__failure-text">{error ?? text}</p>
       {retryPrompt !== null && (
         <Button size="sm" loading={busy === 'retry'} onClick={() => run('retry', () => onSend(retryPrompt))}>Try again</Button>
       )}
@@ -136,12 +136,12 @@ function ComposerField({ entry, onSend, onInterrupt }: Pick<ComposerProps, 'entr
   };
 
   return (
-    <div className="composer" data-working={working || undefined}>
-      {shared && <p className="composer__note">{`Also open in terminal (pid ${entry.alsoOpenPid})`}</p>}
-      <div className="composer__field">
+    <div className="ses-composer" data-working={working || undefined}>
+      {shared && <p className="ses-composer__note">{`Also open in terminal (pid ${entry.alsoOpenPid})`}</p>}
+      <div className="ses-composer__field">
         <textarea
           ref={ref}
-          className="composer__input"
+          className="ses-composer__input"
           rows={1}
           aria-label="Message Claude"
           placeholder={working ? 'Queue a message for when this turn ends' : 'Message Claude'}
@@ -153,8 +153,8 @@ function ComposerField({ entry, onSend, onInterrupt }: Pick<ComposerProps, 'entr
         {working && <Button loading={busy === 'stop'} onClick={stop}>Stop</Button>}
         <Button variant="primary" loading={busy === 'send'} disabled={shared || draft.trim() === ''} onClick={send}>Send</Button>
       </div>
-      {error && <p className="composer__error" role="alert">{error}</p>}
-      <p className="composer__hint">
+      {error && <p className="ses-composer__error" role="alert">{error}</p>}
+      <p className="ses-composer__hint">
         {shared ? (
           'Two writers would corrupt the session. Close it in the terminal to type here.'
         ) : (
@@ -172,7 +172,7 @@ function ComposerField({ entry, onSend, onInterrupt }: Pick<ComposerProps, 'entr
 export function Composer({ entry, failure, retryPrompt, onSend, onInterrupt, onContinue, onFork }: ComposerProps) {
   const canType = entry.live === 'atrium';
   return (
-    <div className="composer-dock">
+    <div className="ses-composer-dock">
       {entry.attention === 'failed' && failure !== null && (
         <Failure text={failure} retryPrompt={canType && entry.alsoOpenPid === undefined ? retryPrompt : null} onSend={onSend} />
       )}

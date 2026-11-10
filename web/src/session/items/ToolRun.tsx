@@ -13,12 +13,12 @@ export function ToolRun({ items }: ToolRunProps) {
   const shown = long && !open && last ? [last] : items;
   const failed = items.filter((item) => item.status === 'error').length;
   return (
-    <div className="tools" data-folded={(long && !open) || undefined}>
+    <div className="ses-tools" data-folded={(long && !open) || undefined}>
       {long && (
-        <button type="button" className="disclosure" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <ChevronRight className="disclosure__chevron" size={12} aria-hidden="true" />
+        <button type="button" className="ses-disclosure" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <ChevronRight className="ses-disclosure__chevron" size={12} aria-hidden="true" />
           {`${items.length} tool calls`}
-          {failed > 0 && <span className="tools__failed" aria-hidden="true">{`${failed} failed`}</span>}
+          {failed > 0 && <span className="ses-tools__failed" aria-hidden="true">{`${failed} failed`}</span>}
         </button>
       )}
       {shown.map((item) => <ToolItem key={item.id} item={item} />)}
