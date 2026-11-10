@@ -10,6 +10,18 @@ type Status = Step['status'];
 export const STATUS_LABEL: Record<Status, string> = {
   todo: 'To do', doing: 'In progress', done: 'Done', blocked: 'Blocked', skipped: 'Skipped',
 };
+/**
+ * After a title field goes away, put focus back on what it belonged to, on the
+ * next frame (the field is still unmounting now). Only if focus was left on
+ * the page: if the owner has already moved on, their focus is not taken.
+ */
+function refocus(find: () => HTMLElement | null | undefined): void {
+  requestAnimationFrame(() => {
+    const active = document.activeElement;
+    if (active === null || active === document.body) find()?.focus();
+  });
+}
+
 const CHANGE_TEXT: Record<ChangeKind, string> = { added: 'Added in this revision', changed: 'Changed in this revision' };
 
 /** The station mark for a step. Shape carries the status; colour only repeats it. */
@@ -99,8 +111,8 @@ export function StepRow(props: StepRowProps) {
   const settle = (title: string | null) => {
     setRenaming(false);
     if (title !== null && title !== step.title) onRename(title);
-    // The field is gone; put focus back on the step so the keyboard carries on from it.
-    requestAnimationFrame(() => row.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus());
+    // The field is gone; the keyboard carries on from the step.
+    refocus(() => row.current?.querySelector<HTMLElement>('button:not(:disabled)'));
   };
   const onKeyDown = (event: KeyboardEvent<HTMLLIElement>) => {
     if (event.key !== 'F2' || readOnly || renaming) return;
@@ -163,7 +175,7 @@ export function AddStep({ where, between = false, disabled = false, onAdd }: Add
   const settle = (title: string | null) => {
     setWriting(false);
     if (title !== null) onAdd(title);
-    else requestAnimationFrame(() => button.current?.focus());
+    else refocus(() => button.current);
   };
   if (writing) {
     return (
