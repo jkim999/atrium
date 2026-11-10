@@ -1,0 +1,25 @@
+/* What RowFlow needs from the stylesheet. The movement itself is played from RowFlow.tsx. */
+
+/* While it glides past other rows (RowFlow), the row that changed group is opaque and on top. */
+.session-row[data-moving] {
+  z-index: 1;
+  background: var(--ground);
+}
+
+/* The rule drawn under a row when it comes to need the owner. At rest it is not there. */
+.session-row__flag {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: var(--line-w);
+  background: var(--amber);
+  opacity: 0;
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+/* Only so RowFlow has an element to measure within; it draws nothing. */
+.row-flow {
+  display: contents;
+}

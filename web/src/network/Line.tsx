@@ -18,6 +18,7 @@ import { StationTip } from './StationTip';
 import {
   LABEL_ROW_HEIGHT, LINE_HEIGHT, type LineLayout, type PlacedStation, formatElapsed, layoutLine, visibleMarks,
 } from './line-geometry';
+import { useLineFx } from './line-motion';
 import './line.css';
 import { secondTicker, useNow } from './ticker';
 
@@ -34,6 +35,12 @@ export type LineProps = {
   onStation?: (uuid: string) => void;
   /** The station whose turn is being read. */
   activeUuid?: string;
+  /**
+   * A name for this line that outlives the element (a Network row is remounted
+   * when its session changes group), so a change that lands with the move is
+   * still shown as a change. Unique among lines on screen.
+   */
+  memory?: string;
 };
 
 type Tip = { uuid: string; anchor: { left: number; top: number; width: number; height: number } };
@@ -167,7 +174,7 @@ function labelTopFor(layout: LineLayout, i: number): number | null {
   return LABEL_TOP + (layout.labelRows === 2 ? (i % 2) * LABEL_ROW_HEIGHT : 0);
 }
 
-export function Line({ marks, total, attention, running, size, stations, onStation, activeUuid }: LineProps) {
+export function Line({ marks, total, attention, running, size, stations, onStation, activeUuid, memory }: LineProps) {
   const tipId = useId();
   const [tip, setTip] = useState<Tip | null>(null);
   const labelled = stations !== undefined && stations.length > 0;
@@ -177,6 +184,7 @@ export function Line({ marks, total, attention, running, size, stations, onStati
   );
   const details = useMemo(() => new Map((stations ?? []).map((s) => [s.uuid, s])), [stations]);
   const scrollRef = useLineScroll(layout, size, activeUuid);
+  const { fx, reduced } = useLineFx(layout, memory);
 
   const last = layout.stations[layout.stations.length - 1];
   const hasActive = layout.stations.some((placed) => placed.mark.uuid === activeUuid);
@@ -191,7 +199,7 @@ export function Line({ marks, total, attention, running, size, stations, onStati
   const hide = () => setTip(null);
 
   return (
-    <div className="line" data-line="" data-size={size} data-attention={attention}>
+    <div className="line" data-line="" data-size={size} data-attention={attention} data-motion={reduced ? 'reduced' : 'full'}>
       <div className="line__scroll" data-line-scroll="" ref={scrollRef} onScroll={hide}>
         <div className="line__track" style={{ width: layout.width, height }}>
           {layout.hidden > 0 && (
@@ -200,7 +208,7 @@ export function Line({ marks, total, attention, running, size, stations, onStati
               <span className="visually-hidden"> earlier turns</span>
             </span>
           )}
-          <LineArt layout={layout} activeUuid={activeUuid} />
+          <LineArt layout={layout} activeUuid={activeUuid} fx={fx} />
           <div className="line__stations" role="group" aria-label="Turns">
             {layout.stations.map((placed, i) => (
               <Fragment key={placed.mark.uuid}>

@@ -13,9 +13,7 @@
   background: var(--ground-2);
   box-shadow: var(--shadow-pop);
   color: var(--text);
-  transition:
-    opacity var(--dur-1) var(--ease-out),
-    transform var(--dur-1) var(--ease-out);
+  /* No entrance and no exit: it is opened from the keyboard many times a day and must simply be there. */
 }
 
 .palette[open] {
@@ -25,13 +23,6 @@
 
 .palette::backdrop {
   background: var(--scrim);
-}
-
-@starting-style {
-  .palette[open] {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.985);
-  }
 }
 
 .palette__field {
@@ -159,12 +150,4 @@
   min-width: 18px;
   height: 18px;
   color: var(--text-3);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  @starting-style {
-    .palette[open] {
-      transform: none;
-    }
-  }
 }

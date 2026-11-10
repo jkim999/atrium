@@ -127,9 +127,12 @@ export const SessionRow = memo(function SessionRow({ entry, active, onActive }: 
           size="row"
           stations={stations}
           onStation={openAt}
+          memory={`row:${entry.id}`}
         />
       </div>
       <Standing entry={entry} />
+      {/* Drawn once by RowFlow when this session comes to need the owner; otherwise invisible. */}
+      <span className="session-row__flag" data-row-flag="" aria-hidden="true" />
     </li>
   );
 });

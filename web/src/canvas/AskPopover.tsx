@@ -1,5 +1,5 @@
 import { CornerDownLeft } from 'lucide-react';
-import { type FormEvent, type KeyboardEvent, useId, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from 'react';
 import { Button } from '../ui/Button';
 import { Popover } from '../ui/Popover';
 import type { AskRequest } from './Stage';
@@ -65,13 +65,17 @@ function AskForm({ request, onSubmit, close }: AskFormProps) {
  * tell Claude about it, and any actions the renderer offers for it. Escape
  * closes it and returns focus to the element.
  */
-export function AskPopover({ request, readOnly, onSubmit, onClose }: AskPopoverProps) {
+export function AskPopover({ request: asked, readOnly, onSubmit, onClose }: AskPopoverProps) {
+  // The last element asked about stays in the panel while it closes, so it leaves with its content instead of emptying.
+  const lastAsked = useRef(asked);
+  if (asked) lastAsked.current = asked;
+  const request = asked ?? lastAsked.current;
   return (
     <Popover
       key={request ? `${request.target.kind}:${request.target.id ?? ''}` : 'none'}
       label={request ? `About ${request.label}` : 'About this'}
       anchor={request?.anchor ?? null}
-      open={request !== null}
+      open={asked !== null}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

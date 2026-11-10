@@ -4,6 +4,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from './cx';
+import { DUR, usePresence } from './motion';
 import { type AnchorRect, type Placement, placePopover } from './popover-position';
 import './ui.css';
 
@@ -59,6 +60,7 @@ const samePosition = (a: Position, b: Position) => a.left === b.left && a.top ==
 
 function usePosition(
   open: boolean,
+  present: boolean,
   getAnchor: () => Element | AnchorRect | null,
   panel: RefObject<HTMLDivElement | null>,
   placement: Placement,
@@ -70,7 +72,8 @@ function usePosition(
     : '';
   useLayoutEffect(() => {
     if (!open) {
-      setPosition(null);
+      // While the panel is leaving it stays where it was; the position is dropped once it has gone.
+      if (!present) setPosition(null);
       return;
     }
     const update = () => {
@@ -90,7 +93,7 @@ function usePosition(
       window.removeEventListener('scroll', update, true);
     };
     // getAnchor reads refs; `anchorKey` reruns this when a rectangle anchor moves.
-  }, [open, placement, anchorKey]);
+  }, [open, present, placement, anchorKey]);
   return position;
 }
 
@@ -141,7 +144,9 @@ export function Popover(props: PopoverProps) {
   const anchorRef = useRef(anchor);
   anchorRef.current = anchor;
 
-  const position = usePosition(open, () => anchorRef.current ?? triggerRef.current, panelRef, placement);
+  // The exit is shorter than the entrance. A panel that is leaving is out of reach and out of the accessibility tree.
+  const { present, closing } = usePresence(open, DUR.exit);
+  const position = usePosition(open, present, () => anchorRef.current ?? triggerRef.current, panelRef, placement);
 
   // Remember what had focus before the panel takes it (layout effects run before useDismiss moves focus).
   useLayoutEffect(() => {
@@ -179,15 +184,18 @@ export function Popover(props: PopoverProps) {
   return (
     <>
       {trigger?.(triggerProps)}
-      {open && createPortal(
+      {present && createPortal(
         <div
           ref={panelRef}
           id={id}
           role="dialog"
           aria-label={label}
+          aria-hidden={closing || undefined}
+          inert={closing}
           tabIndex={-1}
           className={cx('popover', className)}
           data-placement={position?.placement ?? placement}
+          data-closing={closing || undefined}
           style={style}
           onKeyDown={onPanelKeyDown}
         >

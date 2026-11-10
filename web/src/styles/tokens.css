@@ -77,10 +77,15 @@
   --control-sm: 24px;
   --control-md: 32px;
 
-  /* Motion: state changes only. */
-  --ease-out: cubic-bezier(.23,1,.32,1);
+  /* Motion: state changes only (ui/motion.ts holds the same values for scripted moves). */
+  --ease-out: cubic-bezier(.23,1,.32,1);      /* entering, leaving, answering a press */
+  --ease-in-out: cubic-bezier(.77,0,.175,1);  /* travelling across the screen unprompted */
+  --ease-glide: cubic-bezier(.32,.72,0,1);    /* a measured move that may be retargeted */
+  --dur-press: 100ms;
+  --dur-exit: 100ms;
   --dur-1: 150ms;
   --dur-2: 220ms;
+  --dur-move: 260ms;
 
   /* The single elevation, for popovers only. */
   --shadow-pop: 0 8px 24px -6px oklch(0.1 0.02 252 / 0.6), 0 2px 6px -2px oklch(0.1 0.02 252 / 0.5);

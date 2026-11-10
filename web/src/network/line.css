@@ -49,24 +49,29 @@
   stroke: var(--amber);
 }
 
-.line__glyph {
+.line__glyph,
+.line__ghost {
   color: var(--text-3);
 }
 
-.line__glyph[data-unseen] {
+.line__glyph[data-unseen],
+.line__ghost[data-unseen] {
   color: var(--amber);
 }
 
 /* State inks win over seen/unseen: working, needed, failed. */
-.line__glyph[data-glyph='ring'] {
+.line__glyph[data-glyph='ring'],
+.line__ghost[data-glyph='ring'] {
   color: var(--cobalt);
 }
 
-.line__glyph[data-glyph='interchange'] {
+.line__glyph[data-glyph='interchange'],
+.line__ghost[data-glyph='interchange'] {
   color: var(--amber);
 }
 
-.line__glyph[data-glyph='cross'] {
+.line__glyph[data-glyph='cross'],
+.line__ghost[data-glyph='cross'] {
   color: var(--scarlet);
 }
 
@@ -226,4 +231,73 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
+}
+
+/*
+ * ---------- Motion ----------
+ * Three moments, each played once when the state changes while the owner is
+ * looking (never on first sight; `line-motion.ts` decides). They are
+ * keyframes because each is a single run from a known start to the resting
+ * state; a newer change replaces the element, so nothing is left half-way.
+ * Under reduced motion none of these elements is rendered.
+ */
+
+/* A station arrives: the new stretch draws out, then the glyph resolves at its end. */
+.line__draw {
+  animation: line-draw 180ms var(--ease-out) both;
+}
+
+.line__glyph[data-arriving] > .line__shape {
+  animation: line-resolve 160ms var(--ease-out) 120ms both;
+}
+
+/* A glyph becomes another (the running ring settling into a disc): the old one dissolves over the new. */
+.line__ghost[data-resolving] {
+  animation: line-dissolve var(--dur-2) ease both;
+}
+
+/*
+ * Caught up. The clip's left edge and the marker move on the same clock and
+ * curve, so the amber is wiped exactly where the marker is; both go at the end.
+ */
+.line__sweep {
+  animation: line-dissolve 120ms linear calc(var(--sweep-ms) - 40ms) both;
+}
+
+.line__sweep-ink,
+.line__sweep-notch {
+  fill: none;
+  stroke: var(--amber);
+  stroke-width: var(--line-w);
+  stroke-linecap: round;
+}
+
+.line__sweep-clip > rect,
+.line__sweep-notch {
+  animation: line-travel var(--sweep-ms) var(--ease-in-out) both;
+}
+
+@keyframes line-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes line-resolve {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes line-dissolve {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes line-travel {
+  to {
+    transform: translateX(var(--sweep-dx));
+  }
 }

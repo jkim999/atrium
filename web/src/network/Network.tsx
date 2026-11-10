@@ -10,6 +10,7 @@ import { EmptyNetwork } from './EmptyNetwork';
 import { Filters } from './Filters';
 import { GroupHeading } from './GroupHeading';
 import { NewSession } from './NewSession';
+import { RowFlow } from './RowFlow';
 import { SessionRow } from './SessionRow';
 import { ROW_LINE_MAX_WIDTH } from './line-geometry';
 import './network.css';
@@ -64,6 +65,30 @@ function NothingMatches() {
   );
 }
 
+/** How long after a filter change the list is still the owner's doing (the refetch it starts lands within this). */
+const FILTER_QUIET_MS = 1200;
+
+/**
+ * False from the moment the filters change until the list has settled. Rows
+ * that come and go because the owner filtered are not sessions changing
+ * state, so they are not shown moving.
+ */
+function useFiltersSettled(): boolean {
+  const filters = useSessions((state) => state.filters);
+  const [seen, setSeen] = useState(filters);
+  const [settled, setSettled] = useState(true);
+  if (seen !== filters) {
+    setSeen(filters);
+    setSettled(false);
+  }
+  useEffect(() => {
+    if (settled) return;
+    const timer = setTimeout(() => setSettled(true), FILTER_QUIET_MS);
+    return () => clearTimeout(timer);
+  }, [settled, filters]);
+  return settled;
+}
+
 type GroupsProps = { groups: SessionGroup[]; current: string | null; onActive: (id: string) => void };
 
 function Groups({ groups, current, onActive }: GroupsProps) {
@@ -96,6 +121,8 @@ export function Network() {
   const projectFilter = useRef<HTMLSelectElement>(null);
 
   const order = groups.flatMap((group) => group.entries.map((entry) => entry.id));
+  const flowOrder = groups.map((group) => `${group.attention}:${group.entries.map((entry) => entry.id).join(',')}`).join('|');
+  const settled = useFiltersSettled();
   const current = activeId !== null && order.includes(activeId) ? activeId : (order[0] ?? null);
   const openNew = useCallback(() => setCreating(true), []);
   // The command palette's "New session" arrives here as navigation state.
@@ -144,7 +171,9 @@ export function Network() {
         </div>
       </header>
       {creating && <NewSession onClose={closeNew} />}
-      <div className="network__scroll">{body}</div>
+      <div className="network__scroll">
+        <RowFlow order={flowOrder} enabled={settled}>{body}</RowFlow>
+      </div>
     </div>
   );
 }

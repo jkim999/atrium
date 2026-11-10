@@ -164,3 +164,26 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- Motion: the panel drops 4px in from the top bar it belongs to; closing is immediate ---------- */
+
+.new-session[data-enter] {
+  transition:
+    opacity var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out);
+}
+
+@starting-style {
+  .new-session[data-enter] {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @starting-style {
+    .new-session[data-enter] {
+      transform: none;
+    }
+  }
+}

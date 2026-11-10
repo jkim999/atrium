@@ -5,6 +5,7 @@ import { ApiError, api, errorMessage } from '../api/client';
 import { useSessions } from '../state/sessions';
 import { Button } from '../ui/Button';
 import { Kbd } from '../ui/Kbd';
+import { keyboardInitiated } from '../ui/motion';
 import { DirField } from './DirField';
 import './new-session.css';
 
@@ -57,6 +58,9 @@ export function NewSession({ onClose }: NewSessionProps) {
 
   useEffect(() => dirRef.current?.focus(), []);
 
+  // Opened with the pointer it drops in from the top bar; opened with `n` it is simply there.
+  const [entered] = useState(() => !keyboardInitiated());
+
   const fail = (next: Errors) => {
     setErrors(next);
     if (next.cwd) dirRef.current?.focus();
@@ -97,7 +101,7 @@ export function NewSession({ onClose }: NewSessionProps) {
   };
 
   return (
-    <section className="new-session" aria-label="New session">
+    <section className="new-session" aria-label="New session" data-enter={entered ? '' : undefined}>
       <form className="new-session__form" noValidate onSubmit={onSubmit} onKeyDown={onKeyDown}>
         <div className="new-session__field new-session__field--dir">
           <span className="new-session__label" aria-hidden="true">Directory</span>
