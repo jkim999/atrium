@@ -1,12 +1,13 @@
 import type { Brief, PermissionDecision, PermissionRequest, SessionEntry, TimelineItem } from '@shared/schema';
 import { Button } from '../ui/Button';
 import { QuestionCard } from './QuestionCard';
-import { type Asked, questionsOf, waitingQuestion } from './question';
+import { type Asked, questionsOf } from './question';
 
 export type BriefWaitingProps = {
   entry: SessionEntry;
   brief: Brief;
-  items: readonly TimelineItem[];
+  /** The `AskUserQuestion` call the conversation is left waiting on, when it is loaded (`waitingQuestion`). */
+  asked: Extract<TimelineItem, { type: 'tool' }> | null;
   /** The requests of this visit that still wait on the owner. */
   open: readonly PermissionRequest[];
   onDecide: (requestId: string, decision: PermissionDecision) => Promise<void>;
@@ -46,7 +47,7 @@ function AskedList({ asked }: { asked: readonly Asked[] }) {
  * A question waiting elsewhere is shown with its options, read-only. Any other
  * request is named, with the way to its card.
  */
-export function BriefWaiting({ entry, brief, items, open, onDecide, onGoToCard }: BriefWaitingProps) {
+export function BriefWaiting({ entry, brief, asked: call, open, onDecide, onGoToCard }: BriefWaitingProps) {
   const question = open.find((request) => request.kind === 'question');
   if (question) {
     return (
@@ -64,7 +65,7 @@ export function BriefWaiting({ entry, brief, items, open, onDecide, onGoToCard }
       </div>
     );
   }
-  const asked = brief.pending.kind === 'question' ? questionsOf(waitingQuestion(items)?.input) : [];
+  const asked = brief.pending.kind === 'question' ? questionsOf(call?.input) : [];
   if (asked.length === 0) return <p className="ses-brief__waiting">{`${whereWaiting(entry)}: ${brief.pending.text}`}</p>;
   return (
     <section className="ses-brief-ask" aria-label="Claude's question">

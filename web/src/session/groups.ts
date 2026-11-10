@@ -72,12 +72,17 @@ const isEmptyReply = (item: TimelineItem): boolean =>
 const saysNothing = (item: TimelineItem): boolean => isEmptyThinking(item) || isEmptyReply(item);
 
 export function groupItems(items: readonly TimelineItem[]): StationGroup[] {
-  return items.filter((item) => !saysNothing(item)).reduce<StationGroup[]>((groups, item) => {
+  // Built in a local array this call owns. This runs on every streamed delta, so it does not
+  // copy the list of groups for each item.
+  const groups: StationGroup[] = [];
+  for (const item of items) {
+    if (saysNothing(item)) continue;
     const current = groups[groups.length - 1];
-    if (!startsGroup(current, item)) {
-      return [...groups.slice(0, -1), addToGroup(current as StationGroup, item)];
+    if (current !== undefined && !startsGroup(current, item)) {
+      groups[groups.length - 1] = addToGroup(current, item);
+    } else {
+      groups.push(addToGroup({ key: item.id, stationUuid: item.stationUuid, blocks: [], pending: false }, item));
     }
-    const fresh: StationGroup = { key: item.id, stationUuid: item.stationUuid, blocks: [], pending: false };
-    return [...groups, addToGroup(fresh, item)];
-  }, []);
+  }
+  return groups;
 }

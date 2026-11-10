@@ -10,9 +10,9 @@ import { useSessions } from '../state/sessions';
 import type { MissedVisual } from '../state/missed-visuals';
 import { BriefPanel } from './BriefPanel';
 import { BriefWaiting } from './BriefWaiting';
-import { Cards } from './Cards';
 import { Composer } from './Composer';
-import { Conversation, type ConversationHandle } from './Conversation';
+import type { ConversationHandle } from './Conversation';
+import { ConversationPane } from './ConversationPane';
 import { Header } from './Header';
 import { Rail } from './Rail';
 import { SessionMissing, SessionPending } from './SessionStates';
@@ -23,7 +23,7 @@ import { useSessionKeys } from './keys';
 import { type SessionLinks, SessionLinksContext } from './links';
 import { lastErrorNotice, lastUserPrompt, openRequests } from './model';
 import { NARROW_QUERY, type PanelState, usePanel } from './panel-prefs';
-import { answeredQuestions } from './question';
+import { waitingQuestion } from './question';
 import './session.css';
 
 /** How many older pages a jump to a station may load before giving up quietly. */
@@ -139,12 +139,19 @@ function SessionSide({ detail, panel, unviewed, waiting, onSend, onFork, onStati
 
 function SessionLayout({ detail }: { detail: SessionDetail }) {
   const { entry, brief } = detail;
-  const store = useOpenSession();
+  // Slices, never the whole store: the timeline items change with every streamed delta, and only
+  // `ConversationPane` reads them. What this component needs from them is derived down to values
+  // that stay the same from one delta to the next.
+  const permissions = useOpenSession((state) => state.permissions);
+  const resolutions = useOpenSession((state) => state.resolutions);
+  const failure = useOpenSession((state) => lastErrorNotice(state.items));
+  const retryPrompt = useOpenSession((state) => lastUserPrompt(state.items));
+  const asked = useOpenSession((state) => waitingQuestion(state.items));
+  const store = useOpenSession.getState(); // the actions; they never change
   const navigate = useNavigate();
   const panel = usePanel();
   const conversation = useRef<ConversationHandle>(null);
   const [renaming, setRenaming] = useState(false);
-  const [olderError, setOlderError] = useState(false);
   const { active, jump } = useStationJump(conversation);
   useStationFromLink(jump);
   useOpenAtFirstUnseen(detail, jump);
@@ -170,7 +177,7 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
     onRename: () => setRenaming(true),
     onAnswer: focusFirstCard,
   });
-  useFocusAfterSettle(Object.keys(store.resolutions).length);
+  useFocusAfterSettle(Object.keys(resolutions).length);
 
   const fork = async () => {
     const forked = await store.fork();
@@ -180,16 +187,11 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
     await store.send(text);
     conversation.current?.jumpToLatest();
   };
-  const loadOlder = () => {
-    setOlderError(false);
-    store.loadOlder().catch(() => setOlderError(true));
-  };
-  const open = openRequests(store.permissions, store.resolutions);
-  const recorded = useMemo(() => answeredQuestions(store.items), [store.items]);
+  const open = openRequests(permissions, resolutions);
   // The last turn can still return results only while something is running it or it waits on the owner.
   const turnActive = entry.running !== undefined || open.length > 0 || (entry.live === 'external' && entry.attention === 'working');
   const waiting = (
-    <BriefWaiting entry={entry} brief={brief} items={store.items} open={open} onDecide={store.decide} onGoToCard={focusFirstCard} />
+    <BriefWaiting entry={entry} brief={brief} asked={asked} open={open} onDecide={store.decide} onGoToCard={focusFirstCard} />
   );
   const mode = panel.collapsed ? 'collapsed' : panel.expanded ? 'expanded' : 'open';
 
@@ -211,31 +213,13 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
         onShowPanel={() => panel.setCollapsed(false)}
       />
       <section className="ses__main" aria-label="Conversation">
-        {olderError && <p className="ses__inline-error" role="alert">Earlier turns could not be loaded. Try "Load earlier" again.</p>}
         <SessionLinksContext value={links}>
-        <Conversation
-          ref={conversation}
-          items={store.items}
-          brief={brief}
-          hasMore={store.hasMore}
-          loadingOlder={store.loadingOlder}
-          onLoadOlder={loadOlder}
-          active={turnActive}
-          settled={Object.keys(store.resolutions).length}
-        >
-          <Cards
-            permissions={store.permissions}
-            resolutions={store.resolutions}
-            onDecide={store.decide}
-            answers={store.answers}
-            recorded={recorded}
-          />
-        </Conversation>
+          <ConversationPane ref={conversation} brief={brief} active={turnActive} permissions={permissions} resolutions={resolutions} />
         </SessionLinksContext>
         <Composer
           entry={entry}
-          failure={lastErrorNotice(store.items)}
-          retryPrompt={lastUserPrompt(store.items)}
+          failure={failure}
+          retryPrompt={retryPrompt}
           onSend={send}
           onInterrupt={store.interrupt}
           onContinue={store.continueHere}
