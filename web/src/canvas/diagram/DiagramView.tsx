@@ -48,7 +48,7 @@ type FlowStageProps = {
   onNodesChange: (changes: NodeChange[]) => void;
   onNodeDragStop: () => void;
   /** Fit the diagram to the stage, and note that the owner moved the view by hand. */
-  view: { fit: () => void; ownerMoved: () => void };
+  view: { fit: () => void; ownerMoved: () => void; fitWhole: () => void; overflows: boolean };
   /** Edit mode, when it is on. */
   edit: Editing | null;
   setConnecting: (connecting: boolean) => void;
@@ -92,7 +92,7 @@ function FlowStage(props: FlowStageProps) {
       onEdgeClick={(event, edge) => ask.askEdge(edge.id, { left: event.clientX, top: event.clientY, width: 0, height: 0 })}
     >
       <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="var(--rule)" />
-      <DiagramControls onFit={view.fit} onZoom={view.ownerMoved} />
+      <DiagramControls onFit={view.fit} onZoom={view.ownerMoved} onShowAll={view.overflows ? view.fitWhole : undefined} />
       {props.children}
     </ReactFlow>
   );

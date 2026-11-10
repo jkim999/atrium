@@ -7,10 +7,12 @@ export type DiagramControlsProps = {
   onFit: () => void;
   /** The owner changed the zoom by hand, so a later resize must not re-fit. */
   onZoom: () => void;
+  /** Set when a readable fit leaves part of the diagram off-stage: shows all of it, smaller. */
+  onShowAll?: () => void;
 };
 
 /** Zoom and fit, bottom-left of the stage, in the app's own controls. */
-export function DiagramControls({ onFit, onZoom }: DiagramControlsProps) {
+export function DiagramControls({ onFit, onZoom, onShowAll }: DiagramControlsProps) {
   const flow = useReactFlow();
   const zoom = (step: () => Promise<boolean>) => () => {
     onZoom();
@@ -27,6 +29,14 @@ export function DiagramControls({ onFit, onZoom }: DiagramControlsProps) {
       <IconButton label="Fit diagram to view" size="sm" onClick={onFit}>
         <Scan size={14} aria-hidden="true" />
       </IconButton>
+      {onShowAll && (
+        <button
+          type="button" className="diagram-controls__all"
+          title="More of this diagram lies off the stage. Show all of it, smaller." onClick={onShowAll}
+        >
+          More off-stage · Show all
+        </button>
+      )}
     </Panel>
   );
 }

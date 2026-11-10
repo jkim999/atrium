@@ -1,8 +1,9 @@
 import { type NodeChange, useReactFlow, useStore } from '@xyflow/react';
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DiagramSpec, Positions, Visual } from '@shared/schema';
 import {
-  type Box, type Direction, EDGE_LABEL_MIN_ZOOM, type Layouts, type Size, boundsOf, labelScale, fitViewport, matchDirection, pickDirection, structureKey,
+  type Box, type Direction, EDGE_LABEL_MIN_ZOOM, type Layouts, type Size, boundsOf, labelScale, fitViewport, matchDirection, overflowsFit, pickDirection,
+  structureKey, wholeViewport,
 } from './geometry';
 import { FIT_GLIDE } from './diagram-motion';
 import { layoutBoth } from './layout';
@@ -205,7 +206,8 @@ type FitState = { done: boolean; revision: number | null; size: string; drawn: s
  * redraws the diagram, and when the stage is resized, unless the owner has
  * panned or zoomed since the last fit. `top` is a strip kept clear at the top
  * (the edit toolbar); a change of `drawn` (the direction) always re-fits.
- * `fit()` always fits (the Fit button);
+ * `fit()` always fits (the Fit button); `overflows` says a readable fit cannot
+ * show everything, and `fitWhole()` shows all of it regardless;
  * `ownerMoved()` records a manual pan or zoom. `moving` says the plates are
  * gliding to a new layout just now, so the fit glides with them.
  */
@@ -247,7 +249,17 @@ export function useFit(ready: boolean, visual: Visual, boxes: readonly Box[], to
   const ownerMoved = useCallback(() => {
     state.current = { ...state.current, ownerMoved: true };
   }, []);
-  return { fit, ownerMoved };
+  /** All of it at once, smaller than is comfortable to read: the owner asked to see the whole shape. */
+  const fitWhole = useCallback(() => {
+    const now = latest.current;
+    const viewport = wholeViewport(boundsOf(now.boxes), now, now.top);
+    if (!viewport) return;
+    state.current = { ...state.current, ownerMoved: true }; // their choice of view: a resize must not undo it
+    void flow.setViewport(viewport);
+  }, [flow]);
+  // A readable fit starts such a diagram at its top-left corner; say that there is more.
+  const overflows = useMemo(() => overflowsFit(boundsOf(boxes), { width, height }, top), [boxes, width, height, top]);
+  return { fit, ownerMoved, fitWhole, overflows };
 }
 
 /**

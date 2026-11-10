@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DiagramSpec } from '@shared/schema';
 import {
-  type Box, type DiagramLayout, FIT_MIN_ZOOM, FIT_PADDING, NODE_H, NODE_W, type Point, boundsOf, fitViewport, fitZoom,
+  type Box, type DiagramLayout, FIT_MIN_ZOOM, FIT_PADDING, NODE_H, NODE_W, type Point, boundsOf, fitViewport, fitZoom, overflowsFit, wholeViewport,
   labelScale, matchDirection, pickDirection, structureKey,
 } from './geometry';
 import { CLEARANCE, labelPoint, pathCrosses, routeAround, simplify } from './router';
@@ -114,6 +114,25 @@ describe('fitViewport', () => {
     expect(v.zoom).toBeGreaterThanOrEqual(FIT_MIN_ZOOM);
     expect(v.zoom).toBeLessThan(1);
     expect(v.x + wide.x * v.zoom).toBeCloseTo(FIT_PADDING);
+  });
+
+  it('knows when a readable fit leaves part of the diagram off-stage, and can show all of it instead', () => {
+    const stage = { width: 800, height: 600 };
+    const small = boundsOf([box('a', 100, 100), box('b', 400, 100)])!;
+    expect(overflowsFit(small, stage)).toBe(false);
+    expect(overflowsFit(eleven, stage)).toBe(true);
+    expect(overflowsFit(null, stage)).toBe(false);
+    expect(overflowsFit(eleven, { width: 0, height: 0 })).toBe(false);
+    // The readable fit starts at the corner; the whole view is centred and smaller.
+    expect(fitViewport(eleven, stage)!.zoom).toBe(FIT_MIN_ZOOM);
+    const whole = wholeViewport(eleven, stage)!;
+    expect(whole.zoom).toBeLessThan(FIT_MIN_ZOOM);
+    expect(whole.x + (eleven.x + eleven.width / 2) * whole.zoom).toBeCloseTo(400);
+    expect(eleven.width * whole.zoom).toBeLessThanOrEqual(800 - FIT_PADDING * 2 + 0.001);
+    // Never below what the stage can draw.
+    const vast = boundsOf([box('a', 0, 0), box('b', 40_000, 0)])!;
+    expect(wholeViewport(vast, stage)!.zoom).toBe(0.25);
+    expect(wholeViewport(eleven, { width: 0, height: 600 })).toBeNull();
   });
 
   it('keeps a strip at the top clear when asked (the edit toolbar)', () => {

@@ -112,6 +112,33 @@ export function fitViewport(bounds: Box | null, size: Size, top = 0): Viewport |
   };
 }
 
+/** The smallest the stage ever draws; type is no longer readable there, but the whole shape is. */
+export const WHOLE_MIN_ZOOM = 0.25;
+
+function wantedZoom(bounds: Box, size: Size, top: number): number | null {
+  const room = { width: size.width - FIT_PADDING * 2, height: size.height - top - FIT_PADDING * 2 };
+  if (size.width <= 0 || size.height <= 0 || room.width <= 0 || room.height <= 0) return null;
+  return Math.min(FIT_MAX_ZOOM, room.width / bounds.width, room.height / bounds.height);
+}
+
+/** True when a readable fit cannot show everything: part of the diagram starts off-stage. */
+export function overflowsFit(bounds: Box | null, size: Size, top = 0): boolean {
+  const wanted = bounds ? wantedZoom(bounds, size, top) : null;
+  return wanted !== null && wanted < FIT_MIN_ZOOM;
+}
+
+/** The viewport that shows all of `bounds`, centred, however small that makes it (down to the stage's own floor). */
+export function wholeViewport(bounds: Box | null, size: Size, top = 0): Viewport | null {
+  const wanted = bounds ? wantedZoom(bounds, size, top) : null;
+  if (!bounds || wanted === null) return null;
+  const zoom = Math.max(WHOLE_MIN_ZOOM, wanted);
+  return {
+    zoom,
+    x: (size.width - bounds.width * zoom) / 2 - bounds.x * zoom,
+    y: top + (size.height - top - bounds.height * zoom) / 2 - bounds.y * zoom,
+  };
+}
+
 /**
  * An SVG path through `points` with each corner rounded to `radius` (less
  * where a segment is too short for it). The line grammar: straight runs, 90°

@@ -340,3 +340,24 @@
 .diagram__message p {
   margin: 0;
 }
+
+/* Said only when a readable fit leaves part of the diagram off the stage. */
+.diagram .diagram-controls__all {
+  height: var(--control-sm);
+  margin-left: 2px;
+  padding: 0 var(--s-2);
+  border: 0;
+  border-left: 1px solid var(--rule);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+}
+
+.diagram .diagram-controls__all:hover {
+  background: var(--ground-3);
+  color: var(--text);
+}
