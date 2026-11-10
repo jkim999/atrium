@@ -23,6 +23,19 @@ export function withPositions(nodes: readonly Box[], positions?: Positions): Box
   });
 }
 
+/**
+ * Where every plate is drawn: a stored position first, else the layout's. A
+ * node the layout has not placed yet appears only if it has a stored position
+ * (a node the owner just added does), so it never waits on a new layout.
+ */
+export function boxesFor(spec: DiagramSpec, laidOut: readonly Box[], positions?: Positions): Box[] {
+  const laid = new Map(laidOut.map((b) => [b.id, b]));
+  return spec.nodes.flatMap((n) => {
+    const at = positions?.[n.id] ?? laid.get(n.id);
+    return at ? [{ id: n.id, x: at.x, y: at.y, width: NODE_W, height: NODE_H }] : [];
+  });
+}
+
 /** Each group's region: the bounding box of its member plates plus padding. Empty groups are dropped. */
 export function groupBoxes(spec: DiagramSpec, nodes: readonly Box[]): Box[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -72,20 +85,21 @@ export function boundsOf(boxes: readonly Box[]): Box | null {
  * The viewport that shows `bounds` in a stage of `size`: centred, as large as
  * fits up to full size. When it would have to shrink below the readable floor
  * it stays at the floor and starts from the top-left corner instead, and the
- * owner pans. Null for a stage with no size (hidden): never fit against that.
+ * owner pans. `top` keeps a strip at the top clear (the edit toolbar). Null
+ * for a stage with no size (hidden): never fit against that.
  */
-export function fitViewport(bounds: Box | null, size: Size): Viewport | null {
+export function fitViewport(bounds: Box | null, size: Size, top = 0): Viewport | null {
   if (!bounds || size.width <= 0 || size.height <= 0) return null;
-  const room = { width: size.width - FIT_PADDING * 2, height: size.height - FIT_PADDING * 2 };
+  const room = { width: size.width - FIT_PADDING * 2, height: size.height - top - FIT_PADDING * 2 };
   if (room.width <= 0 || room.height <= 0) return null;
   const wanted = Math.min(FIT_MAX_ZOOM, room.width / bounds.width, room.height / bounds.height);
   if (wanted < FIT_MIN_ZOOM) {
-    return { zoom: FIT_MIN_ZOOM, x: FIT_PADDING - bounds.x * FIT_MIN_ZOOM, y: FIT_PADDING - bounds.y * FIT_MIN_ZOOM };
+    return { zoom: FIT_MIN_ZOOM, x: FIT_PADDING - bounds.x * FIT_MIN_ZOOM, y: top + FIT_PADDING - bounds.y * FIT_MIN_ZOOM };
   }
   return {
     zoom: wanted,
     x: (size.width - bounds.width * wanted) / 2 - bounds.x * wanted,
-    y: (size.height - bounds.height * wanted) / 2 - bounds.y * wanted,
+    y: top + (size.height - top - bounds.height * wanted) / 2 - bounds.y * wanted,
   };
 }
 

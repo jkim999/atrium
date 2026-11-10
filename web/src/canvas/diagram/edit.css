@@ -1,0 +1,95 @@
+/*
+ * Edit mode: plates grow a handle on their downstream edge to drag a
+ * connection from, and a toolbar sits at the top-left of the stage.
+ */
+.diagram[data-editing] .react-flow__handle.source {
+  width: 12px;
+  height: 12px;
+  border: var(--line-w) solid var(--text-2);
+  border-radius: 50%;
+  background: var(--ground);
+  opacity: 1;
+  pointer-events: all;
+  cursor: crosshair;
+  transition: border-color var(--dur-1) var(--ease-out);
+}
+.diagram[data-editing] .react-flow__handle.source:hover,
+.diagram[data-editing] .react-flow__handle.connectingfrom {
+  border-color: var(--amber);
+}
+/* While a connection is being dragged, the whole of every other plate is the place to drop it. */
+.diagram[data-connecting] .react-flow__handle.target {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius);
+  transform: none;
+  pointer-events: all;
+}
+.diagram[data-connecting] .react-flow__handle.target.connectingto {
+  opacity: 1;
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+.diagram .react-flow__connection-path {
+  fill: none;
+  stroke: var(--amber);
+  stroke-width: var(--line-w);
+}
+.diagram[data-editing] .orth-edge[data-selected] .orth-edge__line,
+.diagram[data-editing] .orth-edge[data-selected] .orth-edge__tick {
+  stroke: var(--amber);
+}
+.diagram[data-editing] .orth-edge[data-selected] .orth-edge__head {
+  fill: var(--amber);
+}
+
+.diagram .diagram-edit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+  max-width: calc(100% - var(--s-5));
+  margin: var(--s-3);
+}
+.diagram-edit__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--ground-2);
+}
+.diagram-edit__kind {
+  height: var(--control-sm);
+  padding: 0 var(--s-1);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--ground);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.diagram-edit__label {
+  width: 260px;
+  max-width: 100%;
+  height: var(--control-sm);
+  font-size: var(--fs-sm);
+}
+.diagram-edit__message,
+.diagram-edit__hint {
+  margin: 0;
+  padding: 2px var(--s-2);
+  border-radius: var(--radius);
+  background: var(--ground);
+  font-size: var(--fs-sm);
+}
+.diagram-edit__message {
+  border: 1px solid var(--amber);
+  color: var(--text);
+}
+.diagram-edit__hint {
+  color: var(--text-3);
+}

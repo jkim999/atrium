@@ -13,11 +13,14 @@ type Options = {
   onAsk: (request: AskRequest) => void;
   closeAsk: () => void;
   setRenamingId: (id: string | null) => void;
+  /** Edit mode: selecting picks the element for editing instead of opening the ask popover. */
+  pick?: (target: { kind: 'node' | 'edge'; id: string }) => void;
 };
 
 /** How diagram elements open the ask popover and start a rename, by pointer or keyboard. */
-export function diagramAsk({ spec, readOnly, onAsk, closeAsk, setRenamingId }: Options) {
+export function diagramAsk({ spec, readOnly, onAsk, closeAsk, setRenamingId, pick }: Options) {
   const askNode = (id: string, anchor: Anchor): void => {
+    if (pick) return pick({ kind: 'node', id });
     const node = spec.nodes.find((n) => n.id === id);
     if (!node) return;
     onAsk({
@@ -26,6 +29,7 @@ export function diagramAsk({ spec, readOnly, onAsk, closeAsk, setRenamingId }: O
     });
   };
   const askEdge = (id: string, anchor: Anchor): void => {
+    if (pick) return pick({ kind: 'edge', id });
     const edge = spec.edges.find((e) => e.id === id);
     if (!edge) return;
     const name = (nodeId: string): string => spec.nodes.find((n) => n.id === nodeId)?.label ?? nodeId;

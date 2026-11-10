@@ -28,6 +28,8 @@ export type RendererProps<K extends VisualKind = VisualKind> = {
   visual: Extract<Visual, { kind: K }>;
   /** No ask, edit or choose: render the picture only. */
   readOnly: boolean;
+  /** Edit mode is on (kinds with structural editing only; the toggle is in the title strip). */
+  editing?: boolean;
   /** Elements to mark as added or changed in this revision. */
   marks: ChangeMarks;
   /** The element the ask popover is open on, so the renderer can show it as selected. */

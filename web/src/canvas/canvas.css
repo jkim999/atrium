@@ -82,7 +82,10 @@
   padding-left: var(--s-3);
   border-left: 1px solid var(--rule);
 }
-.title-strip__ask {
+.title-strip__actions {
+  display: flex;
+  flex: none;
+  gap: var(--s-1);
   margin-left: auto;
 }
 

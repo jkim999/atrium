@@ -108,23 +108,24 @@ type FitState = { done: boolean; revision: number | null; size: string; ownerMov
  * Keeps the diagram in view. It fits when the stage first has a size (a stage
  * drawn in a hidden tab has none, and is never fitted against), when Claude
  * redraws the diagram, and when the stage is resized, unless the owner has
- * panned or zoomed since the last fit. `fit()` always fits (the Fit button);
+ * panned or zoomed since the last fit. `top` is a strip kept clear at the top
+ * (the edit toolbar). `fit()` always fits (the Fit button);
  * `ownerMoved()` records a manual pan or zoom.
  */
-export function useFit(ready: boolean, visual: Visual, boxes: readonly Box[]) {
+export function useFit(ready: boolean, visual: Visual, boxes: readonly Box[], top = 0) {
   const flow = useReactFlow();
   const width = useStore((s) => s.width);
   const height = useStore((s) => s.height);
   const state = useRef<FitState>({ done: false, revision: null, size: '', ownerMoved: false });
-  const latest = useRef({ boxes, width, height });
-  latest.current = { boxes, width, height };
+  const latest = useRef({ boxes, width, height, top });
+  latest.current = { boxes, width, height, top };
   const agentRevision = visual.origin === 'agent' ? visual.revision : null;
 
   const fit = useCallback(() => {
     const now = latest.current;
-    const viewport = fitViewport(boundsOf(now.boxes), now);
+    const viewport = fitViewport(boundsOf(now.boxes), now, now.top);
     if (!viewport) return;
-    state.current = { ...state.current, done: true, size: `${now.width}x${now.height}`, ownerMoved: false };
+    state.current = { ...state.current, done: true, size: `${now.width}x${now.height}+${now.top}`, ownerMoved: false };
     void flow.setViewport(viewport);
   }, [flow]);
 
@@ -132,7 +133,7 @@ export function useFit(ready: boolean, visual: Visual, boxes: readonly Box[]) {
     if (!ready || width <= 0 || height <= 0) return;
     const was = state.current;
     const redrawn = agentRevision !== null && agentRevision !== was.revision;
-    const resized = was.size !== `${width}x${height}`;
+    const resized = was.size !== `${width}x${height}+${top}`;
     if (was.done && !redrawn && !(resized && !was.ownerMoved)) return;
     const run = () => {
       state.current = { ...state.current, revision: agentRevision ?? state.current.revision };
@@ -141,7 +142,7 @@ export function useFit(ready: boolean, visual: Visual, boxes: readonly Box[]) {
     // A resize arrives as a stream of sizes; wait for it to settle. First sight and a redraw fit at once.
     const timer = window.setTimeout(run, was.done && !redrawn ? RESIZE_FIT_MS : 0);
     return () => window.clearTimeout(timer);
-  }, [ready, width, height, agentRevision, fit]);
+  }, [ready, width, height, top, agentRevision, fit]);
 
   const ownerMoved = useCallback(() => {
     state.current = { ...state.current, ownerMoved: true };

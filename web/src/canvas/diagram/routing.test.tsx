@@ -112,6 +112,13 @@ describe('fitViewport', () => {
     expect(v.x + wide.x * v.zoom).toBeCloseTo(FIT_PADDING);
   });
 
+  it('keeps a strip at the top clear when asked (the edit toolbar)', () => {
+    const small = boundsOf([box('a', 0, 0)])!;
+    const v = fitViewport(small, { width: 600, height: 400 }, 72)!;
+    expect(v.y + (small.height / 2) * v.zoom).toBeCloseTo(72 + (400 - 72) / 2);
+    expect(fitViewport(eleven, { width: 420, height: 700 }, 72)!.y).toBe(72 + FIT_PADDING);
+  });
+
   it('stays at the floor and starts from the top-left when the diagram cannot fit', () => {
     const v = fitViewport(eleven, { width: 420, height: 700 })!;
     expect(v).toEqual({ zoom: FIT_MIN_ZOOM, x: FIT_PADDING, y: FIT_PADDING });

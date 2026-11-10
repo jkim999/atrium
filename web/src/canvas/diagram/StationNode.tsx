@@ -11,6 +11,8 @@ export type StationData = {
   change?: ChangeKind;
   /** LR diagrams connect left to right; TB top to bottom. */
   horizontal: boolean;
+  /** Edit mode: a connection can be dragged from this plate's handle. */
+  connectable: boolean;
   renaming: boolean;
   /** Called with the new label, or null when the rename was cancelled or changed nothing. */
   onRename: (label: string | null) => void;
@@ -48,14 +50,14 @@ function RenameField({ label, onRename }: { label: string; onRename: StationData
 
 /** A diagram node drawn as a plate: kind glyph, then a label of at most two lines. */
 export function StationNode({ data, selected }: NodeProps<StationNodeType>) {
-  const { node, change, horizontal, renaming, onRename } = data;
+  const { node, change, horizontal, connectable, renaming, onRename } = data;
   const { Icon } = NODE_KIND[node.kind];
   return (
     <div
       className="plate" data-node-id={node.id} data-kind={node.kind}
       data-change={change} data-selected={selected || undefined}
     >
-      <Handle type="target" position={horizontal ? Position.Left : Position.Top} isConnectable={false} />
+      <Handle type="target" position={horizontal ? Position.Left : Position.Top} isConnectable={connectable} />
       <Icon className="plate__glyph" size={16} aria-hidden="true" />
       {renaming
         ? <RenameField label={node.label} onRename={onRename} />
@@ -66,7 +68,7 @@ export function StationNode({ data, selected }: NodeProps<StationNodeType>) {
           <span className="visually-hidden">{CHANGE_TEXT[change]}</span>
         </>
       )}
-      <Handle type="source" position={horizontal ? Position.Right : Position.Bottom} isConnectable={false} />
+      <Handle type="source" position={horizontal ? Position.Right : Position.Bottom} isConnectable={connectable} />
     </div>
   );
 }

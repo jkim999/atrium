@@ -1,79 +1,30 @@
 import {
-  Background, BackgroundVariant, type Edge, type Node, type NodeChange, ReactFlow, ReactFlowProvider,
+  Background, BackgroundVariant, type Connection, ConnectionLineType, type Edge, type Node, type NodeChange,
+  ReactFlow, ReactFlowProvider, useReactFlow,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { type RefObject, useCallback, useMemo, useRef, useState } from 'react';
-import type { CanvasTarget, DiagramSpec } from '@shared/schema';
+import { type ReactNode, type RefObject, useCallback, useMemo, useRef, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { Skeleton } from '../../ui/Skeleton';
-import { type ChangeMarks, markFor } from '../change';
-import { NODE_KIND } from '../kinds';
-import { type RendererProps, isSelected } from '../Stage';
-import { EDGE_KIND_LABEL, diagramAsk } from './ask';
+import type { RendererProps } from '../Stage';
+import { diagramAsk } from './ask';
 import { DiagramControls } from './DiagramControls';
-import { type Box, NODE_H, NODE_W, type Route, groupBoxes, withPositions } from './geometry';
-import { GroupNode, type RegionNodeType } from './GroupNode';
+import { setLabel } from './edits';
+import { EditToolbar } from './EditToolbar';
+import { orthEdges, regionNodes, stationNodes } from './elements';
+import { NODE_H, NODE_W, type Point, boxesFor, groupBoxes } from './geometry';
+import { GroupNode } from './GroupNode';
 import { useDiagramLayout, useDraggedPositions, useFit } from './hooks';
-import { OrthEdge, type OrthEdgeType } from './OrthEdge';
+import { OrthEdge } from './OrthEdge';
 import { routesFor } from './routes';
-import { StationNode, type StationNodeType } from './StationNode';
+import { StationNode } from './StationNode';
+import { type Editing, useEditKeys, useEditing } from './useEditing';
 import './diagram.css';
 
 const nodeTypes = { station: StationNode, region: GroupNode };
 const edgeTypes = { orth: OrthEdge };
-const REGION_PREFIX = 'region:';
-
-type StationOptions = {
-  spec: DiagramSpec;
-  boxes: readonly Box[];
-  marks: ChangeMarks;
-  selected: CanvasTarget | null;
-  renamingId: string | null;
-  onRename: (id: string, label: string | null) => void;
-};
-
-function stationNodes({ spec, boxes, marks, selected, renamingId, onRename }: StationOptions): StationNodeType[] {
-  const byId = new Map(boxes.map((b) => [b.id, b]));
-  return spec.nodes.flatMap((node) => {
-    const box = byId.get(node.id);
-    if (!box) return []; // not laid out yet
-    return [{
-      id: node.id, type: 'station' as const, position: { x: box.x, y: box.y }, width: NODE_W, height: NODE_H,
-      selected: isSelected(selected, 'node', node.id),
-      ariaLabel: `${NODE_KIND[node.kind].label}: ${node.label}`,
-      data: {
-        node, change: markFor(marks, node.id), horizontal: spec.direction !== 'TB',
-        renaming: renamingId === node.id, onRename: (label: string | null) => onRename(node.id, label),
-      },
-    }];
-  });
-}
-
-function regionNodes(spec: DiagramSpec, boxes: readonly Box[]): RegionNodeType[] {
-  const labels = new Map(spec.groups.map((g) => [g.id, g.label]));
-  return groupBoxes(spec, boxes).map((box) => ({
-    id: `${REGION_PREFIX}${box.id}`, type: 'region' as const, position: { x: box.x, y: box.y },
-    width: box.width, height: box.height, zIndex: -1,
-    selectable: false, draggable: false, focusable: false,
-    data: { label: labels.get(box.id) ?? box.id },
-  }));
-}
-
-function orthEdges(
-  spec: DiagramSpec, marks: ChangeMarks, selected: CanvasTarget | null, routes: ReadonlyMap<string, Route>,
-): OrthEdgeType[] {
-  const labels = new Map(spec.nodes.map((n) => [n.id, n.label]));
-  const selectedNode = selected?.kind === 'node' ? selected.id : undefined;
-  return spec.edges.map((edge) => ({
-    id: edge.id, type: 'orth' as const, source: edge.from, target: edge.to,
-    selected: isSelected(selected, 'edge', edge.id),
-    ariaLabel: `${EDGE_KIND_LABEL[edge.kind]}: ${labels.get(edge.from) ?? edge.from} to ${labels.get(edge.to) ?? edge.to}`,
-    data: {
-      kind: edge.kind, label: edge.label, change: markFor(marks, edge.id), route: routes.get(edge.id),
-      active: selectedNode !== undefined && (edge.from === selectedNode || edge.to === selectedNode),
-    },
-  }));
-}
+/** Height kept clear at the top of the stage for the edit toolbar and its message line. */
+const TOOLBAR_ROOM = 72;
 
 function StageSkeleton() {
   return (
@@ -94,21 +45,34 @@ type FlowStageProps = {
   onNodeDragStop: () => void;
   /** Fit the diagram to the stage, and note that the owner moved the view by hand. */
   view: { fit: () => void; ownerMoved: () => void };
+  /** Edit mode, when it is on. */
+  edit: Editing | null;
+  setConnecting: (connecting: boolean) => void;
+  children?: ReactNode;
 };
 
-function FlowStage({ title, readOnly, nodes, edges, ask, closeAsk, onNodesChange, onNodeDragStop, view }: FlowStageProps) {
+function FlowStage(props: FlowStageProps) {
+  const { title, readOnly, nodes, edges, ask, closeAsk, view, edit, setConnecting } = props;
+  const onConnect = (c: Connection) => {
+    if (c.source && c.target) edit?.join(c.source, c.target);
+  };
   return (
     <ReactFlow
       nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
       aria-label={`Diagram: ${title}`}
       minZoom={0.25} maxZoom={2}
-      nodesDraggable={!readOnly} nodesConnectable={false} nodesFocusable edgesFocusable
+      nodesDraggable={!readOnly} nodesConnectable={edit !== null} nodesFocusable edgesFocusable
+      connectionLineType={ConnectionLineType.SmoothStep} connectionRadius={28}
       zoomOnDoubleClick={false} panOnScroll selectionOnDrag={false}
       deleteKeyCode={null} selectionKeyCode={null} multiSelectionKeyCode={null}
       proOptions={{ hideAttribution: true }}
-      onNodesChange={onNodesChange}
+      onNodesChange={props.onNodesChange}
       onNodeDragStart={closeAsk}
-      onNodeDragStop={onNodeDragStop}
+      onNodeDragStop={props.onNodeDragStop}
+      onConnect={onConnect}
+      onConnectStart={() => setConnecting(true)}
+      onConnectEnd={() => setConnecting(false)}
+      onPaneClick={() => edit?.pick(null)}
       onMoveStart={(event) => {
         if (!event) return; // a fit, not the owner
         closeAsk(); // the popover's anchor has moved
@@ -125,52 +89,65 @@ function FlowStage({ title, readOnly, nodes, edges, ask, closeAsk, onNodesChange
     >
       <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="var(--rule)" />
       <DiagramControls onFit={view.fit} onZoom={view.ownerMoved} />
+      {props.children}
     </ReactFlow>
   );
 }
 
-/** Ends a rename: commits the new label as an edit (null means cancelled) and returns focus to the plate. */
-function useRename(
-  rootRef: RefObject<HTMLDivElement | null>, spec: DiagramSpec,
-  onEdit: (next: DiagramSpec) => void, setRenamingId: (id: string | null) => void,
-) {
-  const specRef = useRef(spec);
-  specRef.current = spec;
-  return useCallback((id: string, label: string | null) => {
-    setRenamingId(null);
-    const current = specRef.current;
-    if (label !== null) onEdit({ ...current, nodes: current.nodes.map((n) => (n.id === id ? { ...n, label } : n)) });
-    rootRef.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`)?.focus();
-  }, [rootRef, onEdit, setRenamingId]);
+/** Flow coordinates of the middle of the stage: where a new node is put. */
+function useStageCentre(rootRef: RefObject<HTMLDivElement | null>): () => Point {
+  const flow = useReactFlow();
+  return useCallback(() => {
+    const rect = rootRef.current?.getBoundingClientRect();
+    if (!rect) return { x: 0, y: 0 };
+    return flow.screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+  }, [flow, rootRef]);
 }
 
-function Flow({ visual, readOnly, marks, selected, onAsk, closeAsk, onEdit }: RendererProps<'diagram'>) {
+/** Where everything is: the layout, the plates as drawn (stored and dragged positions applied), and each edge's line. */
+function useGeometry(visual: RendererProps<'diagram'>['visual'], onEdit: RendererProps<'diagram'>['onEdit']) {
+  const { spec } = visual;
+  const layout = useDiagramLayout(spec, visual.positions);
+  const { drag, measured, onNodesChange, onNodeDragStop } = useDraggedPositions(visual, onEdit);
+  const boxes = useMemo(
+    () => boxesFor(spec, layout.boxes, { ...visual.positions, ...drag }),
+    [spec, layout.boxes, visual.positions, drag],
+  );
+  const routes = useMemo(
+    () => routesFor(spec, layout.current ? layout.routes : [], layout.boxes, boxes),
+    [spec, layout.current, layout.routes, layout.boxes, boxes],
+  );
+  const extent = useMemo(() => [...boxes, ...groupBoxes(spec, boxes)], [spec, boxes]);
+  return { layout, boxes, routes, extent, measured, onNodesChange, onNodeDragStop };
+}
+
+function Flow({ visual, readOnly, editing = false, marks, selected, onAsk, closeAsk, onEdit }: RendererProps<'diagram'>) {
   const { spec } = visual;
   const rootRef = useRef<HTMLDivElement>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  const layout = useDiagramLayout(spec, visual.positions);
-  const { drag, measured, onNodesChange, onNodeDragStop } = useDraggedPositions(visual, onEdit);
-  const onRename = useRename(rootRef, spec, onEdit, setRenamingId);
+  const [connecting, setConnecting] = useState(false);
+  const { layout, boxes, routes, extent, measured, onNodesChange, onNodeDragStop } = useGeometry(visual, onEdit);
+  const edit = useEditing({ visual, editing, boxes, onEdit, centre: useStageCentre(rootRef), startRename: setRenamingId });
+  useEditKeys(rootRef, editing, edit);
 
-  const boxes = useMemo(
-    () => withPositions(withPositions(layout.boxes, visual.positions), drag),
-    [layout.boxes, visual.positions, drag],
-  );
-  const nodes = useMemo<Node[]>(
-    () => [...regionNodes(spec, boxes), ...stationNodes({ spec, boxes, marks, selected, renamingId, onRename })]
-      .map((node: Node) => (measured[node.id] ? { ...node, measured: measured[node.id] } : node)),
-    [spec, boxes, marks, selected, renamingId, onRename, measured],
-  );
-  const edges = useMemo<Edge[]>(
-    () => orthEdges(spec, marks, selected, routesFor(spec, layout.current ? layout.routes : [], layout.boxes, boxes)),
-    [spec, marks, selected, layout.current, layout.routes, layout.boxes, boxes],
-  );
-  const extent = useMemo(() => [...boxes, ...groupBoxes(spec, boxes)], [spec, boxes]);
-  const view = useFit(layout.current, visual, extent);
-  const ask = diagramAsk({ spec, readOnly, onAsk, closeAsk, setRenamingId });
+  /* Ends a rename: commits the new label (null means cancelled) and returns focus to the plate. */
+  const onRename = (id: string, label: string | null) => {
+    setRenamingId(null);
+    if (label !== null) edit.commit(setLabel(spec, id, label));
+    rootRef.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`)?.focus();
+  };
+  const shownAs = editing ? edit.picked : selected;
+  const nodes: Node[] = [
+    ...regionNodes(spec, boxes),
+    ...stationNodes({ spec, boxes, marks, selected: shownAs, renamingId, connectable: editing, onRename }),
+  ].map((node: Node) => (measured[node.id] ? { ...node, measured: measured[node.id] } : node));
+  const edges: Edge[] = orthEdges(spec, marks, shownAs, routes);
+  const view = useFit(layout.current, visual, extent, editing ? TOOLBAR_ROOM : 0);
+  const ask = diagramAsk({ spec, readOnly, onAsk, closeAsk, setRenamingId, pick: editing ? edit.pick : undefined });
 
-  if (spec.nodes.length === 0) return <p className="diagram__message">This diagram has no nodes yet.</p>;
-  if (layout.status === 'error' && layout.boxes.length === 0) {
+  const state = stageState(spec.nodes.length, boxes.length, layout.status, editing);
+  if (state === 'empty') return <p className="diagram__message">This diagram has no nodes yet.</p>;
+  if (state === 'failed') {
     return (
       <div className="diagram__message" role="alert">
         <p>The diagram couldn't be laid out.</p>
@@ -178,15 +155,28 @@ function Flow({ visual, readOnly, marks, selected, onAsk, closeAsk, onEdit }: Re
       </div>
     );
   }
-  if (layout.boxes.length === 0) return <StageSkeleton />;
+  if (state === 'loading') return <StageSkeleton />;
   return (
-    <div ref={rootRef} className="diagram" data-readonly={readOnly || undefined} onKeyDown={ask.onKeyDown}>
+    <div
+      ref={rootRef} className="diagram" data-readonly={readOnly || undefined}
+      data-editing={editing || undefined} data-connecting={connecting || undefined} onKeyDown={ask.onKeyDown}
+    >
       <FlowStage
         title={visual.title} readOnly={readOnly} nodes={nodes} edges={edges} ask={ask} closeAsk={closeAsk}
         onNodesChange={onNodesChange} onNodeDragStop={onNodeDragStop} view={view}
-      />
+        edit={editing ? edit : null} setConnecting={setConnecting}
+      >
+        {editing && <EditToolbar spec={spec} editing={edit} />}
+      </FlowStage>
     </div>
   );
+}
+
+/** What the stage shows before there is a picture: an empty diagram can still be drawn on in edit mode. */
+function stageState(nodes: number, placed: number, status: string, editing: boolean): 'empty' | 'failed' | 'loading' | 'ready' {
+  if (nodes === 0) return editing ? 'ready' : 'empty';
+  if (placed > 0) return 'ready';
+  return status === 'error' ? 'failed' : 'loading';
 }
 
 /** The diagram renderer: plates and orthogonal lines on a pannable, zoomable stage. */
