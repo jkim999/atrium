@@ -1,0 +1,95 @@
+/*
+ * The Graphite look: the same transit diagram on a lit black stage. No colour
+ * accent: "yours" (unseen work, a needs-you state, the primary action, a
+ * selection) is the brightest thing on screen, a lit white against graphite
+ * lines and silver type. The token keeps its name, `--amber`, because every
+ * surface already reads it as "yours"; here its value is light, not a hue.
+ * State inks stay as quiet tints so a failure still reads as one; every state
+ * also has its own shape, so nothing depends on them.
+ *
+ * Type is lighter and the display face carries headings at weight 300: size,
+ * not boldness, sets the hierarchy.
+ *
+ * Reference: fragment.im (Awwwards, Clean, 2026). Contrast is asserted in
+ * styles/tokens.test.tsx for both schemes, as for the Transit look.
+ */
+[data-look='graphite'] {
+  --ground: oklch(0.13 0.003 250);
+  --ground-2: oklch(0.165 0.004 250);
+  --ground-3: oklch(0.205 0.005 250);
+
+  --rule: oklch(0.25 0.005 250);
+  --rule-strong: oklch(0.38 0.007 250);
+
+  --text: oklch(0.86 0.008 230);
+  --text-2: oklch(0.69 0.008 235);
+  --text-3: oklch(0.61 0.008 240);
+
+  --amber: oklch(0.985 0.003 230);
+  --amber-ink: oklch(0.15 0.004 250);
+
+  --cobalt: oklch(0.74 0.07 240);
+  --green: oklch(0.78 0.08 160);
+  --scarlet: oklch(0.69 0.17 25);
+  --grey: oklch(0.52 0.006 245);
+
+  --focus: oklch(0.8 0.07 230);
+
+  --amber-hover: oklch(0.93 0.005 230);
+  --amber-press: oklch(0.87 0.007 230);
+  --amber-wash: color-mix(in oklch, var(--amber) 9%, var(--ground));
+  --scarlet-wash: color-mix(in oklch, var(--scarlet) 12%, var(--ground));
+  --selection: color-mix(in oklch, var(--amber) 22%, var(--ground));
+  --scrim: oklch(0.08 0.003 250 / 0.7);
+
+  --font: 'Stack Sans Text Variable', system-ui, sans-serif;
+  --font-display: 'Stack Sans Headline Variable', 'Stack Sans Text Variable', system-ui, sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --fw: 380;
+  --fw-medium: 500;
+  --fw-strong: 580;
+  --fw-display: 300;
+
+  --shadow-pop: 0 12px 32px -8px oklch(0 0 0 / 0.8), 0 0 0 1px oklch(0.3 0.006 250 / 0.6);
+
+  --code-keyword: oklch(0.8 0.06 240);
+  --code-string: oklch(0.82 0.06 160);
+  --code-literal: oklch(0.86 0.04 85);
+}
+
+/* Graphite in daylight: cool paper, ink type, and "yours" is the blackest thing on the page. */
+[data-look='graphite'][data-theme='light'] {
+  --ground: oklch(0.985 0.002 250);
+  --ground-2: oklch(0.962 0.003 250);
+  --ground-3: oklch(0.935 0.004 250);
+
+  --rule: oklch(0.895 0.004 250);
+  --rule-strong: oklch(0.72 0.006 250);
+
+  --text: oklch(0.3 0.006 250);
+  --text-2: oklch(0.44 0.006 250);
+  --text-3: oklch(0.5 0.006 250);
+
+  --amber: oklch(0.14 0.004 250);
+  --amber-ink: oklch(0.985 0.002 250);
+
+  --cobalt: oklch(0.48 0.1 250);
+  --green: oklch(0.47 0.09 160);
+  --scarlet: oklch(0.53 0.19 27);
+  --grey: oklch(0.52 0.006 250);
+
+  --focus: oklch(0.5 0.11 240);
+
+  --amber-hover: oklch(0.24 0.005 250);
+  --amber-press: oklch(0.32 0.006 250);
+  --amber-wash: color-mix(in oklch, var(--amber) 6%, var(--ground));
+  --scarlet-wash: color-mix(in oklch, var(--scarlet) 9%, var(--ground));
+  --selection: color-mix(in oklch, var(--amber) 14%, var(--ground));
+  --scrim: oklch(0.2 0.005 250 / 0.28);
+
+  --shadow-pop: 0 12px 32px -8px oklch(0.2 0.005 250 / 0.22), 0 0 0 1px oklch(0.2 0.005 250 / 0.08);
+
+  --code-keyword: oklch(0.45 0.1 250);
+  --code-string: oklch(0.44 0.09 160);
+  --code-literal: oklch(0.46 0.08 60);
+}

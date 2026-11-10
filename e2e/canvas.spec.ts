@@ -84,7 +84,7 @@ test('(i) a full pass through Network, Session and Canvas logs no console errors
   await expect(canvas(page).getByRole('tab', { name: /Cache choice/ })).toBeVisible();
   const fonts = await page.evaluate(async () => {
     await document.fonts.ready;
-    return [document.fonts.check('14px "Overpass Variable"'), document.fonts.check('14px "Overpass Mono Variable"')];
+    return [document.fonts.check('14px "Stack Sans Text Variable"'), document.fonts.check('14px "JetBrains Mono Variable"')];
   });
   expect(fonts).toEqual([true, true]);
   expect(problems.csp).toEqual([]);

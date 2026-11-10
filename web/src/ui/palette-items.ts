@@ -3,7 +3,7 @@
  * turn label already in memory), then actions. Pure; `Palette.tsx` renders it.
  */
 import type { SessionEntry } from '@shared/schema';
-import type { ThemePref } from '../state/prefs';
+import type { Look, ThemePref } from '../state/prefs';
 import type { KnownStations } from '../state/station-index';
 import { TIER, type TextMatch, matchText } from './palette-match';
 
@@ -15,7 +15,7 @@ export type SessionHit = {
   station?: { uuid: string; label: string };
 };
 
-export type ActionId = 'new-session' | 'theme-light' | 'theme-dark' | 'theme-system' | 'batch-runs' | 'network';
+export type ActionId = 'new-session' | 'theme-light' | 'theme-dark' | 'theme-system' | 'look-graphite' | 'look-transit' | 'batch-runs' | 'network';
 export type ActionHit = { kind: 'action'; key: string; id: ActionId; label: string; current?: boolean };
 export type Hit = SessionHit | ActionHit;
 
@@ -90,9 +90,12 @@ export function sessionsToPeek(query: string, ordered: readonly SessionEntry[]):
   return [...byProject, ...rest].slice(0, PEEK_LIMIT);
 }
 
-export type ActionContext = { theme: ThemePref; batchRuns: boolean; /** Already on the Network: going there is not offered. */ onNetwork?: boolean };
+export type ActionContext = { theme: ThemePref; look?: Look; batchRuns: boolean; /** Already on the Network: going there is not offered. */ onNetwork?: boolean };
 
-function allActions({ theme, batchRuns, onNetwork }: ActionContext): ActionHit[] {
+function allActions({ theme, look, batchRuns, onNetwork }: ActionContext): ActionHit[] {
+  const looked = (id: Look, label: string): ActionHit => ({
+    kind: 'action', key: `look-${id}`, id: `look-${id}`, label: `Look: ${label}`, current: look === id,
+  });
   const themed = (pref: ThemePref): ActionHit => ({
     kind: 'action', key: `theme-${pref}`, id: `theme-${pref}`, label: `Theme: ${pref}`, current: theme === pref,
   });
@@ -101,6 +104,8 @@ function allActions({ theme, batchRuns, onNetwork }: ActionContext): ActionHit[]
     themed('light'),
     themed('dark'),
     themed('system'),
+    looked('graphite', 'Graphite'),
+    looked('transit', 'Transit'),
     { kind: 'action', key: 'batch-runs', id: 'batch-runs', label: batchRuns ? 'Hide batch runs' : 'Show batch runs' },
     ...(onNetwork ? [] : [{ kind: 'action', key: 'network', id: 'network', label: 'Go to Network' } as const]),
   ];

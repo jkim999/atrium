@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_THEME, PREFS_KEY, applyTheme, initTheme, readStoredTheme, resolveTheme, usePrefs } from './prefs';
+import { DEFAULT_LOOK, DEFAULT_THEME, PREFS_KEY, applyTheme, initTheme, readStoredLook, readStoredTheme, resolveTheme, usePrefs } from './prefs';
 
 type Listener = () => void;
 
@@ -78,5 +78,29 @@ describe('theme preference', () => {
     fakeSystem(true);
     applyTheme('system');
     expect(theme()).toBe('light');
+  });
+});
+
+describe('look preference', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    delete document.documentElement.dataset.look;
+  });
+
+  it('defaults to Graphite and falls back to it for a value it does not know', () => {
+    expect(DEFAULT_LOOK).toBe('graphite');
+    expect(readStoredLook()).toBe('graphite');
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ look: 'neon' }));
+    expect(readStoredLook()).toBe('graphite');
+  });
+
+  it('applies a chosen look to <html data-look> and keeps the chosen scheme beside it', () => {
+    usePrefs.getState().setTheme('light');
+    usePrefs.getState().setLook('transit');
+    expect(document.documentElement.dataset.look).toBe('transit');
+    expect(JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null')).toEqual({ theme: 'light', look: 'transit' });
+    usePrefs.getState().setTheme('dark');
+    expect(readStoredLook()).toBe('transit');
+    expect(readStoredTheme()).toBe('dark');
   });
 });

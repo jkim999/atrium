@@ -55,7 +55,8 @@ h1,
 h2,
 h3,
 h4 {
-  font-weight: var(--fw-strong);
+  font-family: var(--font-display);
+  font-weight: var(--fw-display);
   line-height: var(--lh-tight);
   text-wrap: balance;
 }

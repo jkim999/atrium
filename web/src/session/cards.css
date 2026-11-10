@@ -28,7 +28,10 @@
   align-items: center;
 }
 
+/* A request is read at body size, so it keeps the text face and a firm weight in every look. */
 .ses-card__title {
+  font-family: var(--font);
+  font-weight: var(--fw-strong);
   font-size: var(--fs-lg);
   overflow-wrap: anywhere;
 }

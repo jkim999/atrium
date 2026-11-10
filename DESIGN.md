@@ -14,6 +14,24 @@ Mode: Operate. Scene: one person at a desk beside an editor and terminals, glanc
 over to see which session needs them. Dark is the natural ground for that scene;
 light is the same world in daylight and follows the system setting.
 
+## Two looks
+
+The interface has two skins over the same layout, glyphs and motion, chosen from the
+command palette ("Look: Graphite", "Look: Transit") and kept in this browser. Each
+has a dark and a light scheme.
+
+- **Graphite** (default): a lit black stage. No colour accent: "yours" is the
+  brightest thing on screen (the darkest, in the light scheme). Silver type in Stack
+  Sans, headings in Stack Sans Headline at weight 300 so size, not boldness, sets the
+  hierarchy; JetBrains Mono for code, paths and counts. State inks are quiet tints.
+  Reference: fragment.im (Awwwards, Clean). Tokens: `web/src/styles/tokens-graphite.css`.
+- **Transit**: the original. Blue-slate enamel ground, porcelain type in Overpass,
+  amber for "yours". Tokens: `web/src/styles/tokens.css`. The tables below give its
+  values; Graphite redefines the same tokens.
+
+A look changes token values only (colour, faces, weights, the popover shadow). The
+token `--amber` means "yours" in both; in Graphite its value is light, not a hue.
+
 ## Colour
 
 Strategy: Restrained. Colour is reserved for meaning; chrome is neutral.

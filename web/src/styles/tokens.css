@@ -72,6 +72,9 @@
   --fw: 400;
   --fw-medium: 550;
   --fw-strong: 700;
+  /* Headings: a look may give them their own face and weight (tokens-graphite.css). */
+  --font-display: var(--font);
+  --fw-display: var(--fw-strong);
 
   /* Controls. */
   --control-sm: 24px;

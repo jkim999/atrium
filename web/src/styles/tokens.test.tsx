@@ -3,31 +3,39 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Read from disk: the test runner does not process CSS imports.
-const css = readFileSync(resolve(process.cwd(), 'web/src/styles/tokens.css'), 'utf8');
+const read = (file: string): string => readFileSync(resolve(process.cwd(), 'web/src/styles', file), 'utf8');
 
 type Oklch = [number, number, number];
 
 type Scheme = 'dark' | 'light';
+type Look = 'transit' | 'graphite';
 
-const BLOCKS: Record<Scheme, RegExp> = {
-  dark: /:root\s*\{([^}]*)\}/,
-  light: /\[data-theme='light'\]\s*\{([^}]*)\}/,
+/** Where each look defines each scheme. Graphite overrides Transit, so a token it leaves alone is Transit's. */
+const SOURCES: Record<Look, { css: string; blocks: Record<Scheme, RegExp> }> = {
+  transit: {
+    css: read('tokens.css'),
+    blocks: { dark: /:root\s*\{([^}]*)\}/, light: /\[data-theme='light'\]\s*\{([^}]*)\}/ },
+  },
+  graphite: {
+    css: read('tokens-graphite.css'),
+    blocks: { dark: /\[data-look='graphite'\]\s*\{([^}]*)\}/, light: /\[data-look='graphite'\]\[data-theme='light'\]\s*\{([^}]*)\}/ },
+  },
 };
 
-function block(scheme: Scheme): string {
-  const match = BLOCKS[scheme].exec(css);
-  if (!match?.[1]) throw new Error(`tokens.css has no ${scheme} block`);
+function block(scheme: Scheme, look: Look = 'transit'): string {
+  const match = SOURCES[look].blocks[scheme].exec(SOURCES[look].css);
+  if (!match?.[1]) throw new Error(`the ${look} look has no ${scheme} block`);
   return match[1];
 }
 
-function token(name: string, scheme: Scheme = 'dark'): string {
-  const match = new RegExp(`--${name}:\\s*([^;]+);`).exec(block(scheme));
-  if (!match?.[1]) throw new Error(`token --${name} is not defined in the ${scheme} scheme`);
+function token(name: string, scheme: Scheme = 'dark', look: Look = 'transit'): string {
+  const match = new RegExp(`--${name}:\\s*([^;]+);`).exec(block(scheme, look));
+  if (!match?.[1]) throw new Error(`token --${name} is not defined in the ${look} ${scheme} scheme`);
   return match[1].trim();
 }
 
-function oklch(name: string, scheme: Scheme): Oklch {
-  const value = token(name, scheme);
+function oklch(name: string, scheme: Scheme, look: Look = 'transit'): Oklch {
+  const value = token(name, scheme, look);
   const match = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(value);
   if (!match) throw new Error(`--${name} is not a plain oklch() colour: ${value}`);
   return [Number(match[1]), Number(match[2]), Number(match[3])];
@@ -72,11 +80,13 @@ const INKS = ['amber', 'cobalt', 'green', 'scarlet', 'grey', 'focus'];
  */
 const ON_AMBER: Record<Scheme, number> = { dark: 7, light: 4.5 };
 
-describe.each<Scheme>(['dark', 'light'])('design tokens (%s)', (scheme) => {
-  const contrast = (a: string, b: string) => ratio(oklch(a, scheme), oklch(b, scheme));
+const CASES: [Look, Scheme][] = [['transit', 'dark'], ['transit', 'light'], ['graphite', 'dark'], ['graphite', 'light']];
+
+describe.each(CASES)('design tokens (%s, %s)', (look, scheme) => {
+  const contrast = (a: string, b: string) => ratio(oklch(a, scheme, look), oklch(b, scheme, look));
 
   it.each(COLOURS)('--%s is an in-gamut oklch colour', (name) => {
-    for (const channel of linearRgb(oklch(name, scheme))) {
+    for (const channel of linearRgb(oklch(name, scheme, look))) {
       expect(channel).toBeGreaterThanOrEqual(-0.001);
       expect(channel).toBeLessThanOrEqual(1.001);
     }
@@ -105,18 +115,19 @@ describe.each<Scheme>(['dark', 'light'])('design tokens (%s)', (scheme) => {
   });
 });
 
-describe('design tokens (light scheme, beyond the shared thresholds)', () => {
-  const contrast = (a: string, b: string) => ratio(oklch(a, 'light'), oklch(b, 'light'));
+describe.each<Look>(['transit', 'graphite'])('design tokens (%s light scheme, beyond the shared thresholds)', (look) => {
+  const contrast = (a: string, b: string) => ratio(oklch(a, 'light', look), oklch(b, 'light', look));
+  const oklchLight = (name: string) => oklch(name, 'light', look);
 
   it('redefines every colour the dark scheme defines as a plain value', () => {
-    for (const name of COLOURS) expect(() => oklch(name, 'light')).not.toThrow();
+    for (const name of COLOURS) expect(() => oklchLight(name)).not.toThrow();
     for (const name of ['scrim', 'shadow-pop', 'code-keyword', 'code-string', 'code-literal']) {
-      expect(() => token(name, 'light')).not.toThrow();
+      expect(() => token(name, 'light', look)).not.toThrow();
     }
   });
 
   it('panels recede: each ground layer is darker than the one before', () => {
-    const [l1, l2, l3] = GROUNDS.map((ground) => oklch(ground, 'light')[0]) as [number, number, number];
+    const [l1, l2, l3] = GROUNDS.map((ground) => oklchLight(ground)[0]) as [number, number, number];
     expect(l2).toBeLessThan(l1);
     expect(l3).toBeLessThan(l2);
     expect(l1).toBeLessThan(1); // porcelain, not paper white
@@ -131,6 +142,24 @@ describe('design tokens (light scheme, beyond the shared thresholds)', () => {
   it('syntax inks are at least 4.5:1 on the code ground', () => {
     for (const ink of ['code-keyword', 'code-string', 'code-literal']) {
       expect(contrast(ink, 'ground-3')).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe('the Graphite look', () => {
+  it('has no colour accent: "yours" is the lightest value in the dark scheme and the darkest in the light one', () => {
+    const [darkL, darkC] = oklch('amber', 'dark', 'graphite');
+    const [lightL, lightC] = oklch('amber', 'light', 'graphite');
+    expect(darkC).toBeLessThan(0.01);
+    expect(lightC).toBeLessThan(0.01);
+    expect(darkL).toBeGreaterThan(oklch('text', 'dark', 'graphite')[0]);
+    expect(lightL).toBeLessThan(oklch('text', 'light', 'graphite')[0]);
+  });
+
+  it('"yours" stands clear of plain text on a line: at least 1.3:1 between them', () => {
+    for (const scheme of ['dark', 'light'] as const) {
+      expect(ratio(oklch('amber', scheme, 'graphite'), oklch('text', scheme, 'graphite'))).toBeGreaterThanOrEqual(1.3);
+      expect(ratio(oklch('amber', scheme, 'graphite'), oklch('grey', scheme, 'graphite'))).toBeGreaterThanOrEqual(3);
     }
   });
 });

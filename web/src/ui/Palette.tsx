@@ -4,7 +4,7 @@
  * one modal in the app, a native <dialog>: the owner asked for it, and it must
  * hold the keyboard until it is dismissed.
  */
-import { ArrowLeft, Check, Layers, type LucideIcon, Monitor, Moon, Plus, Search, Sun } from 'lucide-react';
+import { ArrowLeft, Check, Contrast, Layers, type LucideIcon, Monitor, Moon, Plus, Search, Sun } from 'lucide-react';
 import {
   type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent,
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
@@ -27,6 +27,8 @@ const ACTION_ICONS: Record<ActionId, LucideIcon> = {
   'theme-light': Sun,
   'theme-dark': Moon,
   'theme-system': Monitor,
+  'look-graphite': Contrast,
+  'look-transit': Contrast,
   'batch-runs': Layers,
   network: ArrowLeft,
 };
@@ -79,6 +81,10 @@ function useRun(): (hit: Hit) => void {
         return usePrefs.getState().setTheme('dark');
       case 'theme-system':
         return usePrefs.getState().setTheme('system');
+      case 'look-graphite':
+        return usePrefs.getState().setLook('graphite');
+      case 'look-transit':
+        return usePrefs.getState().setLook('transit');
     }
   };
 }
@@ -159,6 +165,7 @@ function useHits(query: string): Hit[] {
   const ordered = useOrderedSessions();
   const known = useStationIndex((state) => state.known);
   const theme = usePrefs((state) => state.theme);
+  const look = usePrefs((state) => state.look);
   const batchRuns = useSessions((state) => state.filters.programmatic);
   const onNetwork = useLocation().pathname === '/';
 
@@ -170,8 +177,8 @@ function useHits(query: string): Hit[] {
   }, [query, ordered]);
 
   return useMemo(
-    () => [...sessionHits(query, ordered, known), ...actionHits(query, { theme, batchRuns, onNetwork })],
-    [query, ordered, known, theme, batchRuns, onNetwork],
+    () => [...sessionHits(query, ordered, known), ...actionHits(query, { theme, look, batchRuns, onNetwork })],
+    [query, ordered, known, theme, look, batchRuns, onNetwork],
   );
 }
 

@@ -2,7 +2,11 @@
 import './zod-config';
 import '@fontsource-variable/overpass';
 import '@fontsource-variable/overpass-mono';
+import '@fontsource-variable/stack-sans-text';
+import '@fontsource-variable/stack-sans-headline';
+import '@fontsource-variable/jetbrains-mono';
 import './styles/tokens.css';
+import './styles/tokens-graphite.css';
 import './styles/base.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
