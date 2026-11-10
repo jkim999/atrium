@@ -3,8 +3,9 @@
  * tasks, recap, and the seen/delta state — all derived from the active chain.
  */
 import type { Activity, Brief, Outcome, Station, Summary } from '../../shared/schema';
-import { collapseWhitespace, stripControl, truncateWords } from '../../shared/text';
+import { collapseWhitespace, truncateWords } from '../../shared/text';
 import type { RawEntry } from '../claude/transcript';
+import { displayText } from './ansi';
 import {
   atOf, cutStations, textOf, toolResultsOf, toolUsesOf, trailingToolCall, type StationCut, type ToolUse,
 } from './stations';
@@ -34,8 +35,8 @@ const FAMILY: Record<string, keyof Omit<Activity, 'errors'>> = {
   Agent: 'agents', Task: 'agents',
 };
 
-/** Control characters removed and whitespace collapsed. */
-export const clean = (s: string): string => collapseWhitespace(stripControl(s));
+/** ANSI sequences and control characters removed, whitespace collapsed. */
+export const clean = (s: string): string => collapseWhitespace(displayText(s));
 
 /** Keep the end of `s` within `max`, cutting on a word boundary, prefixed by an ellipsis. */
 export function tailWords(s: string, max: number): string {
@@ -93,7 +94,7 @@ function toStation(cut: StationCut, index: number, ctx: OutcomeCtx, summary: Sum
   return {
     uuid: cut.uuid, index, outcome, seen: false, kind: cut.kind, at: cut.at,
     ...(outcome !== 'running' && facts.endedAt !== undefined && { endedAt: facts.endedAt }),
-    prompt: cut.prompt, label, activity: facts.activity, toolCalls: facts.toolCalls,
+    prompt: displayText(cut.prompt), label, activity: facts.activity, toolCalls: facts.toolCalls,
     files: [...new Set(facts.edits)], replyExcerpt: excerpt(facts.lastText, EXCERPT_MAX),
   };
 }

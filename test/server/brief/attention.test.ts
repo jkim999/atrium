@@ -160,6 +160,7 @@ describe('standing sentences are display-safe', () => {
     expect(cleanSentence('  **Bold**\u0007 and _em_ with\n\nsnake_case ~~gone~~ ')).toBe('Bold and em with snake_case gone');
     expect(cleanSentence('Wants to run `rm *.log _tmp_`')).toBe('Wants to run `rm *.log _tmp_`');
     expect(cleanSentence('rtl‮evil\u0085')).toBe('rtlevil');
+    expect(cleanSentence('\u001b[2mCompacted\u001b[22m \u001b[38;5;196mred\u001b[0m')).toBe('Compacted red');
   });
 
   it('standing ≤ 140 chars on long questions and errors', () => {

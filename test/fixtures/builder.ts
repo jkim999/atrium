@@ -244,6 +244,12 @@ export class TranscriptBuilder {
     return this;
   }
 
+  /** Any other chained `system` entry, e.g. `turn_duration`, `informational`, `local_command`. */
+  system(subtype: string, extra: Obj = {}): this {
+    this.systemEntry(subtype, extra);
+    return this;
+  }
+
   aiTitle(title: string): this {
     this.entries.push({ type: 'ai-title', aiTitle: title, sessionId: SESSION_PLACEHOLDER });
     return this;

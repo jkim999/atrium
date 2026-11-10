@@ -230,6 +230,23 @@ describe('live, labels, excerpts', () => {
     expect(s?.activity).toMatchObject({ edits: 2, searches: 1 });
   });
 
+  it('strips ANSI sequences from prompts, labels, goal, excerpts, recap and tasks', () => {
+    const E = '\u001b';
+    const b = transcript().human(`${E}[1mFix${E}[22m the bug`).say(`${E}[2mFixed${E}[0m it.`)
+      .tool('TodoWrite', { todos: [{ content: `${E}[1mShip${E}[0m`, status: 'pending' }] }, 'ok')
+      .awaySummary(`${E}[2mRecap${E}[22m here`);
+    const out = buildBrief(input(fromBuilder(b)));
+    expect(out.stations[0]).toMatchObject({ label: 'Fix the bug', replyExcerpt: 'Fixed it.' });
+    expect(out.goal).toBe('Fix the bug');
+    expect(out.recap?.text).toBe('Recap here');
+    expect(out.tasks[0]?.text).toBe('Ship');
+  });
+
+  it('repeated API errors still end the station as error', () => {
+    const b = transcript().human('go').apiError('usage_limit').apiError('usage_limit');
+    expect(buildBrief(input(fromBuilder(b))).stations[0]?.outcome).toBe('error');
+  });
+
   it('a chain with no stations yields an empty brief', () => {
     const out = buildBrief(input({ entries: [], chain: [], unreadable: 0 }));
     expect(out.stations).toEqual([]);

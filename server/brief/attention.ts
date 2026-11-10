@@ -3,7 +3,8 @@
  * table, row for row and in order; the first row whose `when` holds wins.
  */
 import type { Attention, Brief, Station, StandingSource } from '../../shared/schema';
-import { collapseWhitespace, stripControl, truncateWords } from '../../shared/text';
+import { collapseWhitespace, truncateWords } from '../../shared/text';
+import { displayText } from './ansi';
 
 export type AttentionInput = {
   brief: Brief;
@@ -37,7 +38,7 @@ const C1_RE = /[\u0080-\u009F​-‏‪-‮⁦-⁩]/g;
 /** Display-safe sentence: no control chars, no emphasis markers, collapsed, ≤ 140 chars. */
 export function cleanSentence(s: string): string {
   // Odd-indexed parts are `code spans`: their `*` and `_` are literal, not emphasis.
-  const plain = stripControl(s)
+  const plain = displayText(s)
     .replace(C1_RE, '')
     .split(/(`[^`]*`)/)
     .map((part, i) => (i % 2 === 1 ? part : stripEmphasis(part)))

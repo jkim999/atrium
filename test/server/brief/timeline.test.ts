@@ -116,6 +116,73 @@ describe('entriesToTimeline', () => {
   });
 });
 
+const ESC = '\u001b';
+
+describe('fix round 1: notice runs, ANSI, compaction, system subtypes', () => {
+  it('collapses a run of identical API-error notices into one (×N)', () => {
+    const b = transcript().human('go').apiError('usage_limit').apiError('usage_limit').apiError('usage_limit');
+    const { chain } = fromBuilder(b);
+    const notices = ofType(entriesToTimeline(chain), 'notice');
+    expect(notices).toHaveLength(1);
+    const errs = chain.filter((e) => e.isApiErrorMessage === true);
+    expect(notices[0]).toMatchObject({
+      id: `${errs[0]?.uuid}:n`, level: 'error', text: 'API Error: usage_limit (×3)',
+      at: Date.parse(errs[2]?.timestamp as string), stationUuid: b.uuids[0],
+    });
+  });
+
+  it('does not collapse notices split by another item or with different text', () => {
+    const b = transcript().human('go').apiError('a').say('retrying').apiError('a').apiError('b');
+    const notices = ofType(entriesToTimeline(fromBuilder(b).chain), 'notice');
+    expect(notices.map((n) => n.text)).toEqual(['API Error: a', 'API Error: a', 'API Error: b']);
+  });
+
+  it('strips ANSI sequences from notices, prompts, results and summaries', () => {
+    const b = transcript().human(`${ESC}[1mbold${ESC}[22m prompt`)
+      .command('cost', '', `${ESC}[2mTotal: $0${ESC}[22m`)
+      .human('next')
+      .tool('Bash', { command: `${ESC}[31mls${ESC}[0m` }, `${ESC}[32mok${ESC}[0m${ESC}]0;title\u0007`)
+      .say(`${ESC}[33mdone${ESC}[0m`);
+    const items = entriesToTimeline(fromBuilder(b).chain);
+    // Tool `input` is passed through raw by design; everything rendered as text must be clean.
+    const json = JSON.stringify(items.map((i) => ('input' in i ? { ...i, input: null } : i)));
+    expect(json).not.toMatch(/\[\d+m|\\u001b/);
+    expect(ofType(items, 'user')[0]?.text).toBe('bold prompt');
+    expect(ofType(items, 'notice')[0]?.text).toBe('Total: $0');
+    expect(ofType(items, 'tool')[0]).toMatchObject({ summary: 'ls', result: 'ok' });
+    expect(ofType(items, 'assistant_text')[0]?.text).toBe('done');
+  });
+
+  it('one notice per compaction: the "Compacted" local-command echo is suppressed', () => {
+    const b = transcript().human('one').say('a');
+    b.compact('Synthetic summary.').command('compact', '', `${ESC}[2mCompacted (ctrl+o to see full summary)${ESC}[22m`);
+    b.human('two').say('b');
+    const notices = ofType(entriesToTimeline(fromBuilder(b).chain), 'notice');
+    expect(notices.map((n) => n.text)).toEqual(['Context compacted']);
+  });
+
+  it('a "Compacted" echo before the boundary is suppressed too; unrelated output is kept', () => {
+    const b = transcript().human('one').say('a');
+    b.system('local_command', { content: '<local-command-stdout>Compacted</local-command-stdout>' }).compact('S.');
+    b.human('two').say('b').command('help', '', 'Compacted list of commands');
+    const texts = ofType(entriesToTimeline(fromBuilder(b).chain), 'notice').map((n) => n.text);
+    expect(texts).toEqual(['Context compacted', 'Compacted list of commands']);
+  });
+
+  it('system subtypes: only informational and local_command with text produce info notices', () => {
+    const b = transcript().human('go').say('ok')
+      .system('turn_duration', { durationMs: 1200, content: 'Took 1.2s' })
+      .system('bridge_status', { content: 'connected' })
+      .awaySummary('Recap text.')
+      .system('informational', { content: `${ESC}[2m  Model switched  ${ESC}[22m` })
+      .system('informational', { content: `  ${ESC}[2m${ESC}[22m ` })
+      .system('local_command', { content: '<local-command-stdout>Cost: $0</local-command-stdout>' })
+      .system('local_command', { content: '<local-command-stdout></local-command-stdout>' });
+    const notices = ofType(entriesToTimeline(fromBuilder(b).chain), 'notice');
+    expect(notices.map((n) => [n.level, n.text])).toEqual([['info', 'Model switched'], ['info', 'Cost: $0']]);
+  });
+});
+
 describe('toolSummary', () => {
   it.each([
     ['Bash', { command: 'npm test\nnpm run lint' }, 'npm test'],

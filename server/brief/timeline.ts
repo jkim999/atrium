@@ -4,8 +4,10 @@
  * thinking → `${message.id}:h${k}`; notice → `${uuid}:n`.
  */
 import type { TimelineItem } from '../../shared/schema';
-import { collapseWhitespace, stripControl, truncateWords } from '../../shared/text';
+import { collapseWhitespace, truncateWords } from '../../shared/text';
 import type { RawEntry } from '../claude/transcript';
+import { displayText } from './ansi';
+import { collapseNoticeRuns, localOutput, suppressedCompactEchoes } from './notices';
 import {
   atOf, blocksOf, isApiError, isCompactBoundary, isInterruptMarker, messageIdOf, promptOf, stationKindOf,
   textOf, toolResultsOf, type Block, type ToolResult,
@@ -15,8 +17,6 @@ export const RESULT_CAP = 4000;
 const BASH_MAX = 80;
 const PATH_MAX = 60;
 const CANVAS_TOOL_PREFIX = 'mcp__atrium__';
-const STDOUT_RE = /<local-command-(?:stdout|stderr)>([\s\S]*?)<\/local-command-(?:stdout|stderr)>/;
-
 type ToolItem = Extract<TimelineItem, { type: 'tool' }>;
 /** Mutable accumulator, created and consumed inside one `entriesToTimeline` call. */
 type State = {
@@ -25,9 +25,10 @@ type State = {
   at: number;
   ordinals: Map<string, number>;
   toolIndex: Map<string, number>;
+  suppressed: ReadonlySet<string>;
 };
 
-const oneLine = (s: string): string => collapseWhitespace(stripControl(s));
+const oneLine = (s: string): string => collapseWhitespace(displayText(s));
 
 const field = (input: unknown, key: string): string | null => {
   if (typeof input !== 'object' || input === null) return null;
@@ -86,7 +87,7 @@ function resultText(content: unknown): string {
 
 /** Capped, control-stripped result text. */
 export function capResult(content: unknown): { result: string; resultTruncated?: true } {
-  const text = stripControl(resultText(content));
+  const text = displayText(resultText(content));
   return text.length > RESULT_CAP ? { result: text.slice(0, RESULT_CAP), resultTruncated: true } : { result: text };
 }
 
@@ -112,10 +113,10 @@ function assistantItems(entry: RawEntry, state: State, station: string): Timelin
   const at = state.at;
   return blocksOf(entry).flatMap((b): TimelineItem[] => {
     if (b.type === 'text' && typeof b.text === 'string') {
-      return [{ type: 'assistant_text', id: `${msgId}:t${nextOrdinal(state, `${msgId}:t`)}`, stationUuid: station, at, text: stripControl(b.text) }];
+      return [{ type: 'assistant_text', id: `${msgId}:t${nextOrdinal(state, `${msgId}:t`)}`, stationUuid: station, at, text: displayText(b.text) }];
     }
     if (b.type === 'thinking' && typeof b.thinking === 'string') {
-      return [{ type: 'thinking', id: `${msgId}:h${nextOrdinal(state, `${msgId}:h`)}`, stationUuid: station, at, text: stripControl(b.thinking) }];
+      return [{ type: 'thinking', id: `${msgId}:h${nextOrdinal(state, `${msgId}:h`)}`, stationUuid: station, at, text: displayText(b.thinking) }];
     }
     if (b.type === 'tool_use' && typeof b.id === 'string' && typeof b.name === 'string') {
       return [{
@@ -136,9 +137,9 @@ function itemsOf(entry: RawEntry, state: State, station: string): TimelineItem[]
   if (isInterruptMarker(entry)) return notice(entry, state, 'info', 'Interrupted');
   if (isApiError(entry)) return notice(entry, state, 'error', capResult(textOf(entry) || String(entry.error ?? 'API error')).result);
   if (entry.type === 'assistant') return assistantItems(entry, state, station);
-  if (entry.type !== 'user' || entry.isMeta === true || entry.isCompactSummary === true) return [];
-  const stdout = STDOUT_RE.exec(textOf(entry));
-  return stdout === null ? [] : notice(entry, state, 'info', capResult((stdout[1] ?? '').trim()).result);
+  // Other system subtypes (turn_duration, bridge_status, away_summary, …) produce nothing.
+  const output = entry.uuid !== undefined && state.suppressed.has(entry.uuid) ? null : localOutput(entry);
+  return output === null ? [] : notice(entry, state, 'info', capResult(output).result);
 }
 
 function append(state: State, items: TimelineItem[]): void {
@@ -153,7 +154,7 @@ function step(state: State, entry: RawEntry): void {
   state.at = atOf(entry) ?? state.at;
   const kind = stationKindOf(entry);
   if (kind !== null && entry.uuid !== undefined) {
-    const text = stripControl(promptOf(entry, kind));
+    const text = displayText(promptOf(entry, kind));
     state.station = entry.uuid;
     append(state, [{ type: 'user', id: entry.uuid, stationUuid: entry.uuid, at: state.at, text, kind }]);
     return;
@@ -175,9 +176,10 @@ function settleStale(items: TimelineItem[]): TimelineItem[] {
 }
 
 export function entriesToTimeline(chain: RawEntry[]): TimelineItem[] {
-  const state: State = { items: [], station: null, at: 0, ordinals: new Map(), toolIndex: new Map() };
-  for (const entry of chain) {
-    if (entry.isSidechain !== true && entry.linkOnly !== true) step(state, entry);
-  }
-  return settleStale(state.items);
+  const main = chain.filter((e) => e.isSidechain !== true && e.linkOnly !== true);
+  const state: State = {
+    items: [], station: null, at: 0, ordinals: new Map(), toolIndex: new Map(), suppressed: suppressedCompactEchoes(main),
+  };
+  for (const entry of main) step(state, entry);
+  return collapseNoticeRuns(settleStale(state.items));
 }
