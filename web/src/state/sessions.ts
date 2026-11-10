@@ -91,6 +91,16 @@ function toApiError(error: unknown): ApiError {
   return new ApiError({ code: 'error', message: 'Could not load sessions.', status: 0 });
 }
 
+/*
+ * Loads can overlap (a reconnect and a filter change), and events keep arriving
+ * while one is in flight. Only the newest load's reply is adopted, and the
+ * events that arrived during it are applied again on top: a reply is a snapshot
+ * taken before them, and must not undo them.
+ */
+let loadSeq = 0;
+let loadsInFlight = 0;
+let duringLoad: ReadonlyArray<Extract<ServerEvent, { type: 'sessions.changed' }>> = [];
+
 export const useSessions = create<SessionsState>()((set, get) => ({
   entries: {},
   loaded: false,
@@ -99,20 +109,29 @@ export const useSessions = create<SessionsState>()((set, get) => ({
   filters: DEFAULT_FILTERS,
 
   async load() {
+    loadSeq += 1;
+    const mine = loadSeq;
+    loadsInFlight += 1;
     try {
       const data = await api.get<unknown>(indexPath(get().filters));
       const parsed = SessionEntrySchema.array().safeParse(data);
       if (!parsed.success) {
         throw new ApiError({ code: 'bad_response', message: 'The session list could not be read.', status: 200 });
       }
-      set({ entries: upsert({}, parsed.data, []), loaded: true, loadError: null });
+      if (mine !== loadSeq) return; // a later load was started: its reply is the one to show
+      const entries = duringLoad.reduce((acc, event) => upsert(acc, event.entries, event.removed), upsert({}, parsed.data, []));
+      set({ entries, loaded: true, loadError: null });
     } catch (error) {
-      set({ loadError: toApiError(error) });
+      if (mine === loadSeq) set({ loadError: toApiError(error) });
+    } finally {
+      loadsInFlight = Math.max(0, loadsInFlight - 1);
+      if (loadsInFlight === 0) duringLoad = [];
     }
   },
 
   apply(event) {
     if (event.type !== 'sessions.changed') return;
+    if (loadsInFlight > 0) duringLoad = [...duringLoad, event];
     set({ entries: upsert(get().entries, event.entries, event.removed) });
   },
 
@@ -152,6 +171,9 @@ useSessions.subscribe(syncTitle);
 
 /** Back to the initial state, for tests. */
 export function resetSessionsForTests(): void {
+  loadSeq += 1; // a load still in flight from an earlier test is stale
+  loadsInFlight = 0;
+  duringLoad = [];
   useSessions.setState({
     entries: {}, loaded: false, loadError: null, connection: 'connecting', filters: DEFAULT_FILTERS,
   });

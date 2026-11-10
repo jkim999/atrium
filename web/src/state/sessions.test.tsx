@@ -110,4 +110,52 @@ describe('sessions store', () => {
     expect(store().loadError?.code).toBe('bad_response');
     expect(store().loaded).toBe(false);
   });
+
+  it('a slow earlier load cannot overwrite a later one', async () => {
+    const stale = makeEntry({ title: 'From the first request' });
+    const fresh = makeEntry({ title: 'From the second request' });
+    const replies: Array<(value: unknown) => void> = [];
+    restore = setApiForTests({ get: (() => new Promise((resolve) => { replies.push(resolve); })) as never });
+    const first = store().load();
+    const second = store().load();
+    replies[1]!([fresh]);
+    await second;
+    replies[0]!([stale]);
+    await first;
+    expect(Object.keys(store().entries)).toEqual([fresh.id]);
+    expect(store().loaded).toBe(true);
+  });
+
+  it('an event that arrives while a load is in flight survives the reply', async () => {
+    const listed = makeEntry({ title: 'Listed', attention: 'quiet' });
+    const born = makeEntry({ title: 'Started meanwhile' });
+    const gone = makeEntry({ title: 'Removed meanwhile' });
+    let reply: (value: unknown) => void = () => {};
+    restore = setApiForTests({ get: (() => new Promise((resolve) => { reply = resolve; })) as never });
+    const loading = store().load();
+    store().apply({ type: 'sessions.changed', entries: [born, { ...listed, attention: 'needs_you' }], removed: [gone.id] });
+    // The reply is a snapshot from before those events.
+    reply([listed, gone]);
+    await loading;
+    expect(Object.keys(store().entries).sort()).toEqual([listed.id, born.id].sort());
+    expect(store().entries[listed.id]?.attention).toBe('needs_you');
+    // Once nothing is in flight, later loads are not haunted by old events.
+    restore();
+    restore = setApiForTests({ get: (async () => [listed]) as never });
+    await store().load();
+    expect(Object.keys(store().entries)).toEqual([listed.id]);
+  });
+
+  it('a stale failure does not replace a newer success', async () => {
+    const fresh = makeEntry();
+    const calls: Array<{ resolve: (v: unknown) => void; reject: (e: unknown) => void }> = [];
+    restore = setApiForTests({ get: (() => new Promise((resolve, reject) => { calls.push({ resolve, reject }); })) as never });
+    const first = store().load();
+    const second = store().load();
+    calls[1]!.resolve([fresh]);
+    await second;
+    calls[0]!.reject(new ApiError({ code: 'network', message: 'down', status: 0 }));
+    await first;
+    expect(store().loadError).toBeNull();
+  });
 });
