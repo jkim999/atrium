@@ -247,12 +247,13 @@ describe('SessionView', () => {
 
   it('opens at the station a Network link names, then drops the parameter', async () => {
     await show('?station=st-1');
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
-    const target = scrollIntoView.mock.contexts[0] as HTMLElement;
-    expect(target.dataset.station).toBe('st-1');
-    expect(target.dataset.flash).toBe('true');
-    expect(screen.getByTestId('line').dataset.active).toBe('st-1');
-    expect(screen.getByTestId('where').textContent).toBe(`/s/${id()}`);
+    await waitFor(() => {
+      const target = scrollIntoView.mock.contexts[0] as HTMLElement | undefined;
+      expect(target?.dataset.station).toBe('st-1');
+      expect(target?.dataset.flash).toBe('true');
+      expect(screen.getByTestId('line').dataset.active).toBe('st-1');
+      expect(screen.getByTestId('where').textContent).toBe(`/s/${id()}`);
+    });
   });
 
   it('pages older turns in to reach a linked station, and gives up quietly after ten pages', async () => {
