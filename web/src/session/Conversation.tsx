@@ -110,9 +110,12 @@ function useStickToBottom(firstId: string | undefined) {
     const el = scroller.current;
     if (el) anchor.current = { height: el.scrollHeight, top: el.scrollTop };
   };
+  /** Let go of the bottom to show something further up. With nothing below the fold there is nowhere to jump back to. */
   const release = () => {
-    stuck.current = false;
-    setAway(true);
+    const el = scroller.current;
+    const scrollable = el !== null && el.scrollHeight - el.clientHeight >= NEAR_BOTTOM_PX;
+    stuck.current = !scrollable;
+    setAway(scrollable);
   };
   const jump = () => {
     const el = scroller.current;

@@ -1,0 +1,67 @@
+/* A question Claude asked, as a record in the turn: what was asked, then the answer or the options. */
+.ses-asked {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+  padding: var(--s-2) 0 var(--s-2) var(--s-3);
+  border-left: var(--line-w) solid var(--rule-strong);
+}
+
+.ses-asked[data-state='waiting'] {
+  border-left-color: var(--amber);
+}
+
+.ses-asked__head {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.ses-asked__what {
+  color: var(--text-2);
+  font-weight: var(--fw-medium);
+}
+
+.ses-asked__list {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+}
+
+.ses-asked__row {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ses-asked__question {
+  max-width: 65ch;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.ses-asked__answer {
+  max-width: 65ch;
+  margin: 0;
+  color: var(--text);
+  font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
+}
+
+.ses-asked__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-2);
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.ses-asked__option {
+  padding: 1px var(--s-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  color: var(--text-2);
+}

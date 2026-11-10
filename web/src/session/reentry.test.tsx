@@ -51,10 +51,20 @@ describe('re-entry', () => {
 
   describe('since you left takes the owner to what they missed', () => {
     it('opens the conversation at the first unseen turn, with Jump to latest offered', async () => {
+      // jsdom lays nothing out: give the scroll area more content than fits.
+      const tall = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(4000);
       h = sessionHarness(unseen(), turns());
       await h.show();
       await waitFor(() => expect(scrolledTo()).toEqual(['st-1']));
       expect(screen.getByRole('button', { name: 'Jump to latest' })).toBeTruthy();
+      tall.mockRestore();
+    });
+
+    it('does not offer Jump to latest when the whole conversation is already in view', async () => {
+      h = sessionHarness(unseen(), turns());
+      await h.show();
+      await waitFor(() => expect(scrolledTo()).toEqual(['st-1']));
+      expect(screen.queryByRole('button', { name: 'Jump to latest' })).toBeNull();
     });
 
     it('opens at the bottom when nothing is unseen', async () => {
@@ -308,3 +318,30 @@ describe('re-entry', () => {
 });
 
 const selectedVisual = (sessionId: string): string | null => sessionSlice(sessionId).selectedId;
+
+describe('the panel tab the app brings forward', () => {
+  let h: Harness;
+  afterEach(() => {
+    h.restore();
+    resetStartedHereForTests();
+  });
+
+  it('is not remembered: the next session opens on the tab the owner chose', async () => {
+    const detail = makeDetail();
+    const withVisual = { ...detail, visuals: [makeVisual(detail.entry.id, 'v_a', 'Auth service')] };
+    h = sessionHarness(withVisual, []);
+    noteStartedHere(detail.entry.id);
+    await h.show();
+    act(() => canvasFor(detail.entry.id).hydrate(withVisual.visuals));
+    expect(screen.getByRole('tab', { name: /Canvas/ }).getAttribute('aria-selected')).toBe('true');
+    expect(JSON.parse(localStorage.getItem('atrium.panel') ?? '{"tab":"brief"}').tab).toBe('brief');
+  });
+
+  it('is remembered when the owner picks it themselves', async () => {
+    const user = userEvent.setup();
+    h = sessionHarness(makeDetail(), []);
+    await h.show();
+    await user.click(screen.getByRole('tab', { name: /Canvas/ }));
+    expect(JSON.parse(localStorage.getItem('atrium.panel') ?? '{}').tab).toBe('canvas');
+  });
+});

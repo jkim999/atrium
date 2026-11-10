@@ -81,7 +81,7 @@ export type PanelState = Omit<PanelPrefs, 'width' | 'canvasWidth'> & {
   expanded: boolean;
   /** The owner chose a tab (also shows the panel). */
   setTab(tab: PanelTab): void;
-  /** The app changed the tab on the owner's behalf; does not count as their choice. */
+  /** The app changed the tab on the owner's behalf; does not count as their choice and is not remembered. */
   showTab(tab: PanelTab): void;
   /** When the owner last chose a tab themselves (ms since epoch; 0 if never this visit). */
   manualTabAt(): number;
@@ -105,6 +105,9 @@ function useViewportWidth(): number {
 export function usePanel(): PanelState {
   const [prefs, setPrefs] = useState(readPanelPrefs);
   const [expanded, setExpanded] = useState(false);
+  // A tab the app brought forward (a drawing arrived). It holds for this view only: it is not the
+  // owner's choice, so it is never remembered, and the next session opens on the tab they chose.
+  const [brought, setBrought] = useState<PanelTab | null>(null);
   const viewport = useViewportWidth();
   const manualAt = useRef(0);
   const update = useCallback((change: (current: PanelPrefs) => Partial<PanelPrefs>) => {
@@ -114,23 +117,25 @@ export function usePanel(): PanelState {
       return next;
     });
   }, []);
-  const resize = (current: PanelPrefs, width: number): Partial<PanelPrefs> => {
-    const clamped = clampPanelWidth(width, window.innerWidth, current.tab);
-    return current.tab === 'canvas' ? { canvasWidth: clamped } : { width: clamped };
+  const tab = brought ?? prefs.tab;
+  const resize = (width: number): Partial<PanelPrefs> => {
+    const clamped = clampPanelWidth(width, window.innerWidth, tab);
+    return tab === 'canvas' ? { canvasWidth: clamped } : { width: clamped };
   };
   return {
-    tab: prefs.tab,
+    tab,
     collapsed: prefs.collapsed,
-    width: panelWidth(prefs, viewport),
-    minWidth: minPanelWidth(prefs.tab),
+    width: panelWidth({ ...prefs, tab }, viewport),
+    minWidth: minPanelWidth(tab),
     expanded: expanded && !prefs.collapsed,
-    setTab: (tab) => {
+    setTab: (next) => {
       manualAt.current = Date.now();
-      update(() => ({ tab, collapsed: false }));
+      setBrought(null);
+      update(() => ({ tab: next, collapsed: false }));
     },
-    showTab: (tab) => update(() => ({ tab })),
+    showTab: setBrought,
     manualTabAt: () => manualAt.current,
-    setWidth: (width) => update((current) => resize(current, width)),
+    setWidth: (width) => update(() => resize(width)),
     setCollapsed: (collapsed) => update(() => ({ collapsed })),
     toggleCollapsed: () => update((current) => ({ collapsed: !current.collapsed })),
     setExpanded,
