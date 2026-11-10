@@ -42,6 +42,7 @@ export const ServerEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('timeline.delta'), sessionId: z.string(), itemId: z.string(), text: z.string() }),
   z.object({ type: z.literal('brief.changed'), sessionId: z.string(), brief: BriefSchema }),
   z.object({ type: z.literal('visual.changed'), sessionId: z.string(), visual: VisualSchema }),
+  z.object({ type: z.literal('visual.removed'), sessionId: z.string(), visualId: z.string() }),
   z.object({ type: z.literal('permission.requested'), request: PermissionRequestSchema }),
   z.object({
     type: z.literal('permission.resolved'), sessionId: z.string(), requestId: z.string(),

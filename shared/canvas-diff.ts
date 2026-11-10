@@ -5,7 +5,8 @@ import type {
 type IdItem = { id: string };
 type Ids = { added: string[]; changed: string[]; removed: string[] };
 
-const q = (s: string): string => `"${s}"`;
+/** Quoted label; an inner `"` becomes `”` so the text cannot close the quote (it reaches Claude as the user's words). */
+const q = (s: string): string => `"${s.replaceAll('"', '”')}"`;
 
 function stable(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;

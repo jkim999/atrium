@@ -6,7 +6,7 @@ import {
 } from '../../shared/schema';
 import { SESSION_ID_RE } from '../../shared/text';
 import { cleanText, feedbackMessage, pendingChanges, resolveTarget } from '../canvas/feedback';
-import { CanvasStore, type VisualChange } from '../canvas/store';
+import { CanvasStore, type VisualChange, type VisualRemoval } from '../canvas/store';
 import { HttpError, ok, parseBody } from './envelope';
 
 /** What the feedback route needs from the run hub. */
@@ -94,6 +94,9 @@ export function registerCanvasRoutes(app: Hono, deps: CanvasRouteDeps): void {
   canvas.on('changed', ({ sessionId, visual }: VisualChange) => {
     sockets.toSession(sessionId, { type: 'visual.changed', sessionId, visual });
   });
+  canvas.on('removed', ({ sessionId, id }: VisualRemoval) => {
+    sockets.toSession(sessionId, { type: 'visual.removed', sessionId, visualId: id });
+  });
 
   app.put('/api/sessions/:id/visuals/:visualId', async (c) => {
     const sessionId = sessionIdParam(c.req.param('id'));
@@ -122,8 +125,15 @@ export function registerCanvasRoutes(app: Hono, deps: CanvasRouteDeps): void {
       throw new HttpError(409, 'not_running', 'This session is not running in Atrium, so Claude cannot be sent a message.');
     }
     const visual = await applyAction(canvas, sessionId, found, action);
-    const { uuid } = await hub.send(sessionId, feedbackMessage(visual, action));
-    const settled = action.type === 'send_edits' ? await canvas.markSent(sessionId, visual.id) : visual;
+    let uuid: string;
+    try {
+      ({ uuid } = await hub.send(sessionId, feedbackMessage(visual, action)));
+    } catch (err) {
+      // Claude was never told: a choice must not stay recorded as made.
+      if (visual !== found) await canvas.revert(sessionId, visual, found);
+      throw err;
+    }
+    const settled = action.type === 'send_edits' ? await canvas.markSent(sessionId, visual.id, visual.spec) : visual;
     return ok(c, { uuid, visual: settled });
   });
 }

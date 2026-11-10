@@ -225,11 +225,23 @@ export class CanvasStore extends EventEmitter {
     });
   }
 
-  /** Record that Claude has been told about the current spec. Does not bump the revision. */
-  markSent(sessionId: string, id: string): Promise<Visual> {
+  /**
+   * Record what Claude has been told: `sentSpec` (the spec the message described; default the
+   * current one). An owner edit that landed while the message was being sent stays unsent.
+   * Does not bump the revision.
+   */
+  markSent(sessionId: string, id: string, sentSpec?: VisualSpec): Promise<Visual> {
     return this.enqueue(sessionId, async () => {
       const v = await this.require(sessionId, id);
-      return this.replace(sessionId, { ...v, agentSpec: v.spec } as Visual);
+      return this.replace(sessionId, { ...v, agentSpec: sentSpec ?? v.spec } as Visual);
+    });
+  }
+
+  /** Undo `written` (restore `original`) unless something newer was written since. */
+  revert(sessionId: string, written: Visual, original: Visual): Promise<Visual> {
+    return this.enqueue(sessionId, async () => {
+      const v = await this.require(sessionId, written.id);
+      return v.revision === written.revision ? this.replace(sessionId, original) : v;
     });
   }
 

@@ -14,7 +14,8 @@ export function cleanText(raw: string): string {
 
 export type ResolvedTarget = { kind: string; /** Already quoted as it should read in the sentence. */ phrase: string };
 
-const q = (s: string): string => `"${cleanText(s)}"`;
+/** Agent-written text, quoted: an inner `"` becomes `”` so it cannot close the quote and speak as the user. */
+const q = (s: string): string => `"${cleanText(s).replaceAll('"', '”')}"`;
 
 function resolveNode(v: Visual, id: string): string | undefined {
   if (v.kind === 'diagram') return (v.spec as DiagramSpec).nodes.find((n) => n.id === id)?.label;

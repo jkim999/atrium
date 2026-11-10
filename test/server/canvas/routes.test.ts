@@ -26,7 +26,9 @@ const ospec: OptionsSpec = {
   ],
 };
 
-function build(running = true) {
+type SendImpl = (id: string, text: string) => { uuid: string } | Promise<{ uuid: string }>;
+
+function build(running = true, sendImpl?: SendImpl) {
   ctx = tempStore();
   const sent: string[] = [];
   const pushed: ServerEvent[] = [];
@@ -38,7 +40,7 @@ function build(running = true) {
   });
   registerCanvasRoutes(app, {
     canvas: ctx.store,
-    hub: { has: () => running, send: (_id, text) => { sent.push(text); return { uuid: 'u1' }; } },
+    hub: { has: () => running, send: (id, text) => { sent.push(text); return sendImpl?.(id, text) ?? { uuid: 'u1' }; } },
     sockets: { toSession: (_id, e) => pushed.push(e) },
   });
   const call = async (method: string, path: string, body?: unknown) => {
@@ -157,5 +159,43 @@ describe('canvas routes', () => {
     const t = build();
     expect((await t.call('DELETE', '/api/sessions/nope/visuals/x')).status).toBe(400);
     expect(await visualsForDetail(t.store, SID)).toEqual({ visuals: [], unreadableVisuals: [] });
+  });
+
+  it('a choose whose send fails is not recorded as chosen', async () => {
+    const t = build(true, () => { throw new HttpError(409, 'also_open', 'open in a terminal'); });
+    const v = await t.store.createFromAgent(SID, 'options', 'Store', ospec);
+    const r = await t.call('POST', fb, { visualId: v.id, action: { type: 'choose', optionId: 'pg' } });
+    expect(r.status).toBe(409);
+    const after = await t.store.get(SID, v.id);
+    expect((after?.spec as OptionsSpec).chosen).toBeUndefined();
+    expect(after?.agentSpec).toEqual(v.agentSpec);
+  });
+
+  it('send_edits marks as sent only the spec that was described, not an edit made during the send', async () => {
+    let store: CanvasStore | null = null;
+    let later: DiagramSpec | null = null;
+    const t = build(true, async () => {
+      const cur = await store!.get(SID, vid);
+      await store!.updateFromOwner(SID, vid, later!, undefined, cur!.revision);
+      return { uuid: 'u1' };
+    });
+    store = t.store;
+    const v = await t.store.createFromAgent(SID, 'diagram', 'Auth', dspec);
+    const vid = v.id;
+    const first = { ...dspec, nodes: [dspec.nodes[0]!, { ...dspec.nodes[1]!, label: 'Postgres' }] };
+    later = { ...dspec, nodes: [dspec.nodes[0]!, { ...dspec.nodes[1]!, label: 'MySQL' }] };
+    await t.call('PUT', url(v.id), { spec: first, baseRevision: 1 });
+    expect((await t.call('POST', fb, { visualId: v.id, action: { type: 'send_edits' } })).status).toBe(200);
+    const again = await t.call('POST', fb, { visualId: v.id, action: { type: 'send_edits' } });
+    expect(again.status).toBe(200);
+    expect(t.sent[1]).toContain('"Postgres" to "MySQL"');
+  });
+
+  it('DELETE pushes visual.removed to the session', async () => {
+    const t = build();
+    const a = await t.store.createFromAgent(SID, 'diagram', 'A', dspec);
+    t.pushed.length = 0;
+    await t.call('DELETE', url(a.id));
+    expect(t.pushed).toEqual([{ type: 'visual.removed', sessionId: SID, visualId: a.id }]);
   });
 });
