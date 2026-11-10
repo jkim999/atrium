@@ -279,7 +279,7 @@ Evaluated in order; first match wins.
 |---|---|---|
 | `needs_you` | Atrium-run session with a pending permission or question | "Wants to run `…`" / "Asked: …" |
 | `failed` | Last station outcome `error` | "Stopped on an error: …" |
-| `working` | Live and busy | "Working — <last tool summary>" |
+| `working` | Live and busy | "Working — <what Claude last said in this turn>", or the last tool line (as code) before it has said anything |
 | `needs_you` | Terminal session whose chain ends on an unanswered `AskUserQuestion` call | "Asked: <first question>" |
 | `needs_you` | Not busy, last station unseen, and the last assistant text ends in a question | "Asked: <that question>" (marked as inferred) |
 | `ready` | Not busy, last station unseen | summary headline, else recap, else "Finished — <label of last station>" |
@@ -642,10 +642,13 @@ These refine the sections named and win where they differ.
   `POST /api/permissions/:requestId` body carries `answers` in that shape.
 - **§6.5 fork.** Beside *Continue*, any session offers **Continue as a fork**
   (`resume` + `forkSession: true`), which works even while the original is live
-  in a terminal. Each session also offers "Copy `claude --resume <id>`".
+  in a terminal. A fork is created by its first message (the CLI writes nothing
+  for a fork until it has a turn), so the button opens a field for that message;
+  the fork keeps the source's canvas visuals. Each session also offers
+  "Copy `claude --resume <id>`".
 - **§6.8.** `PATCH title` calls the SDK's `renameSession` so the terminal sees
   the new title. `PUT …/visuals/:visualId` takes `baseRevision` and returns 409
-  with the current visual on mismatch. Add `POST /api/sessions/:id/fork`.
+  with the current visual on mismatch. Add `POST /api/sessions/:id/fork` (body `{ text }`).
 - **§5.3.** `Brief` gains `recap: { text: string; at: number } | null` and
   `unreadableLines: number`; `Station` gains `toolCalls: number`.
 - **§11 fixtures** must include: an interrupt, a slash command with output, a

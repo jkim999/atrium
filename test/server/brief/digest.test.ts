@@ -81,6 +81,12 @@ describe('buildBrief on standard sessions', () => {
     expect(typeof b.recap?.at).toBe('number');
   });
 
+  it('goal → a pasted markdown prompt loses its heading and bold marks', () => {
+    const b = transcript();
+    b.human('# Project Brief\n\n## 0. What it is\nA board where the **same scene** is edited by two. Issue #12 stays.').say('ok');
+    expect(buildBrief(input(fromBuilder(b))).goal).toBe('Project Brief 0. What it is A board where the same scene is edited by two. Issue #12 stays.');
+  });
+
   it('recap → Claude Code\'s settings hint is not part of the recap', () => {
     const b = transcript();
     b.human('go').say('done').awaySummary('The plan is ready. Next: approve it. (disable recaps in /config)');

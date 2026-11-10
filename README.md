@@ -67,7 +67,7 @@ Tests and the demo always point both homes at temp directories.
 Everything below was verified on the **fake driver** only (`server/run/fake-driver.ts`),
 which writes transcripts in the same shapes as the CLI and emits the same driver events.
 
-- Unit and integration: `npm run typecheck && npm test` — 973 tests (server: HTTP and
+- Unit and integration: `npm run typecheck && npm test` — 1051 tests (server: HTTP and
   WebSocket against temp homes, runner hub, permissions, canvas store/tools/feedback,
   summaries, index; web: components and stores against stubs).
 - Line coverage of `shared/` and `server/` (excluding `server/run/sdk-driver.ts` and
@@ -85,7 +85,8 @@ which writes transcripts in the same shapes as the CLI and emits the same driver
   - a pass through Network, Session and Canvas logs no console errors and no CSP violations, and both font families load;
   - the Network works by keyboard alone (`j`, `k`, `Enter`, `g h`): the first `j` lands on the top row, and focus returns to the row that was open;
   - the first prompt of a new session draws a visual, and the Canvas shows it without a click;
-  - a visual drawn while the owner was elsewhere is badged on the Canvas tab and listed under "since you left", and its link opens it.
+  - a visual drawn while the owner was elsewhere is badged on the Canvas tab and listed under "since you left", and its link opens it;
+  - a fork starts with its first message, keeps the canvas, and leaves the original alone.
 
 The real Claude Agent SDK path (`server/run/sdk-driver.ts`) has **not** been run against a
 model in the integration task. The coordinator's separate live runs on 2026-11-10 (model
@@ -120,9 +121,23 @@ addition to the automated suites (which use the fake driver only):
 - Reading the real `~/.claude`: 290 sessions indexed, live sessions detected,
   recaps shown; index memory about 195 MB with the start script's Node flag.
 
-Not exercised live: fork, "always allow", editing a diagram and sending the edits
-to a real model, selecting a node and asking about it, long-running sessions over
-hours, and summaries on real sessions.
+A second pass on 2026-11-10 (review run, `claude-haiku-5-5`, scratch directory, real
+`~/.claude` read with a temp `ATRIUM_HOME`) added:
+
+- Selecting a diagram node and asking about it; renaming a node and sending the edit.
+  Claude answered both and the visual went to revision 2.
+- Fork. The CLI writes no transcript for a fork until it has a turn, so the first
+  version of fork timed out as "not indexed". A fork now takes its first message,
+  keeps the model of the conversation it copies, and carries the canvas over.
+- Summaries from the real model on two real sessions (about 10 s each).
+- Parallel tool calls in real transcripts: each result hangs off its own call, so
+  all but the last were being dropped (calls read as running; one finished session
+  read as cut off). Fixed in `server/claude/chain.ts`.
+- Files edited by subagents are read from `<session>/subagents/*.jsonl` and counted
+  in the Brief (one real session went from 3 files to 86).
+
+Not exercised live: "always allow" (it writes a permission rule to your settings)
+and long-running sessions over hours.
 
 ## Not yet verified
 
@@ -141,7 +156,7 @@ Against the real SDK, as built (the live check list from the runner task):
 11. `query.close()` ends the iterator without throwing. A killed child surfaces as an iterator throw or end, and stderr's last line is meaningful.
 12. `createSdkMcpServer` with `alwaysLoad: true` makes the `draw_*` tools available on turn 1.
 
-Also not verified: summaries from a real model (`oneShot` on the SDK), `PATCH title`
+Also not verified: `PATCH title`
 through the SDK's `renameSession` on the real `~/.claude`, the SDK driver with a
 non-default `ATRIUM_CLAUDE_HOME` (it does not set `CLAUDE_CONFIG_DIR`), and the light
 colour scheme.

@@ -86,7 +86,7 @@ function titleOf(meta: TranscriptMeta, goal: string, summary: Summary | null): s
   return meta.customTitle ?? meta.aiTitle ?? (derived === '' ? 'Untitled session' : truncateWords(derived, TITLE_MAX));
 }
 
-/** Derive the brief and index entry for one session; null when it has no stations. */
+/** Derive the brief and index entry for one session; null when it has no stations or no work in it. */
 export function buildSession(input: EntryInput): Built | null {
   const chain = activeChain(input.entries);
   const meta = metaOf(input.entries);
@@ -104,6 +104,8 @@ export function buildSession(input: EntryInput): Built | null {
     ...(input.agentEdits !== undefined && { agentEdits: input.agentEdits }),
   });
   if (brief.stations.length === 0) return null;
+  // Only local slash commands and Claude never spoke (a terminal opened, `/model`, closed): nothing to return to.
+  if (brief.stations.every((s) => s.kind === 'command') && !chain.some((e) => e.type === 'assistant')) return null;
   const tool = toolHintOf(chain);
   const verdict = deriveAttention({
     brief,

@@ -63,3 +63,20 @@ describe('a turn cut off with a request unanswered', () => {
     expect(entry.tail.at(-1)?.outcome).toBe('running');
   });
 });
+
+describe('a transcript with nothing to return to', () => {
+  const input = (b: TranscriptBuilder): EntryInput => ({
+    id: ID, slug: '-work-alpha', mtimeMs: NOW, birthtimeMs: NOW, entries: b.lines(ID).map((l) => JSON.parse(l) as RawEntry),
+    unreadable: 0, seenUuid: null, originAtrium: false, live: { live: 'none', busy: false }, pending: null, summary: null,
+    pinned: false, archived: false, now: NOW,
+  });
+
+  it('only local slash commands, and Claude never spoke: not a session', () => {
+    expect(buildSession(input(transcript().command('/model', '', 'Set model to opus')))).toBeNull();
+  });
+
+  it('a command followed by a prompt, or a command Claude answered, is a session', () => {
+    expect(buildSession(input(transcript().command('/model', '', 'ok').human('hello').say('hi')))?.entry.stationCount).toBe(2);
+    expect(buildSession(input(transcript().command('/review', '', '').say('Reviewed.')))).not.toBeNull();
+  });
+});

@@ -41,6 +41,9 @@ const FAMILY: Record<string, keyof Omit<Activity, 'errors'>> = {
 /** ANSI sequences and control characters removed, whitespace collapsed. */
 export const clean = (s: string): string => collapseWhitespace(displayText(s));
 
+/** A pasted markdown prompt read as one line: heading marks and bold markers say nothing there. */
+export const plainProse = (s: string): string => s.replace(/(^|\s)#{1,6}\s+/g, '$1').replace(/\*\*/g, '');
+
 /** Keep the end of `s` within `max`, cutting on a word boundary, prefixed by an ellipsis. */
 export function tailWords(s: string, max: number): string {
   if (s.length <= max) return s;
@@ -233,7 +236,7 @@ export function buildBrief(input: BriefInput): Brief {
   const goalCut = cuts.find((c) => c.kind !== 'command') ?? cuts[0];
   return {
     sessionId: input.sessionId,
-    goal: goalCut === undefined ? '' : truncateWords(clean(goalCut.prompt), GOAL_MAX),
+    goal: goalCut === undefined ? '' : truncateWords(plainProse(clean(goalCut.prompt)), GOAL_MAX),
     stations,
     files: fileTable(stations, cuts, input.agentEdits),
     tasks: tasksOf(input.chain),
