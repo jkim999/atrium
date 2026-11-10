@@ -1,3 +1,5 @@
+// Must be first: schemas are built as their modules load (see zod-config.ts).
+import './zod-config';
 import '@fontsource-variable/overpass';
 import '@fontsource-variable/overpass-mono';
 import './styles/tokens.css';

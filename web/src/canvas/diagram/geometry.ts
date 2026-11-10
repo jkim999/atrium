@@ -51,7 +51,8 @@ export function topologyKey(spec: DiagramSpec): string {
 }
 
 /** How the diagram fits the stage: a margin around it, never enlarged past its drawn size. */
-export const FIT_OPTIONS = { padding: 0.12, maxZoom: 1 } as const;
+/** Fit never enlarges past 1 and never shrinks labels below a readable size; past that, pan. */
+export const FIT_OPTIONS = { padding: 0.12, maxZoom: 1, minZoom: 0.7 } as const;
 
 /**
  * An SVG path through `points` with each corner rounded to `radius` (less
