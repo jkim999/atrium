@@ -1,0 +1,96 @@
+/* The shell: a fixed-height column. The banner takes what it needs; the view fills the rest and owns its scrolling. */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.app__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+.skip-link {
+  position: absolute;
+  top: var(--s-2);
+  left: var(--s-2);
+  z-index: var(--z-pop);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--ground-2);
+  translate: 0 -200%;
+}
+
+.skip-link:focus-visible {
+  translate: 0;
+}
+
+/* Full-page notices: no token, unknown address. Set on the upper-left third, like a sign. */
+.notice-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--s-4);
+  align-items: flex-start;
+  max-width: 44rem;
+  min-height: 100dvh;
+  padding: 18vh var(--s-6) var(--s-6);
+  margin-inline: auto;
+}
+
+.app__main > .notice-page {
+  min-height: 0;
+}
+
+.notice-page__mark {
+  margin-bottom: var(--s-4);
+}
+
+.notice-page p {
+  max-width: 56ch;
+  color: var(--text-2);
+}
+
+/* Placeholders for views later tasks replace. */
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  width: 100%;
+  max-width: 60rem;
+  padding: var(--s-6);
+  margin-inline: auto;
+}
+
+.placeholder__group h2 {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  padding-bottom: var(--s-2);
+  border-bottom: 1px solid var(--rule);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+
+.placeholder__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--s-4);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--rule);
+  text-decoration: none;
+}
+
+.placeholder__row span:last-child {
+  color: var(--text-2);
+}
+
+.placeholder__skeleton {
+  display: grid;
+  gap: var(--s-3);
+}

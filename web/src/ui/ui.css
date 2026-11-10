@@ -1,0 +1,367 @@
+/* Shared controls. Every interactive one: default, hover, focus-visible (base.css), active, disabled. */
+
+/* ---------- Button, IconButton ---------- */
+
+.btn {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-md);
+  padding: 0 var(--s-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out),
+    transform 100ms var(--ease-out);
+}
+
+.btn[data-size='sm'] {
+  height: var(--control-sm);
+  padding: 0 var(--s-2);
+  font-size: var(--fs-sm);
+}
+
+.btn__content {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn:active:not(:disabled, [aria-disabled='true']) {
+  transform: scale(0.98);
+}
+
+.btn[data-variant='primary'] {
+  background: var(--amber);
+  color: var(--amber-ink);
+  font-weight: var(--fw-strong);
+}
+
+.btn[data-variant='outline'] {
+  border-color: var(--rule-strong);
+}
+
+.btn[data-variant='quiet'] {
+  color: var(--text-2);
+}
+
+@media (hover: hover) {
+  .btn[data-variant='primary']:hover {
+    background: var(--amber-hover);
+  }
+
+  .btn[data-variant='outline']:hover {
+    background: var(--ground-3);
+    border-color: var(--text-3);
+  }
+
+  .btn[data-variant='quiet']:hover {
+    background: var(--ground-3);
+    color: var(--text);
+  }
+}
+
+.btn[data-variant='primary']:active {
+  background: var(--amber-press);
+}
+
+.btn[data-variant='outline']:active,
+.btn[data-variant='quiet']:active {
+  background: var(--ground-2);
+}
+
+.btn[aria-pressed='true'] {
+  background: var(--ground-3);
+  border-color: var(--rule-strong);
+  color: var(--text);
+}
+
+.btn:disabled {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-3);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn[data-variant='primary']:disabled {
+  background: var(--ground-3);
+}
+
+.btn[data-variant='outline']:disabled {
+  border-color: var(--rule);
+}
+
+.btn[data-loading] {
+  cursor: progress;
+}
+
+.btn[data-loading] .btn__content {
+  visibility: hidden;
+}
+
+.btn[data-loading] .spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+.btn--icon,
+.btn--icon[data-size='sm'] {
+  width: var(--control-md);
+  padding: 0;
+}
+
+.btn--icon[data-size='sm'] {
+  width: var(--control-sm);
+}
+
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ---------- Kbd ---------- */
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* ---------- StateMark ---------- */
+
+.state-mark {
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.15em;
+}
+
+.state-mark__halo {
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+/* ---------- Skeleton ---------- */
+
+.skeleton {
+  display: block;
+  border-radius: var(--radius);
+  background: var(--ground-3);
+  animation: skeleton 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ---------- Banner ---------- */
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 40px;
+  padding: var(--s-2) var(--s-4);
+  border-bottom: 1px solid var(--rule);
+  background: var(--ground-2);
+}
+
+.banner__icon {
+  color: var(--text-2);
+}
+
+.banner__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.banner[data-tone='warn'] .banner__icon {
+  color: var(--amber);
+}
+
+.banner[data-tone='error'] {
+  background: var(--scarlet-wash);
+}
+
+.banner[data-tone='error'] .banner__icon {
+  color: var(--scarlet);
+}
+
+/* ---------- Tabs ---------- */
+
+.tabs {
+  display: flex;
+  gap: var(--s-4);
+  border-bottom: 1px solid var(--rule);
+}
+
+.tabs__tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease-out);
+}
+
+.tabs[data-size='sm'] .tabs__tab {
+  height: 28px;
+  font-size: var(--fs-sm);
+}
+
+/* The selected tab is marked by a segment of line, in the diagram's weight. */
+.tabs__tab::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: var(--line-w);
+  background: transparent;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+
+.tabs__tab[aria-selected='true'] {
+  color: var(--text);
+}
+
+.tabs__tab[aria-selected='true']::after {
+  background: var(--text);
+}
+
+@media (hover: hover) {
+  .tabs__tab:hover:not(:disabled) {
+    color: var(--text);
+  }
+
+  .tabs__tab:hover:not(:disabled, [aria-selected='true'])::after {
+    background: var(--rule-strong);
+  }
+}
+
+.tabs__tab:active:not(:disabled) {
+  color: var(--text-2);
+}
+
+.tabs__tab:disabled {
+  color: var(--text-3);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.tabs__tab:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ---------- Popover: the one elevated surface ---------- */
+
+.popover {
+  z-index: var(--z-pop);
+  min-width: 200px;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  padding: var(--s-3);
+  overflow: auto;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-lg);
+  background: var(--ground-2);
+  box-shadow: var(--shadow-pop);
+  transform-origin: top left;
+  transition:
+    opacity var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out);
+}
+
+.popover:focus-visible {
+  outline: none; /* the panel takes focus only as a fallback when it has no controls */
+}
+
+@starting-style {
+  .popover {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+.popover[data-placement='bottom-end'] {
+  transform-origin: top right;
+}
+
+.popover[data-placement='top-start'] {
+  transform-origin: bottom left;
+}
+
+.popover[data-placement='top-end'] {
+  transform-origin: bottom right;
+}
+
+.popover[data-placement='left-start'] {
+  transform-origin: top right;
+}
+
+/* ---------- Reduced motion: loops stop, the working halo stays as a static ring ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .state-mark__halo,
+  .skeleton {
+    animation: none;
+  }
+
+  .spinner {
+    animation: breathe 1.4s ease-in-out infinite;
+  }
+
+  @starting-style {
+    .popover {
+      transform: none;
+    }
+  }
+}

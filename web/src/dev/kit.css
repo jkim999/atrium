@@ -1,0 +1,211 @@
+/* Dev-only sheet: /dev/kit. Laid out like a drawing sheet: ruled bands, label column left. */
+.kit {
+  height: 100dvh;
+  overflow: auto;
+}
+
+.kit__sheet {
+  max-width: 76rem;
+  padding: var(--s-6) var(--s-6) var(--s-8);
+  margin-inline: auto;
+}
+
+.kit__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4);
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-bottom: var(--s-4);
+}
+
+.kit__head p {
+  margin-top: var(--s-1);
+  color: var(--text-2);
+}
+
+.kit__theme {
+  display: flex;
+  gap: var(--s-1);
+}
+
+.kit__band {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: var(--s-5);
+  padding: var(--s-5) 0 var(--s-6);
+  border-top: 1px solid var(--rule);
+}
+
+.kit__band > header h2 {
+  font-size: var(--fs-md);
+}
+
+.kit__band > header p {
+  margin-top: var(--s-1);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.kit__body {
+  display: grid;
+  gap: var(--s-5);
+  min-width: 0;
+}
+
+.kit__body > * {
+  min-width: 0;
+}
+
+.kit__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3) var(--s-4);
+  align-items: center;
+}
+
+.kit__caption {
+  width: 5.5rem;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.kit__swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--s-4) var(--s-5);
+}
+
+.kit__swatch {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 0 var(--s-3);
+  align-items: center;
+}
+
+.kit__chip {
+  grid-row: span 2;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+}
+
+.kit__use {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.kit__use code {
+  font-size: var(--fs-xs);
+}
+
+.kit__type {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s-2) var(--s-5);
+  align-items: baseline;
+}
+
+.kit__type dt {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.kit__space {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4);
+  align-items: flex-end;
+}
+
+.kit__space div {
+  display: grid;
+  gap: var(--s-1);
+  justify-items: start;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.kit__space i {
+  display: block;
+  height: 12px;
+  background: var(--text-3);
+}
+
+.kit__marks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--s-4);
+}
+
+.kit__marks div {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+
+.kit__line {
+  max-width: 100%;
+  height: auto;
+  color: var(--text-2);
+}
+
+.kit__clip {
+  width: 16rem;
+  max-width: 100%;
+  height: 6.5rem;
+  padding: var(--s-3);
+  overflow: auto;
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius);
+}
+
+.kit__clip p {
+  margin-bottom: var(--s-2);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.kit__pop {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.kit__pop p {
+  color: var(--text-2);
+}
+
+.kit__stack {
+  display: grid;
+  border: 1px solid var(--rule);
+}
+
+.kit__stack .banner:last-child {
+  border-bottom: 0;
+}
+
+.kit__skeleton {
+  display: grid;
+  gap: var(--s-2);
+  max-width: 28rem;
+}
+
+@media (max-width: 720px) {
+  .kit__band {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-3);
+  }
+
+  .kit__marks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kit__sheet {
+    padding-inline: var(--s-4);
+  }
+
+  .kit__type {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

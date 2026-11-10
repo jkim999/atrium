@@ -1,11 +1,26 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Atrium</title>
+    <!-- Paints the ground before the stylesheet arrives; mirrors --ground in tokens.css. -->
+    <style>
+      html { background: oklch(0.215 0.022 252); }
+      html[data-theme='light'] { background: oklch(0.975 0.006 85); }
+    </style>
   </head>
   <body>
+    <!--
+THESIS: A session is a line you can read at a glance; the part you have not seen is drawn in amber. Refuses the card-grid dashboard and the chat-app clone.
+OWN-WORLD: Transit diagram. Deep enamel blue-slate ground, porcelain type, hairline rules, constant-weight lines bending only at 90 degrees, station ticks, discs and rings. Amber means "yours". State inks: cobalt, green, scarlet, grey.
+STORY: The owner sees which session needs them, what changed since they left, and answers through a picture.
+FIRST VIEWPORT: The Network. Rows of session lines grouped by attention; title block left, line centre, standing sentence right; needs-you rows first.
+FORM: Dealt challenger "midnight transit diagram", fused with the brief's minimal/sleek pin; seed 29d85411.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+-->
     <div id="app"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

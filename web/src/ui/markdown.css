@@ -1,0 +1,183 @@
+/* Markdown prose and code inks, for ui/Markdown.tsx. */
+
+.md {
+  min-width: 0;
+  max-width: 72ch;
+  overflow-wrap: anywhere;
+}
+
+.md > * + * {
+  margin-top: var(--s-3);
+}
+
+.md h1,
+.md h2,
+.md h3,
+.md h4 {
+  margin-top: var(--s-5);
+  letter-spacing: 0;
+}
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md h1 {
+  font-size: var(--fs-xl);
+}
+
+.md h2 {
+  font-size: var(--fs-lg);
+}
+
+.md h3,
+.md h4 {
+  font-size: var(--fs-md);
+}
+
+.md h1 + *,
+.md h2 + *,
+.md h3 + *,
+.md h4 + * {
+  margin-top: var(--s-2);
+}
+
+.md ul,
+.md ol {
+  padding-left: var(--s-5);
+}
+
+.md ul {
+  list-style: disc;
+}
+
+.md ol {
+  list-style: decimal;
+}
+
+.md li + li,
+.md li > ul,
+.md li > ol {
+  margin-top: var(--s-1);
+}
+
+.md li::marker {
+  color: var(--text-3);
+}
+
+.md .contains-task-list {
+  padding-left: var(--s-1);
+  list-style: none;
+}
+
+.md .task-list-item input {
+  margin: 0 var(--s-2) 0 0;
+  vertical-align: -1px;
+}
+
+.md strong {
+  font-weight: var(--fw-strong);
+}
+
+.md blockquote {
+  padding-left: var(--s-3);
+  border-left: 1px solid var(--rule-strong);
+  color: var(--text-2);
+}
+
+.md :not(pre) > code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--ground-3);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.md pre {
+  padding: var(--s-3);
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--ground-2);
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+.md pre code {
+  font-size: var(--fs-sm);
+}
+
+.md__table {
+  overflow-x: auto;
+}
+
+.md table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.md th,
+.md td {
+  padding: 6px var(--s-3);
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.md th {
+  border-bottom-color: var(--rule-strong);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+
+.md th:first-child,
+.md td:first-child {
+  padding-left: 0;
+}
+
+.md hr {
+  margin-block: var(--s-4);
+}
+
+.md del {
+  color: var(--text-3);
+}
+
+.hljs-keyword,
+.hljs-built_in,
+.hljs-type,
+.hljs-selector-tag,
+.hljs-tag,
+.hljs-name,
+.hljs-meta {
+  color: var(--code-keyword);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-attr,
+.hljs-attribute {
+  color: var(--code-string);
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-deletion {
+  color: var(--code-literal);
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: var(--code-comment);
+  font-style: italic;
+}
+
+.hljs-title,
+.hljs-section {
+  font-weight: var(--fw-medium);
+}
