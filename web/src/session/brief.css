@@ -1,0 +1,286 @@
+/*
+ * The Brief. Read top down by someone returning cold: what they missed, where
+ * things stand, then the standing record. The two answers carry the largest
+ * type on the panel; everything under them is reference.
+ */
+
+.brief {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  padding: var(--s-4) var(--s-4) var(--s-7);
+}
+
+.brief__label {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh);
+}
+
+.brief__quiet {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.brief__waiting {
+  padding-bottom: var(--s-4);
+  border-bottom: 1px solid var(--rule);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.brief__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.brief__goal {
+  max-width: 60ch;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Since you left: the unseen stretch of the line, turned upright ---------- */
+
+.since {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  align-items: flex-start;
+  padding-bottom: var(--s-5);
+  border-bottom: 1px solid var(--rule);
+}
+
+.since__heading {
+  font-size: var(--fs-xl);
+}
+
+.since__line {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  width: 100%;
+}
+
+.since__line::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 7px;
+  width: var(--line-w);
+  background: var(--amber);
+}
+
+.since__station {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px auto minmax(0, 1fr);
+  gap: 0 var(--s-2);
+  align-items: start;
+}
+
+.since .station-glyph {
+  margin-top: 2px;
+  border-radius: 50%;
+  background: var(--ground-2);
+}
+
+.since__no {
+  min-width: 2ch;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 21px;
+  text-align: right;
+}
+
+.since__label {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.since__activity {
+  grid-column: 3;
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+
+.since__earlier {
+  padding-left: var(--s-5);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.since__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  width: 100%;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.since__facts:empty {
+  display: none;
+}
+
+.since__facts li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--s-2);
+  align-items: center;
+}
+
+.since__fact {
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}
+
+.since__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--s-2);
+  color: var(--text-3);
+}
+
+.since__files code {
+  color: var(--text-2);
+}
+
+/* ---------- Summary ---------- */
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  align-items: stretch;
+}
+
+.summary > .btn {
+  align-self: flex-start;
+}
+
+.summary__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--control-sm);
+}
+
+.summary__headline {
+  font-size: var(--fs-xl);
+  overflow-wrap: anywhere;
+}
+
+.summary__standing {
+  max-width: 60ch;
+  overflow-wrap: anywhere;
+}
+
+.summary__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: var(--s-2);
+}
+
+.summary__list li {
+  position: relative;
+  padding-left: var(--s-3);
+}
+
+/* A tick, as stations are ticks. */
+.summary__list li::before {
+  content: '';
+  position: absolute;
+  top: 0.7em;
+  left: 0;
+  width: 6px;
+  height: var(--line-w);
+  border-radius: 1px;
+  background: var(--rule-strong);
+}
+
+/* ---------- Tasks ---------- */
+
+.tasks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.tasks__item {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  gap: var(--s-2);
+  align-items: start;
+  color: var(--text-2);
+}
+
+.tasks__item svg {
+  margin-top: 3px;
+  color: var(--text-3);
+}
+
+.tasks__item[data-status='completed'] {
+  color: var(--text-3);
+}
+
+.tasks__item[data-status='completed'] svg {
+  color: var(--green);
+}
+
+.tasks__item[data-status='in_progress'] {
+  color: var(--text);
+}
+
+.tasks__item[data-status='in_progress'] svg {
+  color: var(--cobalt);
+}
+
+.tasks__state {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 21px;
+}
+
+/* ---------- Files ---------- */
+
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.files__dir {
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.files__file {
+  display: flex;
+  gap: var(--s-3);
+  justify-content: space-between;
+  margin-left: 3px;
+  padding-left: var(--s-3);
+  border-left: 1px solid var(--rule);
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+}
+
+.files__edits {
+  flex: none;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}

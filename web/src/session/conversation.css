@@ -1,0 +1,314 @@
+/* The conversation: one column of turns, each headed by its station. */
+
+.conv {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.conv__scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.conv__col {
+  display: flex;
+  flex-direction: column;
+  max-width: calc(var(--conv-measure) + 2 * var(--s-5));
+  padding: var(--s-2) var(--s-5) var(--s-6);
+  margin-inline: auto;
+}
+
+.conv__older {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--s-2);
+}
+
+.conv__empty {
+  max-width: 52ch;
+  padding-top: var(--s-6);
+  color: var(--text-2);
+}
+
+.conv__jump {
+  position: absolute;
+  bottom: var(--s-3);
+  left: 50%;
+  background: var(--ground-2);
+  translate: -50% 0;
+}
+
+/* ---------- A turn ---------- */
+
+.turn {
+  padding-top: var(--s-5);
+}
+
+/* The divider is a stretch of line with the station on it. */
+.station {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  min-height: var(--control-sm);
+  margin-inline: calc(-1 * var(--s-1));
+  padding-inline: var(--s-1);
+  border-radius: var(--radius);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  scroll-margin-top: var(--s-3);
+  transition: background-color var(--dur-2) var(--ease-out);
+}
+
+.station[data-flash] {
+  background: var(--amber-wash);
+}
+
+.station__no {
+  flex: none;
+  color: var(--text-2);
+  font-weight: var(--fw-medium);
+}
+
+.station__label {
+  flex: 0 1 auto;
+}
+
+.station__rule {
+  flex: 1;
+  min-width: var(--s-4);
+  height: var(--line-w);
+  border-radius: 1px;
+  background: var(--rule);
+}
+
+.station__time {
+  flex: none;
+  font-size: var(--fs-xs);
+}
+
+.turn__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding-top: var(--s-2);
+  padding-left: var(--s-5); /* under the turn number, clear of the glyph */
+}
+
+/* The owner's words: ground and a rule, not a bubble. */
+.prompt,
+.chip {
+  padding: var(--s-2) var(--s-3);
+  border-left: 2px solid var(--rule-strong);
+  background: var(--ground-2);
+}
+
+.prompt__text {
+  max-width: 72ch;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prompt[data-kind='command'] .prompt__text {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+
+.prompt[data-pending] .prompt__text,
+.chip[data-pending] .chip__sentence {
+  color: var(--text-2);
+}
+
+.prompt__note {
+  padding-top: var(--s-1);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.chip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px var(--s-2);
+  align-items: center;
+}
+
+.chip__icon {
+  color: var(--text-3);
+}
+
+.chip__where {
+  min-width: 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.chip__verb {
+  color: var(--text-2);
+  font-weight: var(--fw-medium);
+}
+
+.chip__title::before,
+.chip__target::before {
+  content: '·';
+  margin-inline: 6px;
+  color: var(--text-3);
+}
+
+.chip__title,
+.chip__target {
+  color: var(--text-2);
+}
+
+.chip__sentence {
+  grid-column: 2;
+  max-width: 72ch;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* Claude's prose; a short stub of line in the working ink while it is still being written. */
+.reply {
+  min-width: 0;
+}
+
+.reply__caret {
+  display: block;
+  width: var(--s-4);
+  height: var(--line-w);
+  margin-top: var(--s-2);
+  border-radius: 1px;
+  background: var(--cobalt);
+}
+
+.thinking {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.thinking__text {
+  max-width: 72ch;
+  padding-left: var(--s-4);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Tool calls: single mono lines, set tight. */
+.tools {
+  display: flex;
+  flex-direction: column;
+}
+
+.tools__failed {
+  margin-left: 6px;
+  color: var(--scarlet);
+}
+
+.tool[data-child] {
+  padding-left: var(--s-4);
+}
+
+.tool__line {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  min-height: 22px;
+  padding: 1px var(--s-1) 1px 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  font-variant-ligatures: none;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+
+.tool__line:hover {
+  background: var(--ground-2);
+  color: var(--text);
+}
+
+.tool__line .disclosure__chevron {
+  color: var(--text-3);
+}
+
+.tool__name {
+  flex: none;
+  font-weight: var(--fw-medium);
+}
+
+.tool__status {
+  flex: none;
+  margin-left: auto;
+  padding-left: var(--s-2);
+  color: var(--cobalt);
+  font-size: var(--fs-xs);
+}
+
+.tool[data-status='error'] .tool__status {
+  color: var(--scarlet);
+}
+
+.tool__body {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-1) 0 var(--s-3) 18px;
+}
+
+.tool__caption {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.tool__pre {
+  max-height: 280px;
+  padding: var(--s-2) var(--s-3);
+  overflow: auto;
+  border-radius: var(--radius);
+  background: var(--ground-2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tool__note {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.notice {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.notice[data-level='error'] {
+  color: var(--text);
+}
+
+.notice[data-level='error'] svg {
+  color: var(--scarlet);
+}
+
+@media (max-width: 860px) {
+  .conv__col {
+    padding-inline: var(--s-4);
+  }
+
+  .turn__body {
+    padding-left: 0;
+  }
+}

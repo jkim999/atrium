@@ -1,0 +1,191 @@
+import type { SessionDetail } from '@shared/schema';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { CanvasPanel } from '../canvas';
+import { useOpenSession } from '../state/open-session';
+import { useSessions } from '../state/sessions';
+import { BriefPanel } from './BriefPanel';
+import { Cards } from './Cards';
+import { Composer } from './Composer';
+import { Conversation, type ConversationHandle } from './Conversation';
+import { Header } from './Header';
+import { SessionMissing, SessionPending } from './SessionStates';
+import { SidePanel } from './SidePanel';
+import { useSessionKeys } from './keys';
+import { lastErrorNotice, lastUserPrompt, openRequests } from './model';
+import { type PanelState, usePanel } from './panel-prefs';
+import './session.css';
+
+const MAX_PAGES_TO_FIND_A_STATION = 40;
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+/** The station a link asked for: `/s/:id?station=<uuid>` or `/s/:id#<uuid>`. */
+function useRequestedStation(): string | null {
+  const location = useLocation();
+  return new URLSearchParams(location.search).get('station') ?? (location.hash.slice(1) || null);
+}
+
+/** Finds a station's divider, paging older turns in until it is on screen or there is nothing older. */
+function useStationJump(conversation: React.RefObject<ConversationHandle | null>) {
+  const [active, setActive] = useState<string | null>(null);
+  const jump = async (uuid: string) => {
+    setActive(uuid);
+    for (let page = 0; page < MAX_PAGES_TO_FIND_A_STATION; page += 1) {
+      if (conversation.current?.scrollToStation(uuid)) return;
+      if (!useOpenSession.getState().hasMore) return;
+      try {
+        await useOpenSession.getState().loadOlder();
+      } catch (error) {
+        console.error('[session] could not load earlier turns', error);
+        return;
+      }
+      await nextFrame();
+    }
+  };
+  return { active, jump };
+}
+
+type SessionSideProps = {
+  detail: SessionDetail;
+  panel: PanelState;
+  canAnswerHere: boolean;
+  onSend: (text: string) => Promise<void>;
+  onFork: () => Promise<void>;
+};
+
+const logged = (what: string) => (error: unknown) => console.error(`[session] ${what} failed`, error);
+
+/** Brief and Canvas. The canvas reports through `onSend`/`onFork` and owns its own errors beyond that. */
+function SessionSide({ detail, panel, canAnswerHere, onSend, onFork }: SessionSideProps) {
+  const deltaSnapshot = useOpenSession((state) => state.deltaSnapshot);
+  const summaryState = useOpenSession((state) => state.summaryState);
+  const { entry, brief } = detail;
+  return (
+    <SidePanel
+      panel={panel}
+      brief={(
+        <BriefPanel
+          entry={entry}
+          brief={brief}
+          deltaSnapshot={deltaSnapshot}
+          summaryState={summaryState}
+          canAnswerHere={canAnswerHere}
+          onSummary={() => void useOpenSession.getState().requestSummary()}
+        />
+      )}
+      canvas={(
+        <CanvasPanel
+          sessionId={entry.id}
+          entry={entry}
+          visuals={detail.visuals}
+          unreadableVisuals={detail.unreadableVisuals}
+          onSend={(text) => void onSend(text).catch(logged('sending from the canvas'))}
+          onFork={() => void onFork().catch(logged('forking from the canvas'))}
+        />
+      )}
+    />
+  );
+}
+
+function SessionLayout({ detail }: { detail: SessionDetail }) {
+  const { entry, brief } = detail;
+  const store = useOpenSession();
+  const navigate = useNavigate();
+  const panel = usePanel();
+  const conversation = useRef<ConversationHandle>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [olderError, setOlderError] = useState(false);
+  const { active, jump } = useStationJump(conversation);
+  const requested = useRequestedStation();
+
+  useEffect(() => {
+    if (requested) void jump(requested);
+    // Only when the link's station changes: `jump` is recreated every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requested]);
+
+  useSessionKeys({
+    onHome: () => navigate('/'),
+    onStep: (direction) => conversation.current?.step(direction),
+    onTab: panel.setTab,
+    onTogglePanel: panel.toggleCollapsed,
+    onRename: () => setRenaming(true),
+  });
+
+  const fork = async () => {
+    const forked = await store.fork();
+    navigate(`/s/${forked.id}`);
+  };
+  const send = async (text: string) => {
+    await store.send(text);
+    conversation.current?.jumpToLatest();
+  };
+  const loadOlder = () => {
+    setOlderError(false);
+    store.loadOlder().catch(() => setOlderError(true));
+  };
+  const open = openRequests(store.permissions, store.resolutions);
+  const mode = panel.collapsed ? 'collapsed' : panel.expanded ? 'expanded' : 'open';
+
+  return (
+    <div className="session" data-panel={mode} style={{ '--panel-w': `${panel.width}px` } as CSSProperties}>
+      <Header
+        entry={entry}
+        brief={brief}
+        activeStation={active}
+        onStation={(uuid) => void jump(uuid)}
+        renaming={renaming}
+        onRenaming={setRenaming}
+        onRename={store.rename}
+        onFlags={store.setFlags}
+        onMarkUnseen={store.markUnseen}
+        panelCollapsed={panel.collapsed}
+        onShowPanel={() => panel.setCollapsed(false)}
+      />
+      <section className="session__main" aria-label="Conversation">
+        {olderError && <p className="session__inline-error" role="alert">Earlier turns could not be loaded. Try "Load earlier" again.</p>}
+        <Conversation
+          ref={conversation}
+          items={store.items}
+          brief={brief}
+          hasMore={store.hasMore}
+          loadingOlder={store.loadingOlder}
+          onLoadOlder={loadOlder}
+        >
+          <Cards permissions={store.permissions} resolutions={store.resolutions} onDecide={store.decide} />
+        </Conversation>
+        <Composer
+          entry={entry}
+          failure={lastErrorNotice(store.items)}
+          retryPrompt={lastUserPrompt(store.items)}
+          onSend={send}
+          onInterrupt={store.interrupt}
+          onContinue={store.continueHere}
+          onFork={fork}
+        />
+      </section>
+      <SessionSide detail={detail} panel={panel} canAnswerHere={open.length > 0} onSend={send} onFork={fork} />
+    </div>
+  );
+}
+
+/** Route `/s/:id`: opens the session for as long as it is on screen. */
+export function SessionView() {
+  const { id = '' } = useParams();
+  const status = useOpenSession((state) => state.status);
+  const detail = useOpenSession((state) => state.detail);
+  const loadError = useOpenSession((state) => state.loadError);
+  const knownTitle = useSessions((state) => state.entries[id]?.title);
+
+  useEffect(() => {
+    void useOpenSession.getState().open(id);
+    return () => useOpenSession.getState().close();
+  }, [id]);
+
+  if (status === 'missing') return <SessionMissing />;
+  if (status === 'error' || !detail || detail.entry.id !== id) {
+    const error = status === 'error' ? (loadError ?? 'The request failed.') : null;
+    return <SessionPending title={knownTitle} error={error} onRetry={() => void useOpenSession.getState().open(id)} />;
+  }
+  return <SessionLayout key={id} detail={detail} />;
+}

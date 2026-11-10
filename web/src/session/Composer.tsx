@@ -1,0 +1,184 @@
+import type { SessionEntry } from '@shared/schema';
+import { CircleAlert, Copy, GitFork } from 'lucide-react';
+import { type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react';
+import { errorMessage } from '../api/client';
+import { Button } from '../ui/Button';
+import { Kbd } from '../ui/Kbd';
+import './composer.css';
+import { copyText, resumeCommand } from './format';
+
+export type ComposerProps = {
+  entry: SessionEntry;
+  /** The last error notice, shown while the session's state is `failed`. */
+  failure: string | null;
+  /** The prompt "Try again" would re-send; null when there is none or it cannot be sent. */
+  retryPrompt: string | null;
+  onSend: (text: string) => Promise<void>;
+  onInterrupt: () => Promise<void>;
+  onContinue: () => Promise<void>;
+  onFork: () => Promise<void>;
+};
+
+/** Runs one named action at a time and keeps the reason when it fails. */
+function useAction() {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const run = (key: string, work: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(key);
+    setError(null);
+    work()
+      .catch((cause: unknown) => setError(errorMessage(cause)))
+      .finally(() => setBusy(null));
+  };
+  return { busy, error, run };
+}
+
+function CopyResume({ id }: { id: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => void copyText(resumeCommand(id)).then(setCopied);
+  return (
+    <Button variant="quiet" icon={<Copy size={14} aria-hidden="true" />} title={resumeCommand(id)} onClick={copy}>
+      {copied ? 'Copied' : 'Copy resume command'}
+    </Button>
+  );
+}
+
+/** Shown instead of the field when Atrium is not the one running the session. */
+function ComposerNote({ entry, onContinue, onFork }: Pick<ComposerProps, 'entry' | 'onContinue' | 'onFork'>) {
+  const { busy, error, run } = useAction();
+  const external = entry.live === 'external';
+  const pid = entry.externalPid === undefined ? '' : ` (pid ${entry.externalPid})`;
+  return (
+    <div className="composer composer--note">
+      <p className="composer__note">
+        {external
+          ? `Running in a terminal${pid}. Atrium is observing.`
+          : 'This session is not running. Continue it here, or branch off a copy.'}
+      </p>
+      <div className="composer__actions">
+        {!external && (
+          <Button variant="primary" loading={busy === 'continue'} disabled={busy === 'fork'} onClick={() => run('continue', onContinue)}>
+            Continue here
+          </Button>
+        )}
+        <Button
+          icon={<GitFork size={14} aria-hidden="true" />}
+          loading={busy === 'fork'}
+          disabled={busy === 'continue'}
+          onClick={() => run('fork', onFork)}
+        >
+          Continue as a fork
+        </Button>
+        <CopyResume id={entry.id} />
+      </div>
+      {error && <p className="composer__error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+type FailureProps = { text: string; retryPrompt: string | null; onSend: ComposerProps['onSend'] };
+
+function Failure({ text, retryPrompt, onSend }: FailureProps) {
+  const { busy, error, run } = useAction();
+  return (
+    <div className="composer__failure" role="alert">
+      <CircleAlert size={16} aria-hidden="true" />
+      <p className="composer__failure-text">{error ?? text}</p>
+      {retryPrompt !== null && (
+        <Button size="sm" loading={busy === 'retry'} onClick={() => run('retry', () => onSend(retryPrompt))}>Try again</Button>
+      )}
+    </div>
+  );
+}
+
+const MAX_LINES = 8;
+
+/** Grows the textarea with its content up to eight lines, then lets it scroll. */
+function useAutosize(value: string) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const style = getComputedStyle(el);
+    const line = Number.parseFloat(style.lineHeight) || 21;
+    const frame = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom) || 0;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, line * MAX_LINES + frame)}px`;
+  }, [value]);
+  return ref;
+}
+
+function ComposerField({ entry, onSend, onInterrupt }: Pick<ComposerProps, 'entry' | 'onSend' | 'onInterrupt'>) {
+  const [draft, setDraft] = useState('');
+  const { busy, error, run } = useAction();
+  const ref = useAutosize(draft);
+  const working = entry.running !== undefined;
+  const shared = entry.alsoOpenPid !== undefined;
+
+  const send = () => {
+    const text = draft.trim();
+    if (text === '' || shared) return;
+    run('send', async () => {
+      await onSend(text);
+      setDraft('');
+    });
+  };
+  const stop = () => run('stop', onInterrupt);
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      send();
+    } else if (event.key === 'Escape' && working) {
+      event.preventDefault();
+      stop();
+    }
+  };
+
+  return (
+    <div className="composer" data-working={working || undefined}>
+      {shared && <p className="composer__note">{`Also open in terminal (pid ${entry.alsoOpenPid})`}</p>}
+      <div className="composer__field">
+        <textarea
+          ref={ref}
+          className="composer__input"
+          rows={1}
+          aria-label="Message Claude"
+          placeholder={working ? 'Queue a message for when this turn ends' : 'Message Claude'}
+          value={draft}
+          disabled={shared}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        {working && <Button loading={busy === 'stop'} onClick={stop}>Stop</Button>}
+        <Button variant="primary" loading={busy === 'send'} disabled={shared || draft.trim() === ''} onClick={send}>Send</Button>
+      </div>
+      {error && <p className="composer__error" role="alert">{error}</p>}
+      <p className="composer__hint">
+        {shared ? (
+          'Two writers would corrupt the session. Close it in the terminal to type here.'
+        ) : (
+          <>
+            <Kbd>Enter</Kbd> send <Kbd>Shift</Kbd> <Kbd>Enter</Kbd> new line
+            {working && <> <Kbd>Esc</Kbd> stop</>}
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+/** The bottom of the conversation: the last failure (if any), then the field or the note that replaces it. */
+export function Composer({ entry, failure, retryPrompt, onSend, onInterrupt, onContinue, onFork }: ComposerProps) {
+  const canType = entry.live === 'atrium';
+  return (
+    <div className="composer-dock">
+      {entry.attention === 'failed' && failure !== null && (
+        <Failure text={failure} retryPrompt={canType && entry.alsoOpenPid === undefined ? retryPrompt : null} onSend={onSend} />
+      )}
+      {canType
+        ? <ComposerField entry={entry} onSend={onSend} onInterrupt={onInterrupt} />
+        : <ComposerNote entry={entry} onContinue={onContinue} onFork={onFork} />}
+    </div>
+  );
+}

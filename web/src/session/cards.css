@@ -1,0 +1,214 @@
+/* Cards: a point on the line where the owner is needed. Amber line above, no box. */
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding-top: var(--s-5);
+  padding-left: var(--s-5);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4) var(--s-4);
+  border-top: var(--line-w) solid var(--amber);
+  background: var(--ground-2);
+  scroll-margin: var(--s-4);
+}
+
+.card:focus-visible {
+  border-radius: 0;
+}
+
+.card__head {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+
+.card__title {
+  font-size: var(--fs-lg);
+  overflow-wrap: anywhere;
+}
+
+.card__text {
+  max-width: 65ch;
+  color: var(--text-2);
+}
+
+.card__summary {
+  display: flex;
+  gap: var(--s-2);
+  align-items: baseline;
+  min-width: 0;
+}
+
+.card__summary code {
+  padding: 2px 6px;
+  border-radius: var(--radius);
+  background: var(--ground-3);
+  overflow-wrap: anywhere;
+}
+
+.card__tool {
+  flex: none;
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+}
+
+.card__pre {
+  max-height: 280px;
+  padding: var(--s-2) var(--s-3);
+  overflow: auto;
+  border-radius: var(--radius);
+  background: var(--ground);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.card__plan {
+  max-height: 50vh;
+  padding: var(--s-3) var(--s-2) var(--s-3) 0;
+  overflow: auto;
+  border-block: 1px solid var(--rule);
+}
+
+.card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  align-items: center;
+}
+
+.card__deny {
+  display: flex;
+  flex: 1;
+  gap: var(--s-2);
+  min-width: min(100%, 260px);
+  padding-left: var(--s-3);
+}
+
+.card__deny .field {
+  flex: 1;
+}
+
+.card__hint {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.card__error {
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--radius);
+  background: var(--scarlet-wash);
+  font-size: var(--fs-sm);
+}
+
+/* What remains once settled. */
+.card-record {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  min-width: 0;
+  min-height: var(--control-sm);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.card-record__outcome {
+  flex: none;
+  color: var(--text-2);
+  font-weight: var(--fw-medium);
+}
+
+.card-record__subject,
+.card-record__summary {
+  font-family: var(--mono);
+}
+
+.card-record__subject,
+.card-record__why {
+  flex: none;
+}
+
+/* Questions */
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.question__legend {
+  margin-bottom: var(--s-1);
+  padding: 0;
+  font-weight: var(--fw-medium);
+}
+
+.question__header {
+  margin-right: var(--s-2);
+  padding: 0 4px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw);
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--s-2);
+  align-items: center;
+  padding: var(--s-1) var(--s-2) var(--s-1) var(--s-1);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.choice:hover {
+  background: var(--ground-3);
+}
+
+.choice input[type='radio'],
+.choice input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+.choice__detail {
+  grid-column: 2;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.choice__other {
+  grid-column: 2;
+  max-width: 360px;
+  margin-top: var(--s-1);
+}
+
+.question:disabled .choice {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 860px) {
+  .cards {
+    padding-left: 0;
+  }
+
+  .card__deny {
+    flex-basis: 100%;
+    padding-left: 0;
+  }
+}
