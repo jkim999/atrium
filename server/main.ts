@@ -3,7 +3,9 @@ import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { getRequestListener } from '@hono/node-server';
+import { homedir } from 'node:os';
 import { Summarizer } from './brief/summarizer';
+import { appendCustomTitle } from './claude/rename';
 import { CANVAS_GUIDE } from './canvas/guide';
 import { CanvasStore } from './canvas/store';
 import { canvasTools } from './canvas/tools';
@@ -51,6 +53,15 @@ export type RunningServer = {
 
 function defaultDriver(config: Config): AgentDriver {
   return config.driver === 'fake' ? new FakeDriver({ claudeHome: config.claudeHome }) : new SdkDriver();
+}
+
+/**
+ * The SDK's renameSession works on its own Claude home; for any other home (the fake driver, a
+ * custom ATRIUM_CLAUDE_HOME) Atrium writes the same custom-title line itself.
+ */
+function defaultRename(config: Config): AppDeps['rename'] {
+  const sdkHome = config.driver === 'sdk' && config.claudeHome === join(homedir(), '.claude');
+  return sdkHome ? undefined : (id, title) => appendCustomTitle(config, id, title);
 }
 
 function listen(server: Server, port: number): Promise<number> {
@@ -112,7 +123,7 @@ export async function startServer(
     index,
     webRoot: options.webRoot,
     dev: options.dev,
-    rename: options.rename,
+    rename: options.rename ?? defaultRename(config),
     hub: options.hub ?? runner,
     runner,
     canvas: options.canvas,

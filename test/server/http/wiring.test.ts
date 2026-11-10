@@ -175,3 +175,12 @@ describe('station peek for row tips', () => {
     expect((await s.api('/api/sessions/nope/stations')).status).toBe(400);
   });
 });
+
+describe('rename on a non-default Claude home', () => {
+  it('PATCH title appends a custom-title line the index picks up', async () => {
+    s = await startRunServer();
+    const res = await s.api(`/api/sessions/${s.ids.plain}`, { method: 'PATCH', body: { title: 'Renamed by owner' } });
+    expect(res.status).toBe(200);
+    expect(res.body.data.title).toBe('Renamed by owner');
+  });
+});
