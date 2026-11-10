@@ -1,0 +1,130 @@
+import { basename } from 'node:path';
+import { MAX_TAIL, type Brief, type SessionEntry, type Summary } from '../../shared/schema';
+import { truncateWords } from '../../shared/text';
+import { buildBrief } from '../brief/digest';
+import { deriveAttention } from '../brief/attention';
+import { toolSummary } from '../brief/timeline';
+import { trailingToolCall } from '../brief/stations';
+import { activeChain, metaOf, type TranscriptMeta } from '../claude/chain';
+import type { RawEntry } from '../claude/transcript';
+
+export const TITLE_MAX = 60;
+
+export type LiveInfo = {
+  live: SessionEntry['live'];
+  busy: boolean;
+  externalPid?: number;
+  alsoOpenPid?: number;
+};
+
+export type EntryInput = {
+  id: string;
+  slug: string;
+  mtimeMs: number;
+  birthtimeMs: number;
+  entries: RawEntry[];
+  unreadable: number;
+  seenUuid: string | null;
+  originAtrium: boolean;
+  live: LiveInfo;
+  pending: Brief['pending'];
+  summary: Summary | null;
+  pinned: boolean;
+  archived: boolean;
+  now: number;
+};
+
+/** The unanswered trailing tool call of a chain, as the attention hint needs it. */
+export type ToolHint = { name: string; summary: string; at: number };
+
+export type Built = { entry: SessionEntry; brief: Brief; chain: RawEntry[]; tool: ToolHint | null };
+
+/** Project directory slug back to a path-like name (lossy: `-` and `/` look alike). */
+export function decodeSlug(slug: string): string {
+  return slug.replace(/-/g, '/');
+}
+
+function projectOf(meta: TranscriptMeta, slug: string): { cwd: string; project: string } {
+  if (meta.cwd !== undefined) return { cwd: meta.cwd, project: basename(meta.cwd) || meta.cwd };
+  const decoded = decodeSlug(slug);
+  return { cwd: decoded, project: basename(decoded) || decoded };
+}
+
+function originOf(input: EntryInput, meta: TranscriptMeta): SessionEntry['origin'] {
+  if (input.originAtrium) return 'atrium';
+  return meta.entrypoint?.startsWith('sdk-') ? 'programmatic' : 'terminal';
+}
+
+function modelOf(chain: RawEntry[]): string | undefined {
+  for (let i = chain.length - 1; i >= 0; i -= 1) {
+    const entry = chain[i];
+    if (entry?.type !== 'assistant') continue;
+    const model = (entry.message as { model?: unknown } | undefined)?.model;
+    if (typeof model === 'string' && model !== '' && model !== '<synthetic>') return model;
+  }
+  return undefined;
+}
+
+function toolHintOf(chain: RawEntry[]): ToolHint | null {
+  const call = trailingToolCall(chain);
+  return call === null ? null : { name: call.name, summary: toolSummary(call.name, call.input), at: call.at };
+}
+
+function titleOf(meta: TranscriptMeta, goal: string): string {
+  return meta.customTitle ?? meta.aiTitle ?? (goal === '' ? 'Untitled session' : truncateWords(goal, TITLE_MAX));
+}
+
+/** Derive the brief and index entry for one session; null when it has no stations. */
+export function buildSession(input: EntryInput): Built | null {
+  const chain = activeChain(input.entries);
+  const meta = metaOf(input.entries);
+  const { live } = input;
+  const brief = buildBrief({
+    sessionId: input.id,
+    chain,
+    entries: input.entries,
+    unreadable: input.unreadable,
+    seenUuid: input.seenUuid,
+    live: live.live === 'none' ? null : { busy: live.busy },
+    pending: input.pending,
+    summary: input.summary,
+    originAtrium: input.originAtrium,
+  });
+  if (brief.stations.length === 0) return null;
+  const tool = toolHintOf(chain);
+  const verdict = deriveAttention({
+    brief,
+    live: live.live,
+    busy: live.busy,
+    now: input.now,
+    ...(tool !== null && { lastToolPendingSince: tool.at, lastToolName: tool.name, lastToolSummary: tool.summary }),
+  });
+  const last = brief.stations.at(-1);
+  const { cwd, project } = projectOf(meta, input.slug);
+  const model = modelOf(chain);
+  const entry: SessionEntry = {
+    id: input.id,
+    title: titleOf(meta, brief.goal),
+    cwd,
+    project,
+    ...(meta.branch !== undefined && { branch: meta.branch }),
+    ...(model !== undefined && { model }),
+    createdAt: meta.firstAt ?? input.birthtimeMs,
+    updatedAt: meta.lastAt ?? input.mtimeMs,
+    origin: originOf(input, meta),
+    live: live.live,
+    ...(live.externalPid !== undefined && { externalPid: live.externalPid }),
+    ...(live.alsoOpenPid !== undefined && { alsoOpenPid: live.alsoOpenPid }),
+    attention: verdict.attention,
+    standing: verdict.standing,
+    standingSource: verdict.standingSource,
+    ...(verdict.standingAt !== undefined && { standingAt: verdict.standingAt }),
+    stationCount: brief.stations.length,
+    unseenStations: brief.stations.filter((s) => !s.seen).length,
+    tail: brief.stations.slice(-MAX_TAIL).map(({ uuid, index, outcome, seen, kind }) => ({ uuid, index, outcome, seen, kind })),
+    ...(last?.outcome === 'running' && { running: { startedAt: last.at, toolCalls: last.toolCalls } }),
+    pinned: input.pinned,
+    archived: input.archived,
+  };
+  return { entry, brief, chain, tool };
+}
