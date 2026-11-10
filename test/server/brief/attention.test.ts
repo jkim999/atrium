@@ -42,8 +42,8 @@ describe('deriveAttention — spec §6.2 rows', () => {
     ]);
   });
 
-  it('row 1: Atrium-run with pending permission → needs_you "Wants to run"', async () => {
-    const pending = { kind: 'permission' as const, text: 'rm -rf build' };
+  it('row 1: Atrium-run with pending permission → needs_you, the hub\'s sentence as given', async () => {
+    const pending = { kind: 'permission' as const, text: 'Wants to run `rm -rf build`' };
     const brief = await briefOf('plain', { live: { busy: true }, pending, originAtrium: true });
     const out = derive(brief, { live: 'atrium', busy: true });
     expect(out).toMatchObject({ attention: 'needs_you', standingSource: 'pending' });

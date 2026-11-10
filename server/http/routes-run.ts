@@ -56,6 +56,14 @@ async function indexedEntry(index: SessionIndex, id: string): Promise<SessionEnt
   }
 }
 
+/** The owner just started (or forked) this session in front of them: nothing in it is unseen. */
+async function seenByOwner(deps: AppDeps, entry: SessionEntry): Promise<SessionEntry> {
+  const last = entry.tail.at(-1);
+  if (last === undefined) return entry;
+  await deps.state.markSeen(entry.id, last.uuid);
+  return (await deps.index.refresh(entry.id)) ?? entry;
+}
+
 export function registerRunRoutes(app: Hono, deps: AppDeps): void {
   const { index } = deps;
 
@@ -64,7 +72,7 @@ export function registerRunRoutes(app: Hono, deps: AppDeps): void {
     const body = await parseBody(c, CreateSessionBodySchema);
     const cwd = await directoryOf(body.cwd);
     const id = await hubCall(() => runner.create({ ...body, cwd }));
-    return ok(c, await indexedEntry(index, id));
+    return ok(c, await seenByOwner(deps, await indexedEntry(index, id)));
   });
 
   app.post('/api/sessions/:id/messages', async (c) => {
@@ -82,7 +90,7 @@ export function registerRunRoutes(app: Hono, deps: AppDeps): void {
   app.post('/api/sessions/:id/fork', async (c) => {
     const id = sessionIdParam(c.req.param('id'));
     const forkId = await hubCall(() => runnerOf(deps).fork(id));
-    return ok(c, await indexedEntry(index, forkId));
+    return ok(c, await seenByOwner(deps, await indexedEntry(index, forkId)));
   });
 
   app.post('/api/sessions/:id/interrupt', async (c) => {

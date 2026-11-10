@@ -127,7 +127,8 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
     attention: 'needs_you', row: 'Atrium-run session with a pending permission or question',
     when: (c) => c.live === 'atrium' && c.brief.pending !== null,
     standing: (c) => ({
-      standing: c.brief.pending?.kind === 'permission' ? `Wants to run \`${c.brief.pending.text}\`` : `Asked: ${c.brief.pending?.text ?? ''}`,
+      // The hub already words a permission ("Wants to run `npm test`", "Wants to use WebFetch").
+      standing: c.brief.pending?.kind === 'permission' ? c.brief.pending.text : `Asked: ${c.brief.pending?.text ?? ''}`,
       standingSource: 'pending',
     }),
   },
