@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ServerEvent, SessionEntry, TimelineItem } from '../../../shared/schema';
+import type { AgentDriver } from '../../../server/run/driver';
 import { FakeDriver, INTERRUPT_DIAGNOSTIC } from '../../../server/run/fake-driver';
 import { DIAGNOSTIC_MESSAGE, RunnerHub, ownerMessage, type HubOptions } from '../../../server/run/runner-hub';
 import { makeHomes, standardHome, type Homes } from '../../fixtures/homes';
@@ -62,11 +63,33 @@ describe('live SDK behaviours', () => {
   });
 
   it('a bare idle right after resume does not end a turn that has not started', async () => {
-    const h = makeHub();
+    // Hold the resumed session's events until the message is sent, so the bare idle surely
+    // arrives after the send and before the turn starts (the case this test names).
+    let release = (): void => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    const fake = new FakeDriver({ claudeHome: homes.claudeHome, stepMs: 3, slowMs: 400 });
+    const seen: string[] = [];
+    const gated: AgentDriver = {
+      start: (o) => {
+        const inner = fake.start(o);
+        async function* events() {
+          await gate;
+          for await (const e of inner.events) {
+            seen.push(e.type === 'state' ? `state:${e.state}` : e.type);
+            yield e;
+          }
+        }
+        return { events: events(), send: (m) => inner.send(m), interrupt: () => inner.interrupt(), close: () => inner.close() };
+      },
+      oneShot: (o) => fake.oneShot(o),
+    };
+    const h = makeHub({ driver: gated });
     await h.continue(ids.plain);
     const { uuid } = await h.send(ids.plain, 'go slow');
     expect(h.busy(ids.plain)).toBe(true);
-    await new Promise((r) => setTimeout(r, 30));
+    release();
+    await until(() => seen.includes('state:idle'), 2000);
+    expect(seen.slice(0, 2)).toEqual(['init', 'state:idle']);
     expect(h.busy(ids.plain)).toBe(true);
     expect(userVersions(uuid)).toHaveLength(1);
     await until(() => !h.busy(ids.plain), 5000);
