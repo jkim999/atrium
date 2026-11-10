@@ -121,6 +121,16 @@ describe('initial scan', () => {
   });
 });
 
+describe('branch', () => {
+  it('omits the branch when the transcript records HEAD (not a git repo)', async () => {
+    transcript({ branch: 'HEAD' }).human('one').say('a').write(homes.claudeHome, ID_A);
+    transcript({ branch: 'main' }).human('one').say('a').write(homes.claudeHome, ID_B);
+    await index.start();
+    expect(index.get(ID_A)?.branch).toBeUndefined();
+    expect(index.get(ID_B)?.branch).toBe('main');
+  });
+});
+
 describe('origin and state', () => {
   it('an Atrium-started sdk-ts session has origin atrium and is listed', async () => {
     transcript({ entrypoint: 'sdk-ts' }).human('do it').say('done').write(homes.claudeHome, ID_A);

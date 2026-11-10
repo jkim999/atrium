@@ -107,7 +107,7 @@ export function buildSession(input: EntryInput): Built | null {
     title: titleOf(meta, brief.goal),
     cwd,
     project,
-    ...(meta.branch !== undefined && { branch: meta.branch }),
+    ...(meta.branch !== undefined && meta.branch !== 'HEAD' && { branch: meta.branch }),
     ...(model !== undefined && { model }),
     createdAt: meta.firstAt ?? input.birthtimeMs,
     updatedAt: meta.lastAt ?? input.mtimeMs,
