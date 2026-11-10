@@ -89,10 +89,21 @@ export function isCommand(entry: RawEntry): boolean {
   return isUserText(entry) && !isInterruptMarker(entry) && textOf(entry).includes(COMMAND_TAG);
 }
 
-/** A typed prompt: user entry with `origin.kind === 'human'` that is not a tool result or a marker. */
+/** Machine-written user text that is never a prompt (command output and its caveat). */
+const MACHINE_TEXT_PREFIXES = ['<local-command-stdout>', '<local-command-stderr>', '<local-command-caveat>'];
+
+/**
+ * A typed prompt. Interactive prompts carry `origin: { kind: 'human' }`; SDK prompts
+ * (including Atrium's own sessions) carry no origin at all. Any other origin kind
+ * (peer messages, task notifications, channels) is injected, not typed.
+ */
 export function isHumanPrompt(entry: RawEntry): boolean {
   if (!isUserText(entry) || isInterruptMarker(entry) || isCommand(entry)) return false;
-  return isObj(entry.origin) && entry.origin.kind === 'human';
+  const text = textOf(entry).trimStart();
+  if (text.trim() === '' || MACHINE_TEXT_PREFIXES.some((p) => text.startsWith(p))) return false;
+  const origin = entry.origin;
+  if (origin === undefined || origin === null) return true;
+  return isObj(origin) && origin.kind === 'human';
 }
 
 const tagValue = (text: string, tag: string): string => {

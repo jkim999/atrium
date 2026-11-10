@@ -26,6 +26,7 @@
  * recap        /work/gamma  main     cli      2  none                                          none
  *              awaySummary is the last entry; customTitle "Recap demo"
  * programmatic /work/gamma  main     sdk-cli  1  none                                          none
+ *              the prompt has the SDK shape (`.sdkPrompt`: no origin, promptSource 'sdk')
  * truncated    /work/gamma  main     cli      2  none                                          none
  *              4 entries written, last line cut in half with no newline: reader sees 3 entries, 0 unreadable
  * sidechain    /work/gamma  main     cli      1  Agent (answered), TodoWrite (answered, 3 todos) none
@@ -159,7 +160,7 @@ const recap = (): TranscriptBuilder =>
     .awaySummary('While you were away the outline was drafted and section one expanded.');
 
 const programmatic = (): TranscriptBuilder =>
-  transcript({ cwd: '/work/gamma', entrypoint: 'sdk-cli' }).human('Run the batch job').say('Batch complete.');
+  transcript({ cwd: '/work/gamma', entrypoint: 'sdk-cli' }).sdkPrompt('Run the batch job').say('Batch complete.');
 
 const truncated = (): TranscriptBuilder =>
   transcript({ cwd: '/work/gamma' })

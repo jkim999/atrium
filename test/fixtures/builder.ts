@@ -155,6 +155,17 @@ export class TranscriptBuilder {
     return this;
   }
 
+  /**
+   * A prompt sent through the SDK: string content, no `origin`, `promptSource: 'sdk'`.
+   * Counted in `.uuids` and usable with `rewindTo` like `.human()`.
+   */
+  sdkPrompt(text: string): this {
+    this.humanParents.push(this.cursor);
+    const uuid = this.userEntry(text, { promptSource: 'sdk' });
+    this.humanUuids.push(uuid);
+    return this;
+  }
+
   say(text: string): this {
     this.assistantEntry({ type: 'text', text }, 'end_turn');
     return this;

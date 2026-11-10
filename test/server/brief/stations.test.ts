@@ -59,6 +59,57 @@ describe('cutStations on standard sessions', () => {
   });
 });
 
+describe('fix round 2: SDK prompts and origin kinds', () => {
+  it('programmatic (SDK-shaped prompt) → one prompt station', async () => {
+    const { chain } = await loadStandard(homes(), 'programmatic');
+    const cuts = cutStations(chain);
+    expect(cuts.map((c) => [c.kind, c.prompt])).toEqual([['prompt', 'Run the batch job']]);
+  });
+
+  it('an SDK session yields a station per prompt, tool results stay inside', () => {
+    const b = transcript({ entrypoint: 'sdk-cli' }).sdkPrompt('First task').say('ok')
+      .tool('Bash', { command: 'ls' }, 'a b').sdkPrompt('[canvas] Second task').say('done');
+    const cuts = cutStations(fromBuilder(b).chain);
+    expect(cuts.map((c) => c.kind)).toEqual(['prompt', 'canvas']);
+    expect(cuts[0]?.entries).toHaveLength(4);
+  });
+
+  it('origin { kind: "peer" } does not start a station; it stays in the current one', () => {
+    const b = transcript().human('go').say('ok');
+    const { chain } = fromBuilder(b);
+    const last = chain.at(-1);
+    const peer = {
+      type: 'user', uuid: 'peer-1', parentUuid: last?.uuid, timestamp: '2026-11-01T11:00:00.000Z',
+      origin: { kind: 'peer' }, message: { role: 'user', content: 'Message from another session' },
+    };
+    const cuts = cutStations([...chain, peer]);
+    expect(cuts).toHaveLength(1);
+    expect(cuts[0]?.entries.at(-1)?.uuid).toBe('peer-1');
+    expect(isHumanPrompt(peer)).toBe(false);
+  });
+
+  it('local-command stdout/stderr/caveat text with no origin does not start a station', () => {
+    const b = transcript().sdkPrompt('go').say('ok');
+    const { chain } = fromBuilder(b);
+    const mk = (uuid: string, content: string) => ({ type: 'user', uuid, message: { role: 'user', content } });
+    const extra = [
+      mk('o1', '<local-command-stdout>out</local-command-stdout>'),
+      mk('o2', '<local-command-stderr>err</local-command-stderr>'),
+      mk('o3', '<local-command-caveat>Caveat</local-command-caveat>'),
+      { ...mk('o4', 'Meta note'), isMeta: true },
+      { ...mk('o5', '   '), promptSource: 'sdk' },
+    ];
+    const cuts = cutStations([...chain, ...extra]);
+    expect(cuts).toHaveLength(1);
+    expect(extra.every((e) => !isHumanPrompt(e))).toBe(true);
+  });
+
+  it('origin null counts like absent', () => {
+    const e = { type: 'user', uuid: 'n1', origin: null, message: { content: [{ type: 'text', text: 'typed' }] } };
+    expect(isHumanPrompt(e)).toBe(true);
+  });
+});
+
 describe('cutStations edge cases', () => {
   it('[canvas] prompt → canvas kind', () => {
     const { chain } = fromBuilder(transcript().human('[canvas] What does node A do?').say('It routes.'));
