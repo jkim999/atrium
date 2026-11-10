@@ -1,0 +1,336 @@
+/*
+ * The diagram stage. React Flow's stylesheet is loaded first and overridden
+ * here so nothing of its default look survives: plates, lines and controls
+ * are drawn from the app's tokens in the transit-diagram grammar.
+ */
+.diagram {
+  width: 100%;
+  height: 100%;
+}
+.diagram .react-flow {
+  --xy-background-color: var(--ground);
+  --xy-background-pattern-color: var(--rule);
+  --xy-node-color: var(--text);
+  --xy-node-border: none;
+  --xy-node-background-color: transparent;
+  --xy-node-boxshadow-hover: none;
+  --xy-node-boxshadow-selected: none;
+  --xy-node-border-radius: var(--radius);
+  --xy-edge-stroke: var(--text-3);
+  --xy-edge-stroke-selected: var(--text);
+  --xy-edge-stroke-width: var(--line-w);
+  --xy-connectionline-stroke: var(--text-3);
+  --xy-handle-background-color: transparent;
+  --xy-handle-border-color: transparent;
+  --xy-selection-background-color: var(--amber-wash);
+  --xy-selection-border: 1px solid var(--amber);
+  --xy-attribution-background-color: transparent;
+  --xy-controls-button-background-color: var(--ground-2);
+  --xy-controls-button-color: var(--text-2);
+  --xy-controls-button-border-color: var(--rule);
+  --xy-controls-box-shadow: none;
+  --xy-edge-label-background-color: var(--ground);
+  --xy-edge-label-color: var(--text-2);
+  --xy-theme-selected: var(--amber);
+  --xy-theme-hover: var(--text-3);
+  --xy-theme-edge-hover: var(--text);
+  --xy-theme-color-focus: var(--focus);
+  background: var(--ground);
+  color: var(--text);
+  font-family: var(--font);
+}
+.diagram .react-flow__attribution {
+  display: none;
+}
+.diagram .react-flow__pane {
+  cursor: grab;
+}
+.diagram .react-flow__pane.dragging {
+  cursor: grabbing;
+}
+
+/* Wrappers: no look of their own. The plate inside carries it. */
+.diagram .react-flow__node {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+.diagram .react-flow__node.dragging {
+  cursor: grabbing;
+}
+.diagram .react-flow__node:focus,
+.diagram .react-flow__node:focus-visible,
+.diagram .react-flow__edge:focus,
+.diagram .react-flow__edge:focus-visible {
+  outline: none;
+}
+.diagram .react-flow__node-region {
+  pointer-events: none;
+  cursor: default;
+}
+.diagram .react-flow__handle {
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  background: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Plates. */
+.plate {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--ground-2);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out);
+}
+.react-flow__node:hover > .plate {
+  border-color: var(--text-3);
+  background: var(--ground-3);
+}
+.plate[data-selected] {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+.react-flow__node:focus-visible > .plate {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.plate__glyph {
+  flex: none;
+  color: var(--text-2);
+}
+.plate__label {
+  min-width: 0;
+  color: var(--text);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
+}
+.plate__label--clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.plate__rename {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  margin: 0 calc(var(--s-1) * -1);
+  padding: 0 var(--s-1);
+  border: 1px solid var(--amber);
+  border-radius: 2px;
+  background: var(--ground);
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--fw-medium);
+}
+.plate__rename:focus-visible {
+  outline: none; /* the amber border is the focus mark while renaming */
+}
+
+/* Kinds differ by shape, not colour. */
+.plate[data-kind='store'] {
+  border-bottom: 4px double var(--rule-strong);
+}
+.plate[data-kind='external'] {
+  border-style: dashed;
+}
+.plate[data-kind='actor'] {
+  padding: 0 var(--s-4);
+  border-radius: 999px;
+}
+.plate[data-kind='note'] {
+  border-color: transparent;
+  background: none;
+}
+.plate[data-kind='note'] .plate__label {
+  color: var(--text-2);
+  font-weight: var(--fw);
+}
+.react-flow__node:hover > .plate[data-kind='note'] {
+  border-color: var(--rule);
+  background: none;
+}
+/* Queue: a notch cut into the left edge, above the line's entry point. */
+.plate[data-kind='queue']::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: -5px;
+  width: 8px;
+  height: 8px;
+  border-top: 1px solid var(--rule-strong);
+  border-right: 1px solid var(--rule-strong);
+  background: var(--ground);
+  transform: rotate(45deg);
+}
+
+/* Change marks for the latest revision: a thin ring for added, a dot for changed. */
+.plate[data-change='added']::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 1px solid var(--amber);
+  border-radius: calc(var(--radius) + 4px);
+  pointer-events: none;
+}
+.plate[data-kind='actor'][data-change='added']::after {
+  border-radius: 999px;
+}
+.plate[data-change='changed'] > .plate__change {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 0 2px var(--ground);
+}
+.plate[data-change='added'][data-selected] {
+  outline-offset: 6px;
+}
+
+/* Groups: a ruled region with a label tab, no fill. */
+.region {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+}
+.region__tab {
+  position: absolute;
+  top: 0;
+  left: var(--s-3);
+  max-width: calc(100% - var(--s-5));
+  padding: 0 var(--s-2);
+  background: var(--ground);
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.04em;
+  line-height: 16px;
+  text-transform: uppercase;
+  transform: translateY(-50%);
+}
+
+/* Lines: constant weight, 90° bends. */
+.orth-edge {
+  cursor: pointer;
+  color: var(--text-3);
+}
+.orth-edge[data-active],
+.react-flow__edge:hover .orth-edge {
+  color: var(--text);
+}
+.orth-edge path,
+.orth-edge circle {
+  transition: stroke var(--dur-1) var(--ease-out), fill var(--dur-1) var(--ease-out);
+}
+.orth-edge__hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 24px;
+  pointer-events: stroke;
+}
+.orth-edge__line,
+.orth-edge__tick {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--line-w);
+}
+.orth-edge[data-kind='depends'] .orth-edge__line {
+  stroke-dasharray: 6 4;
+}
+.orth-edge[data-kind='event'] .orth-edge__line {
+  stroke-dasharray: 0.1 5;
+  stroke-linecap: round;
+}
+.orth-edge__head {
+  fill: currentColor;
+  stroke: none;
+}
+.orth-edge__casing {
+  fill: none;
+  stroke: var(--amber);
+  stroke-width: 6px;
+  stroke-linecap: round;
+  opacity: 0.45;
+}
+.orth-edge__dot {
+  fill: var(--amber);
+  stroke: var(--ground);
+  stroke-width: 2px;
+}
+.react-flow__edge:focus-visible .orth-edge__line {
+  stroke: var(--focus);
+}
+.orth-edge__label {
+  position: absolute;
+  padding: 0 var(--s-1);
+  background: var(--ground);
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.orth-edge__label[data-active] {
+  color: var(--text);
+}
+
+/* Zoom and fit. */
+.diagram .diagram-controls {
+  display: flex;
+  margin: var(--s-3);
+  padding: 2px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--ground-2);
+}
+
+/* Loading, empty and error. */
+.diagram__skeleton {
+  display: flex;
+  align-items: center;
+  gap: 72px;
+  height: 100%;
+  padding: var(--s-7) var(--s-6);
+}
+.diagram__skeleton .skeleton {
+  flex: none;
+  border-radius: var(--radius);
+}
+.diagram__message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+  margin: 0;
+  padding: var(--s-5) var(--s-4);
+  color: var(--text-2);
+}
+.diagram__message p {
+  margin: 0;
+}

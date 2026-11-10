@@ -1,0 +1,64 @@
+/* The popover on a selected element. */
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  width: 320px;
+}
+.ask__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.ask__label {
+  min-width: 0;
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
+}
+.ask__kind {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.ask__detail,
+.ask__readonly {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh);
+  overflow-wrap: anywhere;
+}
+.ask__readonly {
+  color: var(--text-3);
+}
+.ask__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.ask__field {
+  display: block;
+  min-height: 56px;
+  padding: 6px var(--s-2);
+  line-height: var(--lh);
+  resize: vertical;
+}
+.ask__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.ask__hint {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.ask__actions {
+  display: flex;
+  gap: var(--s-1);
+  margin: 0 calc(var(--s-2) * -1) calc(var(--s-1) * -1);
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--rule);
+}

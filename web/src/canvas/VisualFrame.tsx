@@ -1,0 +1,103 @@
+import { MessageSquare } from 'lucide-react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { diffSpec } from '@shared/canvas-diff';
+import type { Visual } from '@shared/schema';
+import type { CanvasActions } from '../state/canvas';
+import { Button } from '../ui/Button';
+import { AskPopover } from './AskPopover';
+import { ChangeNote } from './ChangeNote';
+import { NO_MARKS, activeChange } from './change';
+import { EditBar } from './EditBar';
+import { VISUAL_KIND } from './kinds';
+import { type AskRequest, Stage } from './Stage';
+
+export type VisualFrameProps = {
+  visual: Visual;
+  readOnly: boolean;
+  /** How many owner edits Claude has not been sent. */
+  pending: number;
+  /** The revision whose change note the owner dismissed, if any. */
+  dismissedRevision: number | undefined;
+  canvas: CanvasActions;
+  /** The confirmation or error line, laid over the stage's corner so the picture does not jump. */
+  notice?: ReactNode;
+};
+
+/** Title, kind, revision and who made the latest revision: nothing changes without the revision moving. */
+function TitleStrip({ visual, onAsk }: { visual: Visual; onAsk?: (anchor: Element) => void }) {
+  return (
+    <header className="title-strip">
+      <h2 className="title-strip__title truncate" title={visual.title}>{visual.title}</h2>
+      <p className="title-strip__meta">
+        <span>{VISUAL_KIND[visual.kind].label}</span>
+        <span className="num" data-revision={visual.revision}>revision {visual.revision}</span>
+        <span>{visual.origin === 'agent' ? 'by Claude' : 'edited by you'}</span>
+      </p>
+      {onAsk && (
+        <Button
+          size="sm" variant="quiet" className="title-strip__ask" aria-haspopup="dialog"
+          icon={<MessageSquare size={14} aria-hidden="true" />}
+          onClick={(event) => onAsk(event.currentTarget)}
+        >
+          Ask about this
+        </Button>
+      )}
+    </header>
+  );
+}
+
+/**
+ * One visual on the stage with everything that frames it: the title strip
+ * (title, revision, who made the latest revision), the change note, the ask
+ * popover and the unsent-edits bar.
+ */
+export function VisualFrame({ visual, readOnly, pending, dismissedRevision, canvas, notice }: VisualFrameProps) {
+  const [ask, setAsk] = useState<AskRequest | null>(null);
+  const closeAsk = useCallback(() => setAsk(null), []);
+  useEffect(() => setAsk(null), [visual.id]);
+
+  const change = useMemo(() => activeChange(visual, dismissedRevision), [visual, dismissedRevision]);
+  const unsent = useMemo(
+    () => (pending > 0 ? diffSpec(visual.kind, visual.agentSpec, visual.spec) : []),
+    [pending, visual],
+  );
+  const askAboutVisual = (anchor: Element) =>
+    setAsk({ target: { kind: 'visual' }, label: visual.title, kindLabel: VISUAL_KIND[visual.kind].label, anchor });
+
+  return (
+    <>
+      <TitleStrip visual={visual} onAsk={readOnly ? undefined : askAboutVisual} />
+      {change && (
+        <ChangeNote revision={visual.revision} change={change} onDismiss={() => canvas.dismissChange(visual.id)} />
+      )}
+      <div className="stage-wrap">
+        {notice}
+      <Stage
+        visual={visual}
+        readOnly={readOnly}
+        marks={change?.marks ?? NO_MARKS}
+        selected={ask?.target ?? null}
+        onAsk={setAsk}
+        closeAsk={closeAsk}
+        onEdit={(nextSpec, positions) => void canvas.editSpec(visual.id, nextSpec, positions)}
+        onChoose={(optionId, note) => canvas.choose(visual.id, optionId, note)}
+        onApprove={(note) => canvas.approvePlan(visual.id, note)}
+      />
+      </div>
+      <AskPopover
+        request={ask}
+        readOnly={readOnly}
+        onSubmit={(request, text) => canvas.ask(visual.id, request.target, text)}
+        onClose={closeAsk}
+      />
+      {pending > 0 && !readOnly && (
+        <EditBar
+          count={pending}
+          sentences={unsent}
+          onSend={() => canvas.sendEdits(visual.id)}
+          onDiscard={() => canvas.discardEdits(visual.id)}
+        />
+      )}
+    </>
+  );
+}

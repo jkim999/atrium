@@ -1,0 +1,163 @@
+/*
+ * A decision: the question as a heading, then the options as ruled columns
+ * side by side. Below 720px of stage width they stack.
+ */
+.options {
+  padding: var(--s-5) var(--s-4) var(--s-6);
+}
+.options__question {
+  max-width: 40ch;
+  margin: 0 0 var(--s-5);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
+  text-wrap: balance;
+}
+.options__empty {
+  margin: 0;
+  color: var(--text-2);
+}
+.options__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--s-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@container (max-width: 720px) {
+  .options__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+  padding-top: var(--s-3);
+  border-top: var(--line-w) solid var(--rule-strong);
+  transition: opacity var(--dur-1) var(--ease-out);
+}
+.option[data-state='chosen'] {
+  border-top-color: var(--amber);
+}
+.option[data-state='dimmed'] {
+  opacity: 0.6;
+}
+.option[data-state='dimmed']:hover,
+.option[data-state='dimmed']:focus-within {
+  opacity: 1;
+}
+.option[data-selected] {
+  border-top-color: var(--amber);
+}
+.option__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-2);
+  min-height: 24px;
+}
+.option__title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh);
+  overflow-wrap: anywhere;
+}
+.option__marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin: calc(var(--s-2) * -1) 0 0;
+  font-size: var(--fs-sm);
+}
+.option__marks {
+  min-height: 18px; /* kept even when empty so summaries line up across columns */
+}
+.option__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  color: var(--text-2);
+}
+.option__mark[data-mark='chosen'] {
+  color: var(--amber);
+  font-weight: var(--fw-medium);
+}
+.option__summary {
+  max-width: 60ch;
+  margin: 0;
+  line-height: var(--lh);
+  overflow-wrap: anywhere;
+}
+.option__points h4 {
+  margin: 0 0 var(--s-1);
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.option__points ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.option__points li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: var(--s-2);
+  padding: 3px 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh);
+  overflow-wrap: anywhere;
+}
+.option__points li > svg {
+  margin-top: 2px;
+  color: var(--text-3);
+}
+.option__choose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin-top: auto; /* columns are equal height; the actions share a baseline */
+  padding-top: var(--s-1);
+}
+.option__buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+.option__change-choice {
+  align-self: flex-start;
+  margin-top: auto;
+  margin-left: calc(var(--s-2) * -1);
+}
+
+/* Change marks. */
+.option[data-change='added']::after {
+  content: '';
+  position: absolute;
+  inset: -2px calc(var(--s-2) * -1) calc(var(--s-2) * -1);
+  border: 1px solid var(--amber);
+  border-radius: var(--radius);
+  pointer-events: none;
+}
+.option__change {
+  display: none;
+}
+.option[data-change='changed'] .option__change {
+  display: block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  margin: 8px auto 0 0;
+  border-radius: 50%;
+  background: var(--amber);
+}

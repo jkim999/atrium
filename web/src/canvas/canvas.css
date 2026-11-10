@@ -1,0 +1,348 @@
+/*
+ * The Canvas panel. Hairline rules, no boxed cards; the stage carries the
+ * picture and everything else is one line tall.
+ */
+.canvas {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  background: var(--ground);
+  color: var(--text);
+}
+.canvas__panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Tabs: one per visual. */
+.canvas-tabs {
+  flex: none;
+  padding: 0 var(--s-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.canvas-tab__title {
+  max-width: 22ch;
+}
+.canvas-tab__dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+/* Title strip: title, kind, revision, who made the latest revision. */
+.title-strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 36px;
+  padding: 0 var(--s-2) 0 var(--s-4);
+  border-bottom: 1px solid var(--rule);
+}
+.title-strip__title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
+}
+.title-strip__meta {
+  display: flex;
+  flex: none;
+  gap: var(--s-3);
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.title-strip__meta > span + span {
+  padding-left: var(--s-3);
+  border-left: 1px solid var(--rule);
+}
+.title-strip__ask {
+  margin-left: auto;
+}
+
+/* One-line notes above the stage. */
+.canvas-readonly,
+.change-note__line {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 32px;
+  padding: 0 var(--s-2) 0 var(--s-4);
+  border-bottom: 1px solid var(--rule);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.canvas-readonly {
+  flex: none;
+  justify-content: space-between;
+  background: var(--ground-2);
+}
+.canvas-readonly p {
+  margin: 0;
+}
+
+.change-note {
+  flex: none;
+}
+/* The same ring that marks an added element on the stage. */
+.change-note__mark {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border: 1px solid var(--amber);
+  border-radius: 3px;
+}
+.change-note__toggle {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.change-note__toggle:hover {
+  color: var(--text);
+}
+.change-note__sep {
+  color: var(--text-3);
+}
+.change-note__chevron {
+  flex: none;
+  color: var(--text-3);
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.change-note__toggle[aria-expanded='true'] .change-note__chevron {
+  transform: rotate(90deg);
+}
+.change-note__list {
+  max-height: 9.5em;
+  margin: 0;
+  padding: var(--s-2) var(--s-4) var(--s-2) calc(var(--s-4) + 18px);
+  overflow: auto;
+  border-bottom: 1px solid var(--rule);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh);
+  list-style: none;
+}
+
+/* The stage, and the confirmation line laid over its corner. */
+.stage-wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  container-type: inline-size;
+}
+.stage[data-kind='diagram'] {
+  overflow: hidden;
+}
+.canvas-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 28px;
+  align-self: flex-start;
+  margin: var(--s-3) var(--s-4) 0;
+  padding: 0 var(--s-2) 0 var(--s-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--ground-2);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+.stage-wrap > .canvas-notice {
+  position: absolute;
+  top: var(--s-2);
+  right: var(--s-3);
+  z-index: 6;
+  max-width: calc(100% - var(--s-5));
+  margin: 0;
+}
+.canvas-notice > svg {
+  flex: none;
+  color: var(--green);
+}
+.canvas-notice[data-tone='sent'] {
+  padding-right: var(--s-3);
+}
+.canvas-notice[data-tone='error'] > svg {
+  color: var(--scarlet);
+}
+.canvas-notice[data-tone='conflict'] > svg {
+  color: var(--amber);
+}
+.canvas-notice__text {
+  margin: 0;
+  padding: 5px 0;
+}
+
+/* Unsent edits. */
+.edit-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 40px;
+  padding: 0 var(--s-3) 0 var(--s-4);
+  border-top: 1px solid var(--rule-strong);
+  background: var(--ground-2);
+}
+.edit-bar__text {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--s-3);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.edit-bar__count {
+  flex: none;
+  color: var(--amber);
+  font-weight: var(--fw-medium);
+}
+.edit-bar__what {
+  min-width: 0;
+  color: var(--text-2);
+}
+
+/* Empty canvas. */
+.empty-canvas {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-4);
+  max-width: 52ch;
+  padding: var(--s-6) var(--s-5);
+}
+.empty-canvas__lead {
+  margin: 0;
+  font-size: var(--fs-lg);
+  line-height: var(--lh);
+  text-wrap: pretty;
+}
+.empty-canvas__body {
+  margin: 0;
+  color: var(--text-2);
+}
+.empty-canvas__starters {
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+  list-style: none;
+}
+.starter {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--s-2) var(--s-2);
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.starter > svg {
+  flex: none;
+  color: var(--text-3);
+}
+.starter:hover {
+  background: var(--ground-2);
+}
+.starter:active {
+  background: var(--ground-3);
+}
+
+/* A visual that cannot be drawn. */
+.unreadable {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-5) var(--s-4);
+}
+.unreadable__reason {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+}
+.unreadable__reason > svg {
+  flex: none;
+  color: var(--amber);
+}
+.unreadable__raw > summary {
+  width: fit-content;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.unreadable__raw > pre {
+  max-height: 60vh;
+  margin: var(--s-2) 0 0;
+  padding: var(--s-3);
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--ground-2);
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  line-height: var(--lh);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A text field in the canvas's own chrome (notes, the ask field). */
+.canvas-input,
+.ask__field {
+  width: 100%;
+  min-width: 0;
+  padding: 0 var(--s-2);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--ground);
+  color: var(--text);
+  font: inherit;
+  transition: border-color var(--dur-1) var(--ease-out);
+}
+.canvas-input {
+  height: var(--control-md);
+}
+.canvas-input::placeholder,
+.ask__field::placeholder {
+  color: var(--text-3);
+}
+.canvas-input:hover,
+.ask__field:hover {
+  border-color: var(--text-3);
+}

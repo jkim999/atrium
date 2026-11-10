@@ -1,0 +1,246 @@
+/*
+ * A plan drawn as lines of stations: each phase is a ruled section, each
+ * step a station on a vertical line of constant weight.
+ */
+.plan {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.plan__empty,
+.phase__empty {
+  margin: 0;
+  padding: var(--s-4);
+  color: var(--text-2);
+}
+.phase {
+  padding: var(--s-4) var(--s-4) var(--s-2);
+  border-bottom: 1px solid var(--rule);
+}
+.phase__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin: 0 0 var(--s-2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.phase__count {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  letter-spacing: 0;
+}
+.phase__title,
+.phase__steps {
+  max-width: 880px;
+}
+.phase__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--s-2);
+  min-height: 36px;
+  margin: 0 calc(var(--s-2) * -1);
+  padding: 0 var(--s-2);
+  border-radius: var(--radius);
+}
+.step:hover,
+.step:focus-within {
+  background: var(--ground-2);
+}
+.step[data-selected] {
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
+}
+
+/* The rail: a line through every station, trimmed at the ends of the phase. */
+.step__rail {
+  position: relative;
+  display: flex;
+  align-self: stretch;
+  grid-row: 1 / span 2; /* the line runs on past an open detail */
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 10px;
+}
+.step__rail::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - var(--line-w) / 2);
+  width: var(--line-w);
+  background: var(--rule-strong);
+}
+.step:first-child .step__rail::before {
+  top: 18px;
+}
+.step:last-child .step__rail::before {
+  bottom: auto;
+  height: 18px;
+}
+.step:only-child .step__rail::before {
+  display: none;
+}
+.step__glyph {
+  position: relative;
+  flex: none;
+  color: var(--text-3);
+}
+.step__glyph .glyph-ring {
+  fill: var(--ground);
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.step:hover .glyph-ring,
+.step:focus-within .glyph-ring {
+  fill: var(--ground-2);
+}
+.step__glyph .glyph-fill {
+  fill: currentColor;
+}
+.step__glyph .glyph-stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.step__glyph[data-status='doing'] {
+  color: var(--cobalt);
+}
+.step__glyph[data-status='done'] {
+  color: var(--green);
+}
+.step__glyph[data-status='blocked'] {
+  color: var(--scarlet);
+}
+/* A skipped station is a gap in the line with a dash across it. */
+.step__glyph[data-status='skipped'] {
+  background: var(--ground);
+}
+.step:hover .step__glyph[data-status='skipped'],
+.step:focus-within .step__glyph[data-status='skipped'] {
+  background: var(--ground-2);
+}
+
+.step__title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
+  min-height: 36px;
+  padding: var(--s-2) 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  line-height: var(--lh-tight);
+  text-align: left;
+}
+.step__title--toggle {
+  cursor: pointer;
+}
+.step__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.step__chevron {
+  flex: none;
+  color: var(--text-3);
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.step__title[aria-expanded='true'] .step__chevron {
+  transform: rotate(90deg);
+}
+.step[data-status='done'] .step__name {
+  color: var(--text-2);
+}
+.step[data-status='skipped'] .step__name {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.step__status {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.step[data-status='todo'] .step__status {
+  visibility: hidden; /* the default; still read out, not repeated on every row */
+}
+.step[data-status='blocked'] .step__status {
+  color: var(--scarlet);
+}
+.step[data-status='doing'] .step__status {
+  color: var(--text-2);
+}
+.step__actions {
+  display: flex;
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease-out);
+}
+.step:hover .step__actions,
+.step:focus-within .step__actions,
+.step[data-selected] .step__actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .step__actions {
+    opacity: 1;
+  }
+}
+.step__detail {
+  grid-column: 2 / -1;
+  max-width: 72ch;
+  margin: 0;
+  padding: 0 0 var(--s-2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh);
+  overflow-wrap: anywhere;
+}
+
+/* Change marks: the same ring and dot as on a diagram. */
+.step[data-change='added'] {
+  box-shadow: inset 0 0 0 1px var(--amber);
+}
+.step__change {
+  display: none;
+}
+.step[data-change='changed'] > .step__change {
+  position: absolute;
+  top: 6px;
+  left: 2px;
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+.plan__footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: var(--s-2);
+  margin-top: auto;
+  padding: var(--s-3) var(--s-4);
+  border-top: 1px solid var(--rule);
+  background: var(--ground);
+}
+.plan__footer .canvas-input {
+  max-width: 560px;
+}
+.plan__footer .btn {
+  flex: none;
+}
