@@ -7,6 +7,7 @@ import { toolSummary } from '../brief/timeline';
 import { trailingToolCall } from '../brief/stations';
 import { activeChain, metaOf, type TranscriptMeta } from '../claude/chain';
 import type { RawEntry } from '../claude/transcript';
+import { standingFailure, type HubFailure } from '../run/hub-failure';
 
 export const TITLE_MAX = 60;
 
@@ -29,7 +30,7 @@ export type EntryInput = {
   live: LiveInfo;
   pending: Brief['pending'];
   /** The driver error the hub reported for this session, if any (spec §10). */
-  failed?: string | null;
+  failed?: HubFailure | null;
   summary: Summary | null;
   pinned: boolean;
   archived: boolean;
@@ -99,7 +100,7 @@ export function buildSession(input: EntryInput): Built | null {
     live: live.live,
     busy: live.busy,
     now: input.now,
-    failed: input.failed ?? null,
+    failed: standingFailure(input.failed ?? null, brief.stations.at(-1)),
     ...(tool !== null && { lastToolPendingSince: tool.at, lastToolName: tool.name, lastToolSummary: tool.summary }),
   });
   const last = brief.stations.at(-1);

@@ -7,87 +7,34 @@
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import type {
-  Brief, PermissionDecision, PermissionMode, PermissionRequest, ServerEvent, SessionEntry, TimelineItem,
+  Brief, PermissionDecision, PermissionRequest, ServerEvent, SessionEntry, TimelineItem,
 } from '../../shared/schema';
 import { readRegistry, type LiveProc } from '../claude/registry';
-import type { AgentDriver, CanvasToolDef, DriverEvent, DriverSession, StartOptions } from './driver';
+import type { DriverEvent, DriverSession, StartOptions } from './driver';
 import { RunError } from './errors';
+import type { HubFailure } from './hub-failure';
+import {
+  CRASH_MESSAGE, FORK_INIT_WAIT_MS, IDLE_CLOSE_MS, INIT_TIMEOUT_MS, MAX_RUNNING, SHUTDOWN_MESSAGE, deferred, ownerMessage, sleep,
+  type CreateInput, type Held, type HubOptions, type Init,
+} from './hub-held';
 import { descendantPids } from './own-pids';
 import { PermissionBroker, pendingOf, type ResolvedEvent } from './permissions';
 
-export const IDLE_CLOSE_MS = 30 * 60_000;
-export const MAX_RUNNING = 12;
-export const INIT_TIMEOUT_MS = 30_000;
-export const FORK_INIT_WAIT_MS = 5_000;
-export const SHUTDOWN_MESSAGE = 'Atrium is shutting down.';
-export const CRASH_MESSAGE = 'Claude Code stopped unexpectedly.';
-export const DIAGNOSTIC_MESSAGE = 'The turn ended unexpectedly.';
-const DIAGNOSTIC_PREFIX = '[ede_diagnostic]';
-
-/** Text fit for the owner: SDK-internal diagnostics are never shown as they are. */
-export function ownerMessage(message: string): string {
-  return message.trimStart().startsWith(DIAGNOSTIC_PREFIX) ? DIAGNOSTIC_MESSAGE : message;
-}
-
-export type HubIndex = { get(id: string): SessionEntry | null; touch(id: string): Promise<unknown> };
-/** Optional extra: index a session by id at once (used after create/fork so no watcher wait). */
-export type HubTrack = { track?(id: string): Promise<SessionEntry | null> };
-export type HubState = { addAtriumSession(id: string): Promise<boolean> };
-
-export type HubOptions = {
-  driver: AgentDriver;
-  index: HubIndex & HubTrack;
-  state: HubState;
-  claudeHome: string;
-  toolsFor?: (sessionIdRef: () => string) => CanvasToolDef[];
-  systemAppend?: string;
-  idleMs?: number;
-  maxRunning?: number;
-  initTimeoutMs?: number;
-  forkInitWaitMs?: number;
-  registry?: () => Promise<LiveProc[]>;
-  childPids?: () => Promise<Set<number>>;
-};
-
-export type CreateInput = { cwd: string; prompt: string; model?: string; permissionMode?: PermissionMode };
-
-type Held = {
-  session: DriverSession;
-  busy: boolean;
-  station: string | null;
-  queued: ReadonlyMap<string, TimelineItem>;
-  errorShown: boolean;
-  idleTimer: NodeJS.Timeout | null;
-  /** A `state: running` was seen since the last idle (an idle before any turn means nothing). */
-  ran: boolean;
-  /** The owner asked to interrupt the current turn; its error result is not a failure. */
-  interrupting: boolean;
-  /** An "Interrupted" notice was already streamed for the current turn. */
-  interruptShown: boolean;
-  /** Last time the session was opened, sent to, or changed state (for making room at the cap). */
-  lastUsed: number;
-};
-type Init = { promise: Promise<void>; resolve(): void; reject(err: Error): void };
-
-function deferred(): Init {
-  let resolve = (): void => undefined;
-  let reject = (_err: Error): void => undefined;
-  const promise = new Promise<void>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  promise.catch(() => undefined);
-  return { promise, resolve, reject };
-}
-
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms).unref());
+export {
+  CRASH_MESSAGE, DIAGNOSTIC_MESSAGE, FORK_INIT_WAIT_MS, IDLE_CLOSE_MS, INIT_TIMEOUT_MS, MAX_RUNNING, SHUTDOWN_MESSAGE, ownerMessage,
+} from './hub-held';
+export type { CreateInput, HubIndex, HubOptions, HubState, HubTrack } from './hub-held';
 
 export class RunnerHub extends EventEmitter {
   readonly broker = new PermissionBroker();
   private readonly held = new Map<string, Held>();
   private readonly inits = new Map<string, Init>();
   /** Driver errors that ended a session's last turn, kept until the next message (spec §10). */
-  private readonly failures = new Map<string, string>();
+  private readonly failures = new Map<string, HubFailure>();
+  /** Opens in flight per session id: a concurrent continue gets the first one's result. */
+  private readonly opening = new Map<string, Promise<void>>();
+  /** Sessions the hub already closed (a replaced or orphaned one is closed exactly once). */
+  private readonly closed = new WeakSet<DriverSession>();
   private ownPids: ReadonlySet<number> = new Set();
   private readonly idleMs: number;
   private readonly maxRunning: number;
@@ -121,7 +68,7 @@ export class RunnerHub extends EventEmitter {
     return this.ownPids.has(pid);
   }
 
-  failed(id: string): string | null {
+  failed(id: string): HubFailure | null {
     return this.failures.get(id) ?? null;
   }
 
@@ -143,16 +90,28 @@ export class RunnerHub extends EventEmitter {
     this.checkCap();
     const id = randomUUID();
     await this.o.state.addAtriumSession(id);
+    // Re-checked with no await before open: parallel creates cannot all pass the first check.
+    this.checkCap();
     const init = this.open(id, { cwd: input.cwd, sessionId: id, model: input.model, permissionMode: input.permissionMode ?? 'default' });
     this.sendNow(id, input.prompt);
     await this.awaitInit(id, init, this.o.initTimeoutMs ?? INIT_TIMEOUT_MS, true);
     return id;
   }
 
-  async continue(id: string): Promise<void> {
-    if (this.held.has(id)) return;
+  /** Continue a session; concurrent calls for one id share one open (exactly one driver). */
+  continue(id: string): Promise<void> {
+    if (this.held.has(id)) return Promise.resolve();
+    const inflight = this.opening.get(id);
+    if (inflight !== undefined) return inflight;
+    const job = this.continueNow(id).finally(() => this.opening.delete(id));
+    this.opening.set(id, job);
+    return job;
+  }
+
+  private async continueNow(id: string): Promise<void> {
     const entry = this.entryOf(id);
     if (await this.otherLive(id)) throw new RunError('live_elsewhere', 'This session is open in another process.');
+    if (this.held.has(id)) return;
     this.checkCap();
     this.open(id, { cwd: entry.cwd, resume: id, permissionMode: 'default' });
   }
@@ -162,6 +121,7 @@ export class RunnerHub extends EventEmitter {
     this.checkCap();
     const forkId = randomUUID();
     await this.o.state.addAtriumSession(forkId);
+    this.checkCap();
     const init = this.open(forkId, { cwd: entry.cwd, resume: id, fork: true, sessionId: forkId, permissionMode: 'default' });
     await this.awaitInit(forkId, init, this.o.forkInitWaitMs ?? FORK_INIT_WAIT_MS, false);
     return forkId;
@@ -231,6 +191,8 @@ export class RunnerHub extends EventEmitter {
   }
 
   private open(id: string, base: Omit<StartOptions, 'tools' | 'systemAppend' | 'onPermission'>): Init {
+    const previous = this.held.get(id);
+    if (previous !== undefined) this.dropHeld(id, previous);
     const session = this.o.driver.start({
       ...base,
       tools: this.o.toolsFor?.(() => id) ?? [],
@@ -249,6 +211,8 @@ export class RunnerHub extends EventEmitter {
     void this.pump(id, session);
     void this.refreshOwnPids().then(() => this.touch(id));
     this.touch(id);
+    // Opened and never sent to (a continue or fork the owner only looked at) still closes when idle.
+    this.scheduleIdle(id);
     return init;
   }
 
@@ -285,6 +249,7 @@ export class RunnerHub extends EventEmitter {
     } finally {
       const h = this.held.get(id);
       if (h?.session === session) this.dropHeld(id, h);
+      else if (!this.closed.has(session)) session.close();
     }
   }
 
@@ -292,7 +257,7 @@ export class RunnerHub extends EventEmitter {
     const h = this.held.get(id);
     if (h === undefined) return;
     switch (e.type) {
-      case 'init': return this.inits.get(id)?.resolve();
+      case 'init': return this.initArrived(id);
       case 'items': return this.itemsArrived(id, e.items);
       case 'delta': return this.emitEvent({ type: 'timeline.delta', sessionId: id, itemId: e.itemId, text: e.text });
       case 'turn_started': return this.turnStarted(id, h, e.uuid);
@@ -300,6 +265,12 @@ export class RunnerHub extends EventEmitter {
       case 'error': return this.driverError(id, h, e.message);
       case 'closed': return undefined;
     }
+  }
+
+  /** The CLI child exists by now: refresh own pids so it is never shown as "also open". */
+  private initArrived(id: string): void {
+    this.inits.get(id)?.resolve();
+    void this.refreshOwnPids().then(() => this.touch(id));
   }
 
   private turnStarted(id: string, h: Held, uuid: string): void {
@@ -354,7 +325,8 @@ export class RunnerHub extends EventEmitter {
   private errorNotice(id: string, raw: string): void {
     const h = this.held.get(id);
     const message = ownerMessage(raw);
-    this.failures.set(id, message);
+    const stationUuid = h?.station ?? this.o.index.get(id)?.tail.at(-1)?.uuid ?? null;
+    this.failures.set(id, { message, stationUuid, at: Date.now() });
     if (h === undefined || h.errorShown) return this.touch(id);
     this.update(id, { errorShown: true });
     const notice: TimelineItem = { type: 'notice', id: `error-${randomUUID()}`, stationUuid: h.station, at: Date.now(), level: 'error', text: message };
@@ -368,6 +340,7 @@ export class RunnerHub extends EventEmitter {
     this.inits.get(id)?.reject(new Error('The session ended before it started.'));
     this.inits.delete(id);
     this.broker.cancelAll(id, 'The session ended.');
+    this.closed.add(h.session);
     h.session.close();
     this.touch(id);
   }

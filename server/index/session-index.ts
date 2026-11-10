@@ -8,6 +8,7 @@ import { findTranscript, projectsDir, registryDir } from '../claude/paths';
 import { readRegistry, type LiveProc } from '../claude/registry';
 import type { RawEntry } from '../claude/transcript';
 import type { Config } from '../config';
+import type { HubFailure } from '../run/hub-failure';
 import type { AtriumState, StateChange } from '../store/state';
 import { buildSession, type LiveInfo, type ToolHint } from './entry';
 import { createReader, readOnce, type Reader } from './readers';
@@ -31,7 +32,7 @@ export type HubView = {
   /** True for a registry pid that is the hub's own child process. */
   ownsPid(pid: number): boolean;
   /** The driver error that stopped the session's last turn, until the next message is sent. */
-  failed(id: string): string | null;
+  failed(id: string): HubFailure | null;
 };
 
 const NO_HUB: HubView = {
