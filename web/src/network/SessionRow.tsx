@@ -81,7 +81,7 @@ function TitleBlock({ entry, active, onActive }: SessionRowProps) {
             <span className="visually-hidden">Pinned</span>
           </span>
         )}
-        <span className="session-row__place" title={entry.cwd}>
+        <span className="session-row__place" title={entry.cwd} data-branch={entry.branch ? '' : undefined}>
           <span className="session-row__project">{entry.project}</span>
           {entry.branch && (
             <>

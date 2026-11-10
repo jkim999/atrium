@@ -1,17 +1,44 @@
 import type { Page } from '@playwright/test';
-import { DEMO_TITLES, expect, send, startSession, test } from './fixtures';
+import { DEMO_IDS, DEMO_TITLES, expect, home, send, startSession, test } from './fixtures';
 
 const canvas = (page: Page) => page.getByRole('region', { name: 'Canvas' });
 const conversation = (page: Page) => page.getByRole('region', { name: 'Conversation' });
 
-async function openCanvas(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: 'Canvas' }).click();
-}
+const panelTab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Side panel' }).getByRole('tab', { name });
+
+test('(o) the first prompt draws a visual: the Canvas shows it without a click', async ({ page, open }) => {
+  await open('/');
+  await startSession(page, 'draw a diagram');
+  await expect(panelTab(page, 'Canvas')).toHaveAttribute('aria-selected', 'true');
+  await expect(canvas(page).getByRole('tab', { name: /Auth service/ })).toBeVisible();
+  await expect(canvas(page).getByText('Token service', { exact: true })).toBeVisible();
+});
+
+test('(p) a visual drawn while the owner was elsewhere is badged and listed on return, and its link opens it', async ({ page, open, api }) => {
+  await open(`/s/${DEMO_IDS.quiet}`);
+  await expect(conversation(page)).toBeVisible();
+  await home(page).click();
+  const id = await startSession(page, 'hello there');
+  await expect(conversation(page).getByText('Done: hello there')).toBeVisible();
+  await home(page).click();
+  await expect(page).toHaveURL(/\/$/);
+  // Claude draws while the owner is on the Network.
+  await api('POST', `/sessions/${id}/messages`, { text: 'give me options' });
+  await expect.poll(async () => (await api<{ visuals: unknown[] }>('GET', `/sessions/${id}`)).visuals.length).toBe(1);
+  // A fresh page load, so this is a return visit and not the new-session flow.
+  await page.goto(`/s/${id}`);
+  await expect(panelTab(page, 'Brief')).toHaveAttribute('aria-selected', 'true');
+  await expect(panelTab(page, 'Canvas')).toContainText('1 new');
+  const drew = page.getByRole('region', { name: /since you left/i }).getByRole('button', { name: 'Claude drew Cache choice' });
+  await drew.click();
+  await expect(panelTab(page, 'Canvas')).toHaveAttribute('aria-selected', 'true');
+  await expect(canvas(page).getByRole('tab', { name: /Cache choice/ })).toBeVisible();
+  await expect(panelTab(page, 'Canvas')).not.toContainText('new');
+});
 
 test('(d) a drawn diagram: select a node, ask, and the canvas chip and Noted: reply appear', async ({ page, open }) => {
   await open('/');
   await startSession(page, 'draw a diagram');
-  await openCanvas(page);
   await expect(canvas(page).getByRole('tab', { name: /Auth service/ })).toBeVisible();
   await canvas(page).getByText('Token service', { exact: true }).click();
   const ask = page.getByRole('dialog').getByRole('textbox', { name: 'Ask or tell Claude about this' });
@@ -24,7 +51,6 @@ test('(d) a drawn diagram: select a node, ask, and the canvas chip and Noted: re
 test('(e) renaming a node counts one unsent change; Send puts a renamed-node chip in the conversation', async ({ page, open }) => {
   await open('/');
   await startSession(page, 'draw a diagram');
-  await openCanvas(page);
   await canvas(page).getByText('DB', { exact: true }).dblclick();
   const rename = canvas(page).getByRole('textbox', { name: 'Rename DB' });
   await rename.fill('Postgres');
@@ -39,7 +65,6 @@ test('(e) renaming a node counts one unsent change; Send puts a renamed-node chi
 test('(f) options: Choose marks the option chosen', async ({ page, open }) => {
   await open('/');
   await startSession(page, 'give me options');
-  await openCanvas(page);
   await expect(canvas(page).getByRole('tab', { name: /Cache choice/ })).toBeVisible();
   await canvas(page).getByRole('button', { name: 'Choose In-process LRU' }).click();
   await expect(canvas(page).getByText('Chosen', { exact: true })).toBeVisible();
@@ -52,9 +77,8 @@ test('(i) a full pass through Network, Session and Canvas logs no console errors
   await expect(page.getByRole('link', { name: DEMO_TITLES.quiet })).toBeVisible();
   await page.getByRole('link', { name: DEMO_TITLES.quiet }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(DEMO_TITLES.quiet);
-  await page.getByRole('link', { name: 'Back to the Network' }).click();
+  await home(page).click();
   await startSession(page, 'draw a diagram');
-  await openCanvas(page);
   await expect(canvas(page).getByText('Token service', { exact: true })).toBeVisible();
   await send(page, 'give me options');
   await expect(canvas(page).getByRole('tab', { name: /Cache choice/ })).toBeVisible();

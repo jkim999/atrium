@@ -1,4 +1,6 @@
 import type { Brief, SessionEntry } from '@shared/schema';
+import type { ReactNode } from 'react';
+import type { MissedVisual } from '../state/missed-visuals';
 import { FilesTouched } from './FilesTouched';
 import { SinceYouLeft } from './SinceYouLeft';
 import { SummaryBlock } from './SummaryBlock';
@@ -11,9 +13,13 @@ export type BriefPanelProps = {
   brief: Brief;
   deltaSnapshot: Brief['delta'];
   summaryState: 'idle' | 'pending' | 'failed';
-  /** True when a card in the conversation already asks for what `brief.pending` describes. */
-  canAnswerHere: boolean;
+  /** What the session is waiting on the owner for, when it is (`BriefWaiting`); shown first. */
+  waiting?: ReactNode;
+  /** Drawings the owner has not seen, as they stood when the visit began. */
+  missedVisuals?: readonly MissedVisual[];
   onSummary: () => void;
+  onStation?: (uuid: string) => void;
+  onVisual?: (visual: MissedVisual) => void;
   /** Injected in tests; defaults to a ticking clock. */
   now?: number;
 };
@@ -22,16 +28,23 @@ export type BriefPanelProps = {
  * "What is this session doing and what does it need from me?" — answered top
  * down: what you missed, where it stands, then the standing record.
  */
-export function BriefPanel({ entry, brief, deltaSnapshot, summaryState, canAnswerHere, onSummary, now }: BriefPanelProps) {
+export function BriefPanel(props: BriefPanelProps) {
+  const { entry, brief, deltaSnapshot, summaryState, waiting, missedVisuals = [], onSummary, now } = props;
   const ticking = useNow();
   const at = now ?? ticking;
   return (
     <div className="ses-brief">
-      {brief.pending && !canAnswerHere && (
-        <p className="ses-brief__waiting">{`Waiting in the terminal: ${brief.pending.text}`}</p>
-      )}
-      {deltaSnapshot && (
-        <SinceYouLeft delta={deltaSnapshot} brief={brief} catchingUp={summaryState === 'pending'} onCatchUp={onSummary} />
+      {waiting}
+      {(deltaSnapshot || missedVisuals.length > 0) && (
+        <SinceYouLeft
+          delta={deltaSnapshot}
+          visuals={missedVisuals}
+          brief={brief}
+          catchingUp={summaryState === 'pending'}
+          onCatchUp={onSummary}
+          onStation={props.onStation}
+          onVisual={props.onVisual}
+        />
       )}
       <SummaryBlock
         summary={brief.summary}

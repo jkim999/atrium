@@ -112,7 +112,7 @@ function ApproveFooter({ onApprove }: { onApprove: (note?: string) => Promise<bo
 }
 
 /** A plan as lines of stations: one ruled section per phase, one station per step. */
-export function PlanView({ visual, readOnly, marks, selected, onAsk, onEdit, onApprove }: RendererProps<'plan'>) {
+export function PlanView({ visual, readOnly, marks, selected, approved, onAsk, onEdit, onApprove }: RendererProps<'plan'>) {
   const { spec } = visual;
   if (spec.phases.length === 0) return <p className="plan__empty">This plan has no steps yet.</p>;
   return (
@@ -143,7 +143,9 @@ export function PlanView({ visual, readOnly, marks, selected, onAsk, onEdit, onA
           </ol>
         </section>
       ))}
-      {!readOnly && <ApproveFooter onApprove={onApprove} />}
+      {!readOnly && (approved
+        ? <p className="plan__footer plan__approved" role="status">{`Approved at revision ${visual.revision}`}</p>
+        : <ApproveFooter onApprove={onApprove} />)}
     </div>
   );
 }

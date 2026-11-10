@@ -74,28 +74,12 @@
 .ses-head {
   display: grid;
   grid-area: header;
-  grid-template-columns: auto minmax(260px, 36%) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(260px, 36%) minmax(0, 1fr) auto;
   gap: var(--s-3);
   align-items: center;
   min-width: 0;
-  padding: var(--s-2) var(--s-3) var(--s-2) var(--s-2);
+  padding: var(--s-2) var(--s-3);
   border-bottom: 1px solid var(--rule);
-}
-
-.ses-head__home {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-md);
-  height: var(--control-md);
-  border-radius: var(--radius);
-  color: var(--text-2);
-  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-}
-
-.ses-head__home:hover {
-  background: var(--ground-3);
-  color: var(--text);
 }
 
 .ses-head__line {
@@ -328,7 +312,7 @@
   }
 
   .ses-head {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .ses-title-block {

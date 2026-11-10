@@ -213,3 +213,58 @@ describe('open-session store', () => {
     expect(forked.id).toBe('forked');
   });
 });
+
+describe('open-session: seen only while on screen, ids as path segments', () => {
+  let restore = () => {};
+  const post = vi.fn();
+  const get = vi.fn();
+  let visibility: DocumentVisibilityState = 'visible';
+  const show = (state: DocumentVisibilityState) => {
+    visibility = state;
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    resetOpenSessionForTests();
+    visibility = 'visible';
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+    const detail = makeDetail();
+    get.mockReset().mockImplementation(async (path: string) => (path.includes('/timeline') ? [] : detail));
+    post.mockReset().mockResolvedValue({ uuid: 'u' });
+    restore = setApiForTests({ get: get as never, post: post as never });
+  });
+  afterEach(() => {
+    store().close();
+    restore();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('a session opened in a background tab is not marked seen until it has been visible for three seconds', async () => {
+    visibility = 'hidden';
+    const detail = makeDetail();
+    get.mockImplementation(async (path: string) => (path.includes('/timeline') ? [] : detail));
+    await store().open(detail.entry.id);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(post).not.toHaveBeenCalled();
+    show('visible');
+    await vi.advanceTimersByTimeAsync(2000);
+    show('hidden');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(post).not.toHaveBeenCalled();
+    show('visible');
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(post).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(post).toHaveBeenCalledWith(`/sessions/${detail.entry.id}/seen`, { stationUuid: 'st-2' });
+  });
+
+  it('encodes ids it puts into a path', async () => {
+    await store().open('../dirs/recent');
+    expect(get).toHaveBeenCalledWith('/sessions/..%2Fdirs%2Frecent');
+    expect(get).toHaveBeenCalledWith('/sessions/..%2Fdirs%2Frecent/timeline?limit=100');
+    await store().decide('a/b', { decision: 'allow' });
+    expect(post).toHaveBeenCalledWith('/permissions/a%2Fb', { decision: 'allow' });
+  });
+});

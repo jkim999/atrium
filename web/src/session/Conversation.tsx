@@ -12,9 +12,11 @@ import { type Block, type StationGroup, groupItems } from './groups';
 import { AssistantText } from './items/AssistantText';
 import { CanvasToolChip } from './items/CanvasToolChip';
 import { Notice } from './items/Notice';
+import { QuestionRecord } from './items/QuestionRecord';
 import { Thinking } from './items/Thinking';
 import { ToolRun } from './items/ToolRun';
 import { UserItem } from './items/UserItem';
+import { type TurnState, turnStateOf } from './items/turn-state';
 import { stationLabel } from './model';
 
 export type ConversationHandle = {
@@ -31,6 +33,8 @@ export type ConversationProps = {
   hasMore: boolean;
   loadingOlder: boolean;
   onLoadOlder: () => void;
+  /** The session is running a turn right now (the index entry says so); only then can the last turn's calls still return. */
+  active?: boolean;
   /** Rendered after the last turn, inside the scroll area: the cards that block the session. */
   children?: ReactNode;
   /** How many of those cards have been settled into one-line records. */
@@ -41,8 +45,9 @@ export type ConversationProps = {
 const NEAR_BOTTOM_PX = 48;
 const FLASH_MS = 1400;
 
-function renderBlock(block: Block) {
-  if (block.kind === 'tools') return <ToolRun key={block.id} items={block.items} />;
+function renderBlock(block: Block, turn: TurnState) {
+  if (block.kind === 'tools') return <ToolRun key={block.id} items={block.items} turn={turn} />;
+  if (block.kind === 'question') return <QuestionRecord key={block.item.id} item={block.item} turn={turn} />;
   if (block.kind === 'prompt') return <UserItem key={block.item.id} item={block.item} />;
   if (block.kind === 'thinking') return <Thinking key={block.id} texts={block.texts} />;
   if (block.kind === 'canvas') return <CanvasToolChip key={block.item.id} item={block.item} />;
@@ -154,9 +159,11 @@ function useStationNav(scroller: RefObject<HTMLDivElement | null>, release: () =
   return { flash, handle };
 }
 
-type TurnProps = { group: StationGroup; station: Station | undefined; brief: Brief; now: number; flash: boolean };
+type TurnProps = {
+  group: StationGroup; station: Station | undefined; brief: Brief; now: number; flash: boolean; state: TurnState;
+};
 
-function Turn({ group, station, brief, now, flash }: TurnProps) {
+function Turn({ group, station, brief, now, flash, state }: TurnProps) {
   const headed = station !== undefined || group.blocks[0]?.kind === 'prompt';
   return (
     <section className="ses-turn" aria-label={turnName(station, group)}>
@@ -171,15 +178,21 @@ function Turn({ group, station, brief, now, flash }: TurnProps) {
           flash={flash}
         />
       )}
-      <div className="ses-turn__body">{group.blocks.map(renderBlock)}</div>
+      <div className="ses-turn__body">{group.blocks.map((block) => renderBlock(block, state))}</div>
     </section>
   );
 }
 
-export function Conversation({ items, brief, hasMore, loadingOlder, onLoadOlder, children, settled = 0, ref }: ConversationProps) {
+export function Conversation(props: ConversationProps) {
+  const { items, brief, hasMore, loadingOlder, onLoadOlder, active = false, children, settled = 0, ref } = props;
   const now = useNow();
   const groups = useMemo(() => groupItems(items), [items]);
   const stations = useMemo(() => new Map(brief.stations.map((s) => [s.uuid, s])), [brief.stations]);
+  const lastUuid = brief.stations.at(-1)?.uuid;
+  const stateOf = (group: StationGroup): TurnState => {
+    const station = group.stationUuid ? stations.get(group.stationUuid) : undefined;
+    return turnStateOf(station, station?.uuid === lastUuid, active);
+  };
   const { scroller, away, onScroll, holdPlace, release, jump } = useStickToBottom(items[0]?.id);
   const { flash, handle } = useStationNav(scroller, release, jump);
   useImperativeHandle(ref, () => handle);
@@ -212,6 +225,7 @@ export function Conversation({ items, brief, hasMore, loadingOlder, onLoadOlder,
               brief={brief}
               now={now}
               flash={flash !== null && flash === group.stationUuid}
+              state={stateOf(group)}
             />
           ))}
           {children}

@@ -244,3 +244,11 @@
 .plan__footer .btn {
   flex: none;
 }
+
+/* The plan was approved as it stands; the form returns when the plan changes. */
+.plan__approved {
+  align-items: center;
+  min-height: var(--control-md);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}

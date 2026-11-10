@@ -43,6 +43,8 @@ export type RendererProps<K extends VisualKind = VisualKind> = {
   onEdit: (nextSpec: VisualSpec, positions?: Positions) => void;
   onChoose: (optionId: string, note?: string) => Promise<boolean>;
   onApprove: (note?: string) => Promise<boolean>;
+  /** Plans: the owner approved the plan exactly as it stands. */
+  approved?: boolean;
 };
 
 /** One renderer per kind. A kind without an entry shows a notice instead of a blank stage. */

@@ -284,3 +284,107 @@
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Since you left: every entry goes to what it names ---------- */
+
+.ses-since__link {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: text-decoration-color var(--dur-1) var(--ease-out);
+}
+
+.ses-since__link:hover {
+  text-decoration-color: currentColor;
+}
+
+.ses-since__drawn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  width: 100%;
+  font-size: var(--fs-sm);
+}
+
+.ses-since__verb {
+  color: var(--text-2);
+}
+
+.ses-since__title {
+  font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- What the session is waiting on the owner for ---------- */
+
+.ses-brief__waiting--here {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  align-items: flex-start;
+}
+
+.ses-brief-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding-bottom: var(--s-4);
+  border-bottom: 1px solid var(--rule);
+}
+
+/* The answerable copy is the conversation's card; it brings its own amber line. */
+.ses-brief-ask[data-answerable] {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.ses-brief-ask__where {
+  color: var(--amber);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+
+.ses-brief-ask__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin: 0;
+}
+
+.ses-brief-ask__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.ses-brief-ask__question {
+  max-width: 60ch;
+  font-size: var(--fs-lg);
+  overflow-wrap: anywhere;
+}
+
+.ses-brief-ask__option {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding-left: var(--s-3);
+  border-left: var(--line-w) solid var(--rule);
+}
+
+.ses-brief-ask__label {
+  font-weight: var(--fw-medium);
+}
+
+.ses-brief-ask__detail {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}

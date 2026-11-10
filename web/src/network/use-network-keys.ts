@@ -21,10 +21,17 @@ function focusedRow(): HTMLElement | null {
   return document.activeElement instanceof HTMLElement ? document.activeElement.closest<HTMLElement>('[data-session]') : null;
 }
 
+/**
+ * From a focused row, one row up or down. With no row focused the first press
+ * lands on the list's tab stop itself (the top row, or the row last opened):
+ * stepping from it would skip the row that needs the owner most.
+ */
 function moveRow(keys: NetworkKeys, step: 1 | -1): boolean {
-  const from = focusedRow()?.dataset.session ?? keys.current;
-  const at = from === null ? -1 : keys.order.indexOf(from);
-  const next = keys.order[Math.max(0, Math.min(keys.order.length - 1, at + step))];
+  const focused = focusedRow()?.dataset.session;
+  const at = focused === undefined ? -1 : keys.order.indexOf(focused);
+  const next = at < 0
+    ? keys.current ?? keys.order[0]
+    : keys.order[Math.max(0, Math.min(keys.order.length - 1, at + step))];
   const link = next === undefined ? null : rowLink(next);
   if (!link) return false;
   link.focus();

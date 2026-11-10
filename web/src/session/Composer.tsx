@@ -121,9 +121,11 @@ function ComposerField({ entry, onSend, onInterrupt, cardWaiting }: Pick<Compose
   const send = () => {
     const text = draft.trim();
     if (text === '' || shared) return;
+    const sent = draft;
     run('send', async () => {
       await onSend(text);
-      setDraft('');
+      // Whatever was typed while the message was on its way stays in the field.
+      setDraft((current) => (current.startsWith(sent) ? current.slice(sent.length).trimStart() : current));
     });
   };
   const stop = () => run('stop', onInterrupt);

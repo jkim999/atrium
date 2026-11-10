@@ -161,7 +161,7 @@ describe('BriefPanel', () => {
     decisions: ['Chunks are 5 MB'], openQuestions: ['Keep the old endpoint?'], stationLabels: {},
     generatedAt: NOW - 5 * 60_000, coversThroughUuid: 'st-2', model: 'haiku',
   };
-  const base = { deltaSnapshot: null, summaryState: 'idle' as const, canAnswerHere: false, onSummary: () => {}, now: NOW };
+  const base = { deltaSnapshot: null, summaryState: 'idle' as const, onSummary: () => {}, now: NOW };
 
   it('labels the summary with its model and age, and lists decisions and open questions', async () => {
     const user = userEvent.setup();
@@ -228,12 +228,11 @@ describe('BriefPanel', () => {
     expect(screen.getByText('Make uploads resumable')).toBeTruthy();
   });
 
-  it('does not repeat a terminal question when it can be answered here', () => {
-    const detail = makeDetail({ brief: { pending: { kind: 'permission', text: 'Bash: rm -rf build' } } });
-    const { rerender } = render(<BriefPanel {...base} entry={detail.entry} brief={detail.brief} canAnswerHere />);
-    expect(screen.queryByText(/Waiting in the terminal/)).toBeNull();
-    rerender(<BriefPanel {...base} entry={detail.entry} brief={detail.brief} />);
-    expect(screen.getByText('Waiting in the terminal: Bash: rm -rf build')).toBeTruthy();
+  it('shows what the session waits on first, above everything else', () => {
+    const detail = makeDetail();
+    render(<BriefPanel {...base} entry={detail.entry} brief={detail.brief} waiting={<p>Waiting in the terminal: Bash</p>} />);
+    const panel = document.querySelector('.ses-brief') as HTMLElement;
+    expect(panel.firstElementChild?.textContent).toBe('Waiting in the terminal: Bash');
   });
 });
 

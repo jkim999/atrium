@@ -13,7 +13,8 @@ export const CANVAS_MIN = 420;
 export const CANVAS_SHARE = 0.52;
 /** The conversation never gets narrower than this beside the panel. */
 export const MAIN_MIN = 380;
-const NARROW_QUERY = '(max-width: 860px)';
+/** Below this the panel takes the conversation's place instead of sitting beside it. */
+export const NARROW_QUERY = '(max-width: 860px)';
 
 export type PanelTab = 'brief' | 'canvas';
 export type PanelPrefs = {

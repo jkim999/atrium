@@ -27,7 +27,7 @@ const toLabels = (stations: ReadonlyArray<{ uuid: string; label: string }>): Sta
   stations.filter((station) => station.label.trim() !== '').map(({ uuid, label }) => ({ uuid, label }));
 
 async function fetchLabels(id: string): Promise<StationLabel[]> {
-  const parsed = StationSchema.array().safeParse(await api.get<unknown>(`/sessions/${id}/stations`));
+  const parsed = StationSchema.array().safeParse(await api.get<unknown>(`/sessions/${encodeURIComponent(id)}/stations`));
   if (!parsed.success) throw new Error('The reply carried no readable stations.');
   return toLabels(parsed.data);
 }

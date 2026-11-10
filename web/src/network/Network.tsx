@@ -1,7 +1,9 @@
 import { Plus } from 'lucide-react';
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { lastSessionOpened } from '../state/last-session';
 import { type SessionGroup, useGroupedSessions, useSessions } from '../state/sessions';
+import { focusKeepsKeys } from '../ui/keys';
 import { Button } from '../ui/Button';
 import { Kbd } from '../ui/Kbd';
 import { PaletteTrigger } from '../ui/PaletteTrigger';
@@ -89,6 +91,22 @@ function useFiltersSettled(): boolean {
   return settled;
 }
 
+/**
+ * On return from a session, focus goes back to that session's row (once, when
+ * the rows are there), unless the owner has already put focus somewhere.
+ */
+function useReturnFocus(current: string | null): void {
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || current === null) return;
+    done.current = true;
+    if (current !== lastSessionOpened() || focusKeepsKeys() || document.activeElement !== document.body) return;
+    const link = document.querySelector<HTMLElement>(`[data-session="${CSS.escape(current)}"] [data-row-link]`);
+    link?.focus({ preventScroll: true });
+    link?.closest<HTMLElement>('[data-session]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [current]);
+}
+
 type GroupsProps = { groups: SessionGroup[]; current: string | null; onActive: (id: string) => void };
 
 function Groups({ groups, current, onActive }: GroupsProps) {
@@ -116,7 +134,8 @@ export function Network() {
   const total = useSessions((state) => Object.keys(state.entries).length);
   const groups = useGroupedSessions();
   const [creating, setCreating] = useState(false);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  // Coming back from a session, its row is where the list's focus resumes.
+  const [activeId, setActiveId] = useState<string | null>(lastSessionOpened);
   const newSlot = useRef<HTMLDivElement>(null);
   const projectFilter = useRef<HTMLSelectElement>(null);
 
@@ -135,6 +154,7 @@ export function Network() {
     newSlot.current?.querySelector('button')?.focus();
   }, []);
   useNetworkKeys({ order, current, onNew: openNew, onFilter: () => projectFilter.current?.focus() });
+  useReturnFocus(loaded ? current : null);
 
   const body = !loaded
     ? loadError ? <LoadFailed message={loadError.message} /> : <SkeletonRows />

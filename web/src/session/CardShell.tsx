@@ -65,17 +65,37 @@ const WORDS: Record<PermissionRequest['kind'], Record<Resolution, string>> = {
   plan: { allowed: 'Approved', denied: 'Kept planning', cancelled: 'Cancelled' },
 };
 
-export type ResolvedRecordProps = { request: PermissionRequest; outcome: Resolution };
+export type ResolvedRecordProps = {
+  request: PermissionRequest;
+  outcome: Resolution;
+  /** For a question: what the owner answered, by question text. */
+  answers?: Record<string, string>;
+};
+
+/** What a settled request was about: the tool and its input, or for a question the question and the answer given. */
+function recordParts(request: PermissionRequest, answers: Record<string, string> | undefined): { subject: string; summary: string } {
+  if (request.kind === 'tool') return { subject: request.toolName, summary: request.inputSummary };
+  const questions = request.questions ?? [];
+  const first = questions[0];
+  if (request.kind !== 'question' || !first) {
+    const subject = request.title ?? request.toolName;
+    return { subject, summary: request.inputSummary === subject || request.inputSummary === request.toolName ? '' : request.inputSummary };
+  }
+  const given = questions.map((q) => answers?.[q.question]).filter((answer): answer is string => answer !== undefined && answer !== '');
+  const more = questions.length > 1 ? ` (+${questions.length - 1} more)` : '';
+  return { subject: `${first.question}${more}`, summary: given.join(' · ') };
+}
 
 /** What is left of a card once it is settled: one line, nothing to press. */
-export function ResolvedRecord({ request, outcome }: ResolvedRecordProps) {
-  const subject = request.kind === 'tool' ? request.toolName : (request.title ?? request.toolName);
+export function ResolvedRecord({ request, outcome, answers }: ResolvedRecordProps) {
+  const { subject, summary } = recordParts(request, answers);
+  const prose = request.kind !== 'tool';
   return (
     <p className="ses-card-record" data-resolved={outcome} data-kind={request.kind}>
       <StationGlyph outcome={outcome === 'cancelled' ? 'interrupted' : 'done'} />
       <span className="ses-card-record__outcome">{WORDS[request.kind][outcome]}</span>
-      <span className="ses-card-record__subject">{subject}</span>
-      <span className="ses-card-record__summary truncate">{request.inputSummary}</span>
+      <span className="ses-card-record__subject truncate" data-prose={prose || undefined}>{subject}</span>
+      {summary !== '' && <span className="ses-card-record__summary truncate" data-prose={prose || undefined}>{summary}</span>}
       {outcome === 'cancelled' && <span className="ses-card-record__why">the turn ended first</span>}
     </p>
   );

@@ -19,6 +19,41 @@ export function prependItems(older: readonly TimelineItem[], current: readonly T
   return [...older.filter((item) => !held.has(item.id)), ...current];
 }
 
+/** Notices the hub writes itself (an interrupt, a driver error); the transcript words the same thing under its own id. */
+const isHubNotice = (item: TimelineItem): boolean => item.type === 'notice' && /^(interrupt|error)-/.test(item.id);
+
+const sameNotice = (a: TimelineItem, b: TimelineItem): boolean =>
+  a.type === 'notice' && b.type === 'notice' && a.stationUuid === b.stationUuid && a.level === b.level && a.text === b.text;
+
+/**
+ * Merge a page refetched after a reconnect into what is held. The page is the
+ * server's account of its own range, so it sets the order there: held items
+ * older than the page stay in front, the page follows as sent, and held items
+ * the page does not know (a message still pending, a reply still streaming,
+ * anything newer than the transcript) come after it. A hub-made notice is
+ * dropped once the page carries the transcript's copy of it.
+ */
+export function mergeRefetched(held: readonly TimelineItem[], page: readonly TimelineItem[]): TimelineItem[] {
+  if (page.length === 0) return [...held];
+  const inPage = new Set(page.map((item) => item.id));
+  const firstShared = held.findIndex((item) => inPage.has(item.id));
+  const cut = firstShared < 0 ? held.length : firstShared;
+  const older = held.slice(0, cut);
+  const newer = held.slice(cut).filter((item) => !inPage.has(item.id));
+  const twinned = (item: TimelineItem): boolean => isHubNotice(item) && page.some((other) => sameNotice(item, other));
+  return [...older.filter((item) => !twinned(item)), ...page, ...newer.filter((item) => !twinned(item))];
+}
+
+/** Requests the server no longer holds were dropped while the socket was away: nothing can answer them now. */
+export function settleDropped(
+  permissions: readonly PermissionRequest[], resolutions: Readonly<Record<string, Resolution>>,
+  stillPending: readonly PermissionRequest[],
+): Record<string, Resolution> {
+  const pending = new Set(stillPending.map((request) => request.id));
+  const dropped = permissions.filter((request) => resolutions[request.id] === undefined && !pending.has(request.id));
+  return dropped.reduce<Record<string, Resolution>>((acc, request) => ({ ...acc, [request.id]: 'cancelled' }), { ...resolutions });
+}
+
 function lastStationUuid(items: readonly TimelineItem[]): string {
   for (let i = items.length - 1; i >= 0; i -= 1) {
     const uuid = items[i]?.stationUuid;

@@ -1,7 +1,6 @@
 import type { Brief, SessionEntry } from '@shared/schema';
-import { ArrowLeft, PanelRightOpen } from 'lucide-react';
+import { PanelRightOpen } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { errorMessage } from '../api/client';
 import { Line } from '../network/Line';
 import { IconButton } from '../ui/IconButton';
@@ -27,7 +26,10 @@ export type HeaderProps = {
   onShowPanel: () => void;
 };
 
-/** Title block, then this session's whole line (the Line scrolls itself and keeps its newest end in view). */
+/**
+ * Title block, then this session's whole line (the Line scrolls itself and keeps its newest end in view).
+ * The way home is the rail's mark beside it, at every width, and `g h`.
+ */
 export function Header(props: HeaderProps) {
   const { entry, brief, renaming, onRenaming } = props;
   const now = useNow();
@@ -45,9 +47,6 @@ export function Header(props: HeaderProps) {
 
   return (
     <header className="ses-head">
-      <Link className="ses-head__home" to="/" aria-label="Back to the Network" title="Back to the Network (g h)">
-        <ArrowLeft size={16} aria-hidden="true" />
-      </Link>
       <TitleBlock entry={entry} renaming={renaming} onRenaming={startRenaming} onRename={rename} error={error} now={now} />
       <div className="ses-head__line">
         {stations.length === 0 ? (

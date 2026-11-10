@@ -189,6 +189,7 @@
 /* Project and branch truncate separately, so a long project never hides the dot or the branch. */
 .session-row__place {
   display: flex;
+  flex: 1 1 auto; /* a definite width, so the project's share below is of the row and not of its own text */
   align-items: center;
   min-width: 0;
 }
@@ -203,6 +204,10 @@
 
 .session-row__project {
   flex: 0 1 auto;
+}
+
+/* Beside a branch the project gives way first, but never below a readable share. */
+.session-row__place[data-branch] .session-row__project {
   max-width: 70%;
 }
 

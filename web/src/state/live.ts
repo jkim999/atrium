@@ -4,9 +4,11 @@
  * index after a reconnect. Other stores listen with `onServerEvent` and
  * subscribe to a session with `liveSocket()?.subscribe(id)`.
  */
-import type { ServerEvent } from '@shared/schema';
+import { type ServerEvent, SessionEntrySchema } from '@shared/schema';
+import { api } from '../api/client';
 import { type SocketHandle, connectSocket } from '../api/socket';
 import { useSessions } from './sessions';
+import { forgetSessions, pruneViewed, viewedSessionIds } from './viewed-visuals';
 
 type EventListener = (event: ServerEvent) => void;
 
@@ -16,6 +18,7 @@ let reconnectListeners: ReadonlyArray<() => void> = [];
 
 function dispatch(event: ServerEvent): void {
   useSessions.getState().apply(event);
+  if (event.type === 'sessions.changed') forgetSessions(event.removed);
   for (const listener of eventListeners) listener(event);
 }
 
@@ -45,6 +48,22 @@ export function retryLive(): Promise<void> {
   return useSessions.getState().load();
 }
 
+/**
+ * Forget which visuals were viewed in sessions that no longer exist. The index
+ * shown leaves out archived sessions and batch runs, so before forgetting
+ * anything the whole list is asked for, and only when there is a candidate.
+ */
+async function pruneViewedVisuals(): Promise<void> {
+  const { entries, loaded } = useSessions.getState();
+  if (!loaded || viewedSessionIds().every((id) => id in entries)) return;
+  try {
+    const all = SessionEntrySchema.array().parse(await api.get<unknown>('/sessions?include=programmatic,archived'));
+    pruneViewed(new Set(all.map((entry) => entry.id)));
+  } catch (error) {
+    console.warn('[live] could not check which sessions still exist; viewed marks are kept', error);
+  }
+}
+
 /** Idempotent. Returns a stop function. */
 export function startLive(): () => void {
   if (socket) return stopLive;
@@ -56,7 +75,7 @@ export function startLive(): () => void {
     void useSessions.getState().load();
     for (const listener of reconnectListeners) listener();
   });
-  void useSessions.getState().load();
+  void useSessions.getState().load().then(pruneViewedVisuals);
   return stopLive;
 }
 

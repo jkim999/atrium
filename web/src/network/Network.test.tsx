@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, setApiForTests } from '../api/client';
+import { noteSessionOpened, resetLastSessionForTests } from '../state/last-session';
 import { resetSessionsForTests, useSessions } from '../state/sessions';
 import { makeEntry } from '../test-fixtures';
 import { Network } from './index';
@@ -52,6 +53,7 @@ describe('Network', () => {
 
   beforeEach(() => {
     resetSessionsForTests();
+    resetLastSessionForTests();
     resetStationDetailsForTests();
     get.mockReset().mockResolvedValue([]);
     post.mockReset();
@@ -94,14 +96,44 @@ describe('Network', () => {
     expect(screen.queryByText('Working')).toBeNull();
   });
 
-  it('opens the second row with j then Enter', async () => {
+  it('the first j lands on the top row, the next on the second; Enter opens it', async () => {
     const first = makeEntry({ title: 'First', attention: 'needs_you', updatedAt: 9_000 });
     const second = makeEntry({ title: 'Second', attention: 'working', updatedAt: 8_000 });
     show([second, first]);
     await userEvent.keyboard('j');
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'First' }));
+    await userEvent.keyboard('j');
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Second' }));
     await userEvent.keyboard('{Enter}');
     expect(screen.getByTestId('opened').textContent).toBe(second.id);
+  });
+
+  it('the first k also lands on the top row instead of doing nothing', async () => {
+    show([makeEntry({ title: 'Top', attention: 'needs_you' }), makeEntry({ title: 'Below', attention: 'quiet' })]);
+    await userEvent.keyboard('k');
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Top' }));
+  });
+
+  it('coming back from a session, focus returns to its row and j continues from there', async () => {
+    const entries = ['A', 'B', 'C'].map((title, i) => makeEntry({ title, attention: 'quiet', updatedAt: 9_000 - i }));
+    noteSessionOpened(entries[1]!.id);
+    show(entries);
+    const linkB = screen.getByRole('link', { name: 'B' });
+    await waitFor(() => expect(document.activeElement).toBe(linkB));
+    expect(linkB.tabIndex).toBe(0);
+    await userEvent.keyboard('j');
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'C' }));
+  });
+
+  it('keeps the project name whole when there is no branch to share the line with', () => {
+    show([makeEntry({ title: 'No git', project: 'demo' }), makeEntry({ title: 'In git', project: 'demo', branch: 'main' })]);
+    const place = (title: string) => screen.getByRole('link', { name: title }).closest('li')?.querySelector('.session-row__place');
+    expect(place('No git')?.hasAttribute('data-branch')).toBe(false);
+    expect(place('In git')?.hasAttribute('data-branch')).toBe(true);
+    // The place takes a definite share of the row, and only a project beside a branch is capped.
+    expect(rule('.session-row__place')).toMatch(/flex:\s*1 1 auto/);
+    expect(rule('.session-row__project')).not.toMatch(/max-width/);
+    expect(rule('.session-row__place[data-branch] .session-row__project')).toMatch(/max-width:\s*70%/);
   });
 
   it('moves the roving focus with k and the arrow keys, and into a row’s stations', async () => {
@@ -109,7 +141,7 @@ describe('Network', () => {
       makeEntry({ title, attention: 'quiet', updatedAt: 9_000 - i, tail: tail(3), stationCount: 3 }),
     );
     show(entries);
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'C' }));
     await userEvent.keyboard('k');
     const linkB = screen.getByRole('link', { name: 'B' });

@@ -85,6 +85,11 @@ export async function titleCount(page: Page): Promise<number> {
   return match ? Number(match[1]) : 0;
 }
 
+/** The way home from a session: the rail's mark. */
+export function home(page: Page) {
+  return page.getByRole('navigation', { name: 'Sessions' }).getByRole('link', { name: 'Network', exact: true });
+}
+
 export function composer(page: Page) {
   return page.getByRole('textbox', { name: 'Message Claude' });
 }

@@ -1,9 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanSpec, Visual } from '@shared/schema';
 import { setApiForTests } from '../api/client';
-import { resetCanvasForTests } from '../state/canvas';
+import { applyCanvasEvent, resetCanvasForTests } from '../state/canvas';
 import { makeEntry } from '../test-fixtures';
 import { ASK_PLACEHOLDER } from './AskPopover';
 import { CanvasPanel } from './index';
@@ -101,14 +101,27 @@ describe('PlanView', () => {
     const api = acceptingApi();
     restore = api.restore;
     const user = show(planVisual());
-    await user.click(screen.getByRole('button', { name: 'Approve plan' }));
-    expect(api.post).toHaveBeenLastCalledWith(feedbackPath, { visualId: 'v_plan', action: { type: 'approve_plan' } });
     await user.type(screen.getByRole('textbox', { name: 'Note for Claude (optional)' }), 'ship phase one first');
     await user.click(screen.getByRole('button', { name: 'Approve plan' }));
     expect(api.post).toHaveBeenLastCalledWith(feedbackPath, {
       visualId: 'v_plan', action: { type: 'approve_plan', note: 'ship phase one first' },
     });
-    expect(screen.getByRole('status')).toHaveTextContent('Sent to Claude');
+    expect(screen.getByText('Sent to Claude')).toBeInTheDocument();
+  });
+
+  it('an approved plan says so instead of offering Approve again, until the plan changes', async () => {
+    const api = acceptingApi();
+    restore = api.restore;
+    const user = show(planVisual());
+    await user.click(screen.getByRole('button', { name: 'Approve plan' }));
+    expect(api.post).toHaveBeenLastCalledWith(feedbackPath, { visualId: 'v_plan', action: { type: 'approve_plan' } });
+    expect(await screen.findByText('Approved at revision 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve plan' })).toBeNull();
+
+    // Claude revises it: the approval was for the plan as it stood.
+    act(() => applyCanvasEvent({ type: 'visual.changed', sessionId: SESSION_ID, visual: planVisual({ revision: 2 }) }));
+    expect(screen.queryByText(/Approved at revision/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Approve plan' })).toBeInTheDocument();
   });
 
   it('marks steps Claude added or changed in the latest revision', () => {

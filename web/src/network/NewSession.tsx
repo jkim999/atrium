@@ -3,6 +3,7 @@ import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState 
 import { useNavigate } from 'react-router-dom';
 import { ApiError, api, errorMessage } from '../api/client';
 import { useSessions } from '../state/sessions';
+import { noteStartedHere } from '../state/started-here';
 import { Button } from '../ui/Button';
 import { Kbd } from '../ui/Kbd';
 import { keyboardInitiated } from '../ui/motion';
@@ -76,6 +77,7 @@ export function NewSession({ onClose }: NewSessionProps) {
       const data = await api.post<unknown>('/sessions', { cwd: cwd.trim(), prompt: prompt.trim(), permissionMode: mode });
       const entry = SessionEntrySchema.parse(data);
       useSessions.getState().apply({ type: 'sessions.changed', entries: [entry], removed: [] });
+      noteStartedHere(entry.id);
       onClose();
       navigate(`/s/${entry.id}`);
     } catch (error) {

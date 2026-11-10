@@ -136,6 +136,19 @@
   flex: none;
 }
 
+/* A question and its answer are sentences, not code: set in the text face, and both may shrink. */
+.ses-card-record__subject[data-prose],
+.ses-card-record__summary[data-prose] {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-family: inherit;
+}
+
+.ses-card-record__summary[data-prose] {
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}
+
 /* Questions */
 .ses-question {
   display: flex;

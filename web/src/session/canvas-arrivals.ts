@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { canvasFor } from '../state/canvas';
+import { canvasFor, sessionSlice, useCanvas } from '../state/canvas';
+import { startedHereWithin } from '../state/started-here';
 import { onServerEvent } from '../state/live';
 import { isTextField } from './format';
 import type { PanelState } from './panel-prefs';
 
 /** After the owner picks a tab themselves, the panel is left alone for this long. */
 export const MANUAL_TAB_GRACE_MS = 10_000;
+/** A session this page started this recently is the new-session flow: its first drawing is brought forward. */
+export const NEW_SESSION_MS = 30_000;
 
 /**
  * True while the owner has words in the field they are focused in. An empty
@@ -28,16 +31,36 @@ function isWriting(): boolean {
 export function useCanvasArrivals(sessionId: string, panel: PanelState): void {
   const latest = useRef(panel);
   latest.current = panel;
+  /** Whether bringing the Canvas forward now would be welcome. */
+  const welcome = (): boolean => {
+    const now = latest.current;
+    if (now.collapsed || now.tab !== 'brief' || isWriting()) return false;
+    return Date.now() - now.manualTabAt() >= MANUAL_TAB_GRACE_MS;
+  };
+
+  // The new-session flow: the first prompt drew something, and it may already have been
+  // there when this view opened (in the session detail) rather than arriving as an event.
+  const unviewed = useCanvas(sessionId).unviewed;
+  useEffect(() => {
+    if (unviewed.size === 0 || !startedHereWithin(sessionId, NEW_SESSION_MS) || !welcome()) return;
+    const { order, visuals } = sessionSlice(sessionId);
+    const drawn = order.findLast((id) => unviewed.has(id) && visuals[id]?.origin === 'agent');
+    if (drawn === undefined) return;
+    canvasFor(sessionId).select(drawn);
+    latest.current.showTab('canvas');
+    // `welcome` reads refs; the effect runs when the unviewed set changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unviewed, sessionId]);
+
   useEffect(
     () => onServerEvent((event) => {
       if (event.type !== 'visual.changed' || event.sessionId !== sessionId || event.visual.origin !== 'agent') return;
-      const now = latest.current;
-      if (now.collapsed || now.tab !== 'brief') return;
-      if (isWriting()) return;
-      if (Date.now() - now.manualTabAt() < MANUAL_TAB_GRACE_MS) return;
+      if (!welcome()) return;
       canvasFor(sessionId).select(event.visual.id);
-      now.showTab('canvas');
+      latest.current.showTab('canvas');
     }),
+    // `welcome` reads refs only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [sessionId],
   );
 }

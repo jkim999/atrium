@@ -1,10 +1,11 @@
 /**
  * Turns the flat timeline into station groups: consecutive tool calls fold into
- * runs, canvas tool calls stand on their own, empty thinking is dropped and
- * consecutive thinking merges into one block.
+ * runs, canvas tool calls and questions stand on their own, entries with
+ * nothing to show are dropped and consecutive thinking merges into one block.
  */
 import type { TimelineItem } from '@shared/schema';
 import { isCanvasTool } from './items/canvas-tool';
+import { ASK_TOOL } from './question';
 
 export type UserTurn = Extract<TimelineItem, { type: 'user' }>;
 export type ToolCall = Extract<TimelineItem, { type: 'tool' }>;
@@ -14,6 +15,7 @@ export type Block =
   | { kind: 'prompt'; item: UserTurn }
   | { kind: 'thinking'; id: string; texts: string[] }
   | { kind: 'canvas'; item: ToolCall }
+  | { kind: 'question'; item: ToolCall }
   | { kind: 'tools'; id: string; items: ToolCall[] };
 
 export type StationGroup = {
@@ -38,6 +40,9 @@ function addToGroup(group: StationGroup, item: TimelineItem): StationGroup {
   if (item.type === 'tool' && isCanvasTool(item)) {
     return { ...group, blocks: [...group.blocks, { kind: 'canvas', item }] };
   }
+  if (item.type === 'tool' && item.name === ASK_TOOL) {
+    return { ...group, blocks: [...group.blocks, { kind: 'question', item }] };
+  }
   if (item.type === 'tool') {
     if (last?.kind === 'tools') {
       const run: Block = { ...last, items: [...last.items, item] };
@@ -60,8 +65,14 @@ function startsGroup(group: StationGroup | undefined, item: TimelineItem): boole
 /** Real transcripts carry many thinking entries with no text; they say nothing and are not shown. */
 const isEmptyThinking = (item: TimelineItem): boolean => item.type === 'thinking' && item.text.trim() === '';
 
+/** A reply cut off before any text arrives finished and empty; only a reply still being written may be blank. */
+const isEmptyReply = (item: TimelineItem): boolean =>
+  item.type === 'assistant_text' && item.streaming !== true && item.text.trim() === '';
+
+const saysNothing = (item: TimelineItem): boolean => isEmptyThinking(item) || isEmptyReply(item);
+
 export function groupItems(items: readonly TimelineItem[]): StationGroup[] {
-  return items.filter((item) => !isEmptyThinking(item)).reduce<StationGroup[]>((groups, item) => {
+  return items.filter((item) => !saysNothing(item)).reduce<StationGroup[]>((groups, item) => {
     const current = groups[groups.length - 1];
     if (!startsGroup(current, item)) {
       return [...groups.slice(0, -1), addToGroup(current as StationGroup, item)];

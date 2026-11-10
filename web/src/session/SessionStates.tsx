@@ -1,4 +1,3 @@
-import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
@@ -34,9 +33,6 @@ export function SessionPending({ title, error, onRetry }: SessionPendingProps) {
     <div className="ses" data-panel={loading ? 'open' : 'collapsed'}>
       <Rail />
       <div className="ses-head">
-        <Link className="ses-head__home" to="/" aria-label="Back to the Network">
-          <ArrowLeft size={16} aria-hidden="true" />
-        </Link>
         <div className="ses-title-block">
           {title ? <h1 className="ses-title-block__name truncate">{title}</h1> : <Skeleton width={180} height={18} />}
           {loading && <Skeleton width={220} height={10} />}

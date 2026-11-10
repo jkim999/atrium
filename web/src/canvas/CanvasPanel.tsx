@@ -2,7 +2,6 @@ import { Check, CircleAlert, GitFork, X } from 'lucide-react';
 import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { SessionEntry, Visual } from '@shared/schema';
 import { type CanvasActions, type CanvasNotice, type CanvasSession, SENT_TEXT, canvasFor, useCanvas } from '../state/canvas';
-import { onServerEvent } from '../state/live';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
 import { TabPanel } from '../ui/Tabs';
@@ -40,6 +39,8 @@ function useOnScreen(ref: RefObject<HTMLElement | null>, canvas: CanvasActions):
     observer.observe(element);
     return () => observer.disconnect();
   }, [ref, canvas]);
+  // Gone from the page is not on screen: nothing that arrives later counts as looked at.
+  useEffect(() => () => canvas.setVisible(false), [canvas]);
 }
 
 function NoticeLine({ notice, onClear }: { notice: CanvasNotice; onClear: (key: number) => void }) {
@@ -87,6 +88,7 @@ function Selected({ state, selectedId, readOnly, canvas, notice }: SelectedProps
           visual={visual} readOnly={readOnly} canvas={canvas} notice={notice}
           pending={state.pendingEdits[visual.id] ?? 0}
           dismissedRevision={state.dismissed[visual.id]}
+          approvedRevision={state.approved[visual.id]}
         />
       )}
       {broken && <Unreadable reason="This visual's stored data couldn't be read, so it isn't drawn." raw={broken.raw} />}
@@ -96,8 +98,9 @@ function Selected({ state, selectedId, readOnly, canvas, notice }: SelectedProps
 
 /**
  * The Canvas beside a conversation: the session's visuals as tabs, one on the
- * stage. It keeps its own state (hydrated from the session detail, then kept
- * current from `visual.changed` events) and sends owner actions itself.
+ * stage. Its state lives in the canvas store (hydrated here from the session
+ * detail, kept current by the open session's events); owner actions go out
+ * through the store.
  */
 export function CanvasPanel({ sessionId, entry, visuals, unreadableVisuals, onSend, onFork }: CanvasPanelProps) {
   const canvas = useMemo(() => canvasFor(sessionId), [sessionId]);
@@ -107,7 +110,6 @@ export function CanvasPanel({ sessionId, entry, visuals, unreadableVisuals, onSe
   const readOnly = entry.live !== 'atrium';
 
   useLayoutEffect(() => canvas.hydrate(visuals, unreadableVisuals), [canvas, visuals, unreadableVisuals]);
-  useEffect(() => onServerEvent(canvas.apply), [canvas]);
   useOnScreen(rootRef, canvas);
 
   const shown = state.order.flatMap((id) => state.visuals[id] ?? []);

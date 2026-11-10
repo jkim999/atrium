@@ -1,5 +1,5 @@
 import type { Brief } from '../shared/schema';
-import { DEMO_IDS, DEMO_TITLES, expect, startSession, test, titleCount } from './fixtures';
+import { DEMO_IDS, DEMO_TITLES, expect, home, startSession, test, titleCount } from './fixtures';
 
 const focusedName = (page: import('@playwright/test').Page) =>
   page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
@@ -17,9 +17,10 @@ test('(a) the Network groups rows with needs-you first, counts them in the title
   expect(at('Stopped')).toBeLessThan(at('Ready for you'));
   expect(at('Ready for you')).toBeLessThan(at('Quiet'));
 
+  // The first j lands on the top row: the session that needs the owner most.
   await page.keyboard.press('j');
   const name = await focusedName(page);
-  expect(name).not.toBe('');
+  expect(name).toBe(await page.getByRole('main').getByRole('listitem').first().getByRole('link').first().textContent());
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/s\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
@@ -40,7 +41,7 @@ test('(b) a session with unseen turns shows "turns since you left"; back home it
   // The catch-up stays for this visit even though the session is now marked seen.
   await expect(page.getByRole('heading', { name: '3 turns since you left' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Back to the Network' }).click();
+  await home(page).click();
   await expect(page).toHaveURL(/\/$/);
   const back = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: DEMO_TITLES.unseen }) });
   await expect(back.getByRole('link', { name: DEMO_TITLES.unseen })).toBeVisible();
@@ -54,7 +55,7 @@ test('(h) the needs-you count in the title rises while a permission waits and fa
   const id = await startSession(page, 'please ask permission');
   await expect(page.getByRole('button', { name: 'Allow once' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Back to the Network' }).click();
+  await home(page).click();
   await expect(page).toHaveTitle(`(${before + 1}) Atrium`);
   const needsYou = page.getByRole('main').getByRole('heading', { level: 2 }).first();
   await expect(needsYou).toContainText(`${before + 1}`);
@@ -68,11 +69,16 @@ test('(h) the needs-you count in the title rises while a permission waits and fa
 test('(j) the Network works by keyboard alone: j, k, Enter, then g h back', async ({ page, open }) => {
   await open('/');
   await expect(page.getByRole('link', { name: DEMO_TITLES.question })).toBeVisible();
+  const rows = page.getByRole('main').getByRole('listitem');
+  const titleOf = async (n: number) => (await rows.nth(n).getByRole('link').first().textContent()) ?? '';
+  await page.keyboard.press('j');
+  const first = await focusedName(page);
+  expect(first).toBe(await titleOf(0));
   await page.keyboard.press('j');
   const second = await focusedName(page);
+  expect(second).toBe(await titleOf(1));
   await page.keyboard.press('j');
-  const third = await focusedName(page);
-  expect(third).not.toBe(second);
+  expect(await focusedName(page)).toBe(await titleOf(2));
   await page.keyboard.press('k');
   expect(await focusedName(page)).toBe(second);
   await expect(page.getByRole('link', { name: second, exact: true }).first()).toBeFocused();
@@ -85,4 +91,6 @@ test('(j) the Network works by keyboard alone: j, k, Enter, then g h back', asyn
   await page.keyboard.press('h');
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('link', { name: DEMO_TITLES.question })).toBeVisible();
+  // Back on the Network, focus is on the row that was open.
+  await expect(page.getByRole('link', { name: second, exact: true }).first()).toBeFocused();
 });

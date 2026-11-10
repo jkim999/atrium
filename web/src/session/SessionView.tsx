@@ -1,11 +1,15 @@
 import type { SessionDetail } from '@shared/schema';
-import { type CSSProperties, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { SESSION_ID_RE } from '@shared/text';
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CanvasPanel } from '../canvas';
 import { canvasFor, sessionSlice, useUnviewedCount } from '../state/canvas';
+import { noteSessionOpened } from '../state/last-session';
 import { useOpenSession } from '../state/open-session';
 import { useSessions } from '../state/sessions';
+import type { MissedVisual } from '../state/missed-visuals';
 import { BriefPanel } from './BriefPanel';
+import { BriefWaiting } from './BriefWaiting';
 import { Cards } from './Cards';
 import { Composer } from './Composer';
 import { Conversation, type ConversationHandle } from './Conversation';
@@ -18,7 +22,8 @@ import { useCanvasArrivals } from './canvas-arrivals';
 import { useSessionKeys } from './keys';
 import { type SessionLinks, SessionLinksContext } from './links';
 import { lastErrorNotice, lastUserPrompt, openRequests } from './model';
-import { type PanelState, usePanel } from './panel-prefs';
+import { NARROW_QUERY, type PanelState, usePanel } from './panel-prefs';
+import { answeredQuestions } from './question';
 import './session.css';
 
 /** How many older pages a jump to a station may load before giving up quietly. */
@@ -63,20 +68,42 @@ function useStationFromLink(jump: (uuid: string) => Promise<void>): void {
   }, [requested]);
 }
 
+/**
+ * A session opened with unseen turns opens at the first of them, not at the
+ * bottom: what was missed is read downwards from there, with "Jump to latest"
+ * a click away. A link that names a station wins, and a session with nothing
+ * unseen opens at its newest end as before.
+ */
+function useOpenAtFirstUnseen(detail: SessionDetail, jump: (uuid: string) => Promise<void>): void {
+  const [params] = useSearchParams();
+  const linked = params.get('station') !== null;
+  useEffect(() => {
+    const delta = useOpenSession.getState().deltaSnapshot;
+    const first = delta ? detail.brief.stations[delta.fromStation] : undefined;
+    if (first && !linked) void jump(first.uuid);
+    // Once, when the session is first shown; `jump` is recreated every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
 type SessionSideProps = {
   detail: SessionDetail;
   panel: PanelState;
   unviewed: number;
-  canAnswerHere: boolean;
+  /** What the session waits on the owner for, shown at the top of the Brief. */
+  waiting: ReactNode;
   onSend: (text: string) => Promise<void>;
   onFork: () => Promise<void>;
+  onStation: (uuid: string) => void;
+  onVisual: (visual: MissedVisual) => void;
 };
 
 const logged = (what: string) => (error: unknown) => console.error(`[session] ${what} failed`, error);
 
 /** Brief and Canvas. The canvas reports through `onSend`/`onFork` and owns its own errors beyond that. */
-function SessionSide({ detail, panel, unviewed, canAnswerHere, onSend, onFork }: SessionSideProps) {
+function SessionSide({ detail, panel, unviewed, waiting, onSend, onFork, onStation, onVisual }: SessionSideProps) {
   const deltaSnapshot = useOpenSession((state) => state.deltaSnapshot);
+  const missedVisuals = useOpenSession((state) => state.missedVisuals);
   const summaryState = useOpenSession((state) => state.summaryState);
   const { entry, brief } = detail;
   return (
@@ -89,8 +116,11 @@ function SessionSide({ detail, panel, unviewed, canAnswerHere, onSend, onFork }:
           brief={brief}
           deltaSnapshot={deltaSnapshot}
           summaryState={summaryState}
-          canAnswerHere={canAnswerHere}
+          waiting={waiting}
+          missedVisuals={missedVisuals}
           onSummary={() => void useOpenSession.getState().requestSummary()}
+          onStation={onStation}
+          onVisual={onVisual}
         />
       )}
       canvas={(
@@ -117,6 +147,7 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
   const [olderError, setOlderError] = useState(false);
   const { active, jump } = useStationJump(conversation);
   useStationFromLink(jump);
+  useOpenAtFirstUnseen(detail, jump);
   useCanvasArrivals(entry.id, panel);
   const unviewed = useUnviewedCount(entry.id);
   const links = useMemo<SessionLinks>(() => ({
@@ -154,6 +185,12 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
     store.loadOlder().catch(() => setOlderError(true));
   };
   const open = openRequests(store.permissions, store.resolutions);
+  const recorded = useMemo(() => answeredQuestions(store.items), [store.items]);
+  // The last turn can still return results only while something is running it or it waits on the owner.
+  const turnActive = entry.running !== undefined || open.length > 0 || (entry.live === 'external' && entry.attention === 'working');
+  const waiting = (
+    <BriefWaiting entry={entry} brief={brief} items={store.items} open={open} onDecide={store.decide} onGoToCard={focusFirstCard} />
+  );
   const mode = panel.collapsed ? 'collapsed' : panel.expanded ? 'expanded' : 'open';
 
   return (
@@ -183,9 +220,16 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
           hasMore={store.hasMore}
           loadingOlder={store.loadingOlder}
           onLoadOlder={loadOlder}
+          active={turnActive}
           settled={Object.keys(store.resolutions).length}
         >
-          <Cards permissions={store.permissions} resolutions={store.resolutions} onDecide={store.decide} />
+          <Cards
+            permissions={store.permissions}
+            resolutions={store.resolutions}
+            onDecide={store.decide}
+            answers={store.answers}
+            recorded={recorded}
+          />
         </Conversation>
         </SessionLinksContext>
         <Composer
@@ -200,7 +244,20 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
         />
         <CardAnnouncer open={open} />
       </section>
-      <SessionSide detail={detail} panel={panel} unviewed={unviewed} canAnswerHere={open.length > 0} onSend={send} onFork={fork} />
+      <SessionSide
+        detail={detail}
+        panel={panel}
+        unviewed={unviewed}
+        waiting={waiting}
+        onSend={send}
+        onFork={fork}
+        onStation={(uuid) => {
+          // Where the panel stands in for the conversation, step aside so the turn can be seen.
+          if (window.matchMedia?.(NARROW_QUERY).matches) panel.setCollapsed(true);
+          void jump(uuid);
+        }}
+        onVisual={links.showVisual}
+      />
     </div>
   );
 }
@@ -213,12 +270,17 @@ export function SessionView() {
   const loadError = useOpenSession((state) => state.loadError);
   const knownTitle = useSessions((state) => state.entries[id]?.title);
 
+  // Anything that is not a session id never reaches the API or the socket: it names no session.
+  const valid = SESSION_ID_RE.test(id);
+
   useEffect(() => {
+    if (!valid) return;
+    noteSessionOpened(id);
     void useOpenSession.getState().open(id);
     return () => useOpenSession.getState().close();
-  }, [id]);
+  }, [id, valid]);
 
-  if (status === 'missing') return <SessionMissing />;
+  if (!valid || status === 'missing') return <SessionMissing />;
   if (status === 'error' || !detail || detail.entry.id !== id) {
     const error = status === 'error' ? (loadError ?? 'The request failed.') : null;
     return <SessionPending title={knownTitle} error={error} onRetry={() => void useOpenSession.getState().open(id)} />;

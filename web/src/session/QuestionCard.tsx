@@ -1,12 +1,10 @@
 import type { PermissionRequest } from '@shared/schema';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { Button } from '../ui/Button';
 import { type CardProps, CardShell, useDecision } from './CardShell';
+import { type AnswerDraft as Answer, EMPTY_ANSWER as EMPTY, useAnswerDrafts } from './question-drafts';
 
 type Question = NonNullable<PermissionRequest['questions']>[number];
-type Answer = { picked: string[]; other: boolean; otherText: string };
-
-const EMPTY: Answer = { picked: [], other: false, otherText: '' };
 
 /** The reply the SDK expects: chosen labels (and any typed answer) joined with ", ". */
 function answerText(answer: Answer): string {
@@ -63,11 +61,20 @@ function QuestionField({ question, answer, onChange, disabled }: FieldProps) {
   );
 }
 
-/** Claude asked something. Each question is answered by choice or in the owner's own words. */
-export function QuestionCard({ request, onDecide }: CardProps) {
+export type QuestionCardProps = CardProps & {
+  /** False for the Brief's copy of the card: the one in the conversation is the one that takes focus. */
+  takeFocus?: boolean;
+};
+
+/**
+ * Claude asked something. Each question is answered by choice or in the
+ * owner's own words. The draft lives outside the card, so the conversation's
+ * card and the Brief's show and change the same answer.
+ */
+export function QuestionCard({ request, onDecide, takeFocus }: QuestionCardProps) {
   const questions = request.questions ?? [];
   const { busy, error, run } = useDecision(onDecide);
-  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const { answers, setAnswer } = useAnswerDrafts(request.id);
   const answerFor = (q: Question) => answers[q.question] ?? EMPTY;
   const complete = questions.length > 0 && questions.every((q) => answerText(answerFor(q)) !== '');
   const submit = () =>
@@ -76,7 +83,7 @@ export function QuestionCard({ request, onDecide }: CardProps) {
       answers: Object.fromEntries(questions.map((q) => [q.question, answerText(answerFor(q))])),
     });
   return (
-    <CardShell title={request.title ?? 'Claude has a question'} kind="question" error={error}>
+    <CardShell title={request.title ?? 'Claude has a question'} kind="question" error={error} takeFocus={takeFocus}>
       {questions.length === 0 && <p className="ses-card__text">{request.inputSummary}</p>}
       {questions.map((question) => (
         <QuestionField
@@ -84,7 +91,7 @@ export function QuestionCard({ request, onDecide }: CardProps) {
           question={question}
           answer={answerFor(question)}
           disabled={busy !== null}
-          onChange={(answer) => setAnswers({ ...answers, [question.question]: answer })}
+          onChange={(answer) => setAnswer(question.question, answer)}
         />
       ))}
       <div className="ses-card__actions">

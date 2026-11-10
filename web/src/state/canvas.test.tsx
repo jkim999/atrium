@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DiagramSpec, Visual } from '@shared/schema';
 import { ApiError, setApiForTests } from '../api/client';
 import { SESSION_ID, diagramSpec, diagramVisual, optionsVisual, planVisual } from '../canvas/test-visuals';
-import { NOT_RUNNING_TEXT, canvasFor, resetCanvasForTests, sessionSlice, unviewedCount } from './canvas';
+import { NOT_RUNNING_TEXT, canvasFor, resetCanvasForTests, sessionSlice, unviewedCount, useCanvasStore } from './canvas';
+import { missedVisuals } from './missed-visuals';
+import { VIEWED_KEY, forgetSessions, markViewed, pruneViewed } from './viewed-visuals';
 
 const S = SESSION_ID;
 const slice = () => sessionSlice(S);
@@ -15,14 +17,16 @@ const changed = (visual: Visual) => ({ type: 'visual.changed' as const, sessionI
 
 describe('canvas store', () => {
   let restore = () => {};
-  beforeEach(() => resetCanvasForTests());
+  beforeEach(() => {
+    resetCanvasForTests();
+    canvas().setVisible(true);
+  });
   afterEach(() => restore());
 
-  it('hydrate lists visuals in order, selects the first and marks nothing unviewed', () => {
+  it('hydrate lists visuals in order and selects the first', () => {
     canvas().hydrate([diagramVisual(), planVisual()], [{ id: 'v_bad', raw: '{' }]);
     expect(slice().order).toEqual(['v_diagram', 'v_plan']);
     expect(slice().selectedId).toBe('v_diagram');
-    expect(slice().unviewed.size).toBe(0);
     expect(slice().unreadable).toEqual([{ id: 'v_bad', raw: '{' }]);
   });
 
@@ -45,6 +49,9 @@ describe('canvas store', () => {
 
   it('an agent update to a visual that is not selected marks it unviewed until selected', () => {
     canvas().hydrate([diagramVisual(), planVisual()]);
+    canvas().select('v_plan');
+    canvas().select('v_diagram');
+    expect(unviewedCount(S)).toBe(0);
     canvas().apply(changed(planVisual({ revision: 2 })));
     expect([...slice().unviewed]).toEqual(['v_plan']);
     expect(unviewedCount(S)).toBe(1);
@@ -206,5 +213,77 @@ describe('canvas store', () => {
     canvas().hydrate([diagramVisual()]);
     canvas().apply(changed(diagramVisual({ revision: 2 })));
     expect(slice().notice).toBeNull();
+  });
+});
+
+describe('viewed revisions: a visual the owner has not seen is always signalled', () => {
+  beforeEach(() => resetCanvasForTests());
+  const stored = () => JSON.parse(localStorage.getItem(VIEWED_KEY) ?? '{}') as Record<string, Record<string, number>>;
+
+  it('a visual that came with the session detail is unviewed until it is on screen', () => {
+    canvas().hydrate([diagramVisual(), planVisual()]);
+    expect([...slice().unviewed]).toEqual(['v_diagram', 'v_plan']);
+    canvas().setVisible(true);
+    expect([...slice().unviewed]).toEqual(['v_plan']);
+    expect(stored()).toEqual({ [S]: { v_diagram: 1 } });
+    canvas().select('v_plan');
+    expect(unviewedCount(S)).toBe(0);
+    expect(stored()).toEqual({ [S]: { v_diagram: 1, v_plan: 1 } });
+  });
+
+  it('remembers across a reload: only a newer revision is unviewed again', () => {
+    canvas().setVisible(true);
+    canvas().hydrate([diagramVisual({ revision: 2 })]);
+    expect(stored()[S]).toEqual({ v_diagram: 2 });
+    // A reload: the store is new, the browser's marks are not.
+    useCanvasStore.setState({ sessions: {} });
+    canvas().hydrate([diagramVisual({ revision: 2 })]);
+    expect(unviewedCount(S)).toBe(0);
+    useCanvasStore.setState({ sessions: {} });
+    canvas().hydrate([diagramVisual({ revision: 3 })]);
+    expect([...slice().unviewed]).toEqual(['v_diagram']);
+    expect(missedVisuals([diagramVisual({ revision: 3 }), planVisual()]).map((m) => [m.id, m.what]))
+      .toEqual([['v_diagram', 'updated'], ['v_plan', 'drew']]);
+  });
+
+  it("the owner's own revision is not news to them", () => {
+    canvas().hydrate([diagramVisual()]);
+    canvas().apply(changed(diagramVisual({ revision: 2, origin: 'owner' })));
+    expect(unviewedCount(S)).toBe(0);
+    expect(missedVisuals([diagramVisual({ revision: 2, origin: 'owner' })])).toEqual([]);
+  });
+
+  it('visual.removed drops the visual, its mark and anything queued, and reselects', () => {
+    canvas().setVisible(true);
+    canvas().hydrate([diagramVisual(), planVisual()]);
+    canvas().select('v_plan');
+    canvas().apply({ type: 'visual.removed', sessionId: S, visualId: 'v_plan' });
+    expect(slice().order).toEqual(['v_diagram']);
+    expect(slice().visuals.v_plan).toBeUndefined();
+    expect(slice().confirmed.v_plan).toBeUndefined();
+    expect(slice().selectedId).toBe('v_diagram');
+    expect(stored()[S]).toEqual({ v_diagram: 1 });
+    canvas().apply({ type: 'visual.removed', sessionId: 'another', visualId: 'v_diagram' });
+    expect(slice().order).toEqual(['v_diagram']);
+  });
+
+  it('a hydrate after expectFresh drops what the server no longer lists, but keeps what arrived meanwhile', () => {
+    canvas().hydrate([diagramVisual(), planVisual()]);
+    canvas().expectFresh();
+    canvas().apply(changed(optionsVisual()));
+    canvas().hydrate([diagramVisual()]);
+    expect(slice().order).toEqual(['v_diagram', 'v_options']);
+    // Without a fresh fetch announced, a hydrate only adds.
+    canvas().hydrate([]);
+    expect(slice().order).toEqual(['v_diagram', 'v_options']);
+  });
+
+  it('prunes marks to the sessions that still exist', () => {
+    markViewed('gone', 'v1', 3);
+    markViewed(S, 'v2', 1);
+    pruneViewed(new Set([S]));
+    expect(stored()).toEqual({ [S]: { v2: 1 } });
+    forgetSessions([S]);
+    expect(stored()).toEqual({});
   });
 });

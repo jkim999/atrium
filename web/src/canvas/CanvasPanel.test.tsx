@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DiagramSpec, ServerEvent, Visual } from '@shared/schema';
 import { ApiError, setApiForTests } from '../api/client';
-import { NOT_RUNNING_TEXT, resetCanvasForTests, unviewedCount } from '../state/canvas';
+import { NOT_RUNNING_TEXT, applyCanvasEvent, resetCanvasForTests, unviewedCount } from '../state/canvas';
 import { makeEntry } from '../test-fixtures';
 import { ASK_PLACEHOLDER } from './AskPopover';
 import { STARTERS } from './EmptyCanvas';
@@ -11,13 +11,6 @@ import { CanvasPanel } from './index';
 import { installFlowDomStubs } from './test-dom';
 import { SESSION_ID, diagramSpec, diagramVisual, makeVisual, optionsVisual, planVisual } from './test-visuals';
 
-const live = vi.hoisted(() => ({ listeners: new Set<(event: unknown) => void>() }));
-vi.mock('../state/live', () => ({
-  onServerEvent: (listener: (event: unknown) => void) => {
-    live.listeners.add(listener);
-    return () => live.listeners.delete(listener);
-  },
-}));
 vi.mock('./diagram/layout', () => {
   // A grid either way: three across when drawn left to right, three down when drawn top to bottom.
   const grid = (spec: DiagramSpec, across: boolean) => ({
@@ -30,7 +23,8 @@ vi.mock('./diagram/layout', () => {
   return { layoutBoth: async (spec: DiagramSpec) => ({ LR: grid(spec, true), TB: grid(spec, false) }) };
 });
 
-const emit = (event: ServerEvent) => act(() => live.listeners.forEach((listener) => listener(event)));
+/** The open session hands every event to the canvas store; the panel renders from the store. */
+const emit = (event: ServerEvent) => act(() => applyCanvasEvent(event));
 const changed = (visual: Visual): ServerEvent => ({ type: 'visual.changed', sessionId: visual.sessionId, visual });
 const plate = (id: string) => document.querySelector<HTMLElement>(`[data-node-id="${id}"]`);
 const feedbackPath = `/sessions/${SESSION_ID}/canvas/feedback`;
@@ -57,7 +51,6 @@ describe('CanvasPanel', () => {
   beforeAll(() => installFlowDomStubs());
   beforeEach(() => {
     resetCanvasForTests();
-    live.listeners.clear();
   });
   afterEach(() => restore());
 
@@ -89,21 +82,35 @@ describe('CanvasPanel', () => {
     expect(del).not.toHaveBeenCalled();
   });
 
-  it('tabs list visuals and mark unviewed ones', async () => {
+  it('tabs list visuals and mark the ones not yet looked at', async () => {
     show({ visuals: [diagramVisual(), planVisual()] });
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['Diagram: Auth flow', 'Plan: Build plan']);
+    const tabs = within(screen.getByRole('tablist', { name: 'Visuals' })).getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent?.replace(', updated since you looked', ''))).toEqual(['Diagram: Auth flow', 'Plan: Build plan']);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
-    expect(document.querySelector('[data-unviewed]')).toBeNull();
-
-    emit(changed(planVisual({ revision: 2 })));
-    expect(within(tabs[1]!).getByText(/updated since you looked/)).toBeInTheDocument();
+    // The diagram is on the stage; the plan has never been shown in this browser.
+    expect(tabs[0]!.querySelector('[data-unviewed]')).toBeNull();
     expect(tabs[1]!.querySelector('[data-unviewed]')).not.toBeNull();
     expect(unviewedCount(SESSION_ID)).toBe(1);
 
     await userEvent.click(tabs[1]!);
     expect(document.querySelector('[data-unviewed]')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Build plan' })).toBeInTheDocument();
+
+    emit(changed(diagramVisual({ revision: 2 })));
+    expect(within(tabs[0]!).getByText(/updated since you looked/)).toBeInTheDocument();
+    expect(unviewedCount(SESSION_ID)).toBe(1);
+    await userEvent.click(tabs[0]!);
+    expect(unviewedCount(SESSION_ID)).toBe(0);
+  });
+
+  it('visual.removed takes the visual off the canvas and moves the selection', async () => {
+    show({ visuals: [diagramVisual(), planVisual()] });
+    emit({ type: 'visual.removed', sessionId: SESSION_ID, visualId: 'v_diagram' });
+    expect(screen.queryByRole('tab', { name: /Auth flow/ })).toBeNull();
+    expect(screen.getByRole('tab', { name: /Build plan/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { name: 'Build plan' })).toBeInTheDocument();
+    emit({ type: 'visual.removed', sessionId: SESSION_ID, visualId: 'v_plan' });
+    expect(screen.queryByRole('tablist', { name: 'Visuals' })).toBeNull();
   });
 
   it('shows the title, revision and who made the latest revision', async () => {

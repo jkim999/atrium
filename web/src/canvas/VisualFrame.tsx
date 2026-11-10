@@ -18,6 +18,8 @@ export type VisualFrameProps = {
   pending: number;
   /** The revision whose change note the owner dismissed, if any. */
   dismissedRevision: number | undefined;
+  /** The revision of this plan the owner approved, if they have. */
+  approvedRevision?: number;
   canvas: CanvasActions;
   /** The confirmation or error line, laid over the stage's corner so the picture does not jump. */
   notice?: ReactNode;
@@ -80,7 +82,7 @@ function useEditMode(visual: Visual, readOnly: boolean, closeAsk: () => void): {
  * (title, revision, who made the latest revision), the change note, the ask
  * popover and the unsent-edits bar.
  */
-export function VisualFrame({ visual, readOnly, pending, dismissedRevision, canvas, notice }: VisualFrameProps) {
+export function VisualFrame({ visual, readOnly, pending, dismissedRevision, approvedRevision, canvas, notice }: VisualFrameProps) {
   const [ask, setAsk] = useState<AskRequest | null>(null);
   const closeAsk = useCallback(() => setAsk(null), []);
   useEffect(() => setAsk(null), [visual.id]);
@@ -105,6 +107,7 @@ export function VisualFrame({ visual, readOnly, pending, dismissedRevision, canv
           editing={edit?.on ?? false}
           marks={change?.marks ?? NO_MARKS}
           selected={ask?.target ?? null}
+          approved={approvedRevision === visual.revision && pending === 0}
           onAsk={setAsk}
           closeAsk={closeAsk}
           onEdit={(nextSpec, positions) => void canvas.editSpec(visual.id, nextSpec, positions)}

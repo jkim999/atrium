@@ -14,7 +14,7 @@ let cache = new Map<string, Cached>();
 
 /** A peek: unlike opening the session, it does not request a summary or watch the brief. */
 async function fetchStations(id: string): Promise<Station[]> {
-  const parsed = StationSchema.array().safeParse(await api.get<unknown>(`/sessions/${id}/stations`));
+  const parsed = StationSchema.array().safeParse(await api.get<unknown>(`/sessions/${encodeURIComponent(id)}/stations`));
   if (!parsed.success) throw new Error('The session detail carried no readable stations.');
   return parsed.data;
 }
