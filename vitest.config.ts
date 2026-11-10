@@ -6,7 +6,12 @@ const alias = { '@shared': fileURLToPath(new URL('./shared', import.meta.url)) }
 
 export default defineConfig({
   test: {
-    coverage: { provider: 'v8', include: ['shared/**', 'server/**'] },
+    coverage: {
+      provider: 'v8',
+      include: ['shared/**', 'server/**'],
+      // The SDK driver needs a live model; main.ts is the process entry (spawned in its own test).
+      exclude: ['server/run/sdk-driver.ts', 'server/main.ts'],
+    },
     projects: [
       {
         resolve: { alias },
