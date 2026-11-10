@@ -134,11 +134,24 @@ fixture transcripts and the `FakeDriver`.
 
 - `~/.claude/projects/<slug>/<sessionId>.jsonl` — transcripts. Atrium uses entry
   types `user`, `assistant`, `ai-title`, `custom-title`, `last-prompt`, `system`
-  and ignores the rest. Fields relied on: `uuid`, `timestamp`, `cwd`, `gitBranch`,
-  `isSidechain`, `isMeta`, `entrypoint`, `message`, `toolUseResult`.
+  and ignores the rest. Fields relied on: `uuid`, `parentUuid`,
+  `logicalParentUuid`, `timestamp`, `cwd`, `gitBranch`, `isSidechain`, `isMeta`,
+  `entrypoint`, top-level `origin`, `subtype`, `isCompactSummary`,
+  `isApiErrorMessage`, `error`, `message`, `toolUseResult`.
+  A transcript is a **tree** linked by `parentUuid` (rewinds branch it; a
+  `system/compact_boundary` entry has `parentUuid: null` and a
+  `logicalParentUuid`). Atrium reads the **active chain**: start at the newest
+  entry that has a `uuid`, walk `parentUuid` back to the root, bridging through
+  `logicalParentUuid`, and reverse. Entries off that chain are ignored.
+  Files are parsed incrementally (per-file cache of size, mtime, byte offset; a
+  partial last line stays buffered), and entry types Atrium ignores are skipped
+  by a cheap prefix check before `JSON.parse`.
 - `~/.claude/sessions/<pid>.json` — live registry (`pid`, `sessionId`, `cwd`,
-  `status`, `name`, `kind`, `entrypoint`). This is an undocumented file: it is
-  parsed with a permissive schema, treated as a hint, and Atrium works without it.
+  `status`, `procStart`, `name`, `entrypoint`). This is an undocumented file: it
+  is parsed with a permissive schema, treated as a hint, and Atrium works
+  without it. Only `status: "busy"` means working; every other value means
+  "live, not known to be busy". An entry counts as live when its pid is alive
+  and the process start time matches `procStart` (guards against pid reuse).
 
 The root is `ATRIUM_CLAUDE_HOME` when set (tests point it at fixtures), otherwise
 `~/.claude`.
@@ -147,7 +160,8 @@ The root is `ATRIUM_CLAUDE_HOME` when set (tests point it at fixtures), otherwis
 
 ```
 token                         loopback auth token, mode 0600
-state.json                    { seen: { [sessionId]: { at, stationUuid } }, pins, archived, settings }
+state.json                    { seen: { [sessionId]: { at, stationUuid } }, atriumSessions: string[],
+                                pins, archived, settings }
 sessions/<sessionId>/
   summary.json                Summary + coversThroughUuid + generatedAt + model
   visuals.json                Visual[]
@@ -214,16 +228,48 @@ model what to cut.
 
 ### 6.1 Stations (deterministic)
 
-A station starts at each top-level, non-meta `user` entry whose content is typed
-text (not a tool result). Everything up to the next such entry belongs to it.
+Stations are cut from the active chain (§5.1), top-level entries only
+(`isSidechain` false):
+
+- A **prompt station** starts at a `user` entry whose top-level `origin.kind` is
+  `"human"` and whose content is text. If that text begins `[canvas]` the
+  station's kind is `canvas`.
+- A **command station** starts at a `user` entry whose text contains
+  `<command-name>`; its prompt is the command name and arguments. The following
+  local-command output entry belongs to it and does not start a station.
+- A `user` entry whose text begins `[Request interrupted by user` starts nothing;
+  it sets the current station's outcome to `interrupted`.
+- A `user` entry with `isCompactSummary` and a `system/compact_boundary` entry
+  start nothing; the boundary becomes a `notice` timeline item ("Context
+  compacted").
+- Everything else up to the next station start belongs to the current station.
+  Entries before the first station are dropped from the Brief.
+
 `label` is the summary's label for that uuid if present, otherwise the prompt
-truncated to 60 characters on a word boundary. `activity` counts tool calls by
-family (Edit/Write/NotebookEdit → edits; Read → reads; Bash → commands; Grep/
-Glob/WebSearch/WebFetch → searches; Agent/Task → agents) and tool results with
-`is_error`. `outcome` is `running` for the last station of a live, busy session;
-`interrupted` when the transcript records an interrupt; `error` when the turn
-ended on an API error; `waiting` when a permission or question is pending;
-otherwise `done`.
+with whitespace collapsed, truncated to 60 characters on a word boundary.
+`activity` counts tool calls by family (Edit/Write/NotebookEdit → edits; Read →
+reads; Bash → commands; Grep/Glob/WebSearch/WebFetch → searches; Agent/Task →
+agents) and tool results with `is_error`. `outcome`, first match: `interrupted`
+(marker seen); `error` (the station's last assistant entry has
+`isApiErrorMessage`); `waiting` (Atrium-run with a pending request, or the
+chain ends on an unanswered `AskUserQuestion` tool call); `running` (last
+station of a session that is live and busy); otherwise `done`. A running
+station also reports `toolCalls` and `startedAt` so the client can show a live
+elapsed time and count on its ring.
+
+`goal` is the first prompt station's prompt (whitespace collapsed, capped at
+400 characters). A session's `title` is `custom-title`, else `ai-title`, else
+the goal truncated to 60 characters. `tasks` are the `todos` of the most recent
+`TodoWrite` call on the chain, and empty when there is none.
+
+**Recaps.** Claude Code writes its own away summaries as `system/away_summary`
+entries. The newest one on the chain is kept on the Brief as
+`recap: { text, at }`.
+
+**Implicit seen.** For sessions not run by Atrium, the owner was evidently
+present when they last typed. The effective seen station is the later of the
+stored seen mark and the session's last prompt station, so turns the owner
+watched in the terminal are not shown as unseen.
 
 ### 6.2 Attention and the standing sentence
 
@@ -234,13 +280,23 @@ Evaluated in order; first match wins.
 | `needs_you` | Atrium-run session with a pending permission or question | "Wants to run `…`" / "Asked: …" |
 | `failed` | Last station outcome `error` | "Stopped on an error: …" |
 | `working` | Live and busy | "Working — <last tool summary>" |
-| `needs_you` | Not busy, unseen stations, and the last assistant text ends in a question | "Asked: <that question>" (marked as inferred) |
-| `ready` | Not busy, unseen stations | summary headline, else "Finished — <label of last station>" |
-| `quiet` | Otherwise | summary standing, else label of last station |
+| `needs_you` | Terminal session whose chain ends on an unanswered `AskUserQuestion` call | "Asked: <first question>" |
+| `needs_you` | Not busy, last station unseen, and the last assistant text ends in a question | "Asked: <that question>" (marked as inferred) |
+| `ready` | Not busy, last station unseen | summary headline, else recap, else "Finished — <label of last station>" |
+| `quiet` | Otherwise | summary standing, else recap, else label of last station |
+
+A terminal session that is live with a trailing tool call that has had no result
+for over 30 seconds keeps `working` but its standing sentence reads "May be
+waiting for permission in the terminal — `<tool>`"; this is a hint, never a
+needs-you claim. A standing sentence taken from a recap is labelled "recap" with
+its age.
 
 The Network view groups by attention in the order needs you → failed → working →
-ready → quiet, and within a group by `updatedAt` descending. Programmatic
-sessions (`entrypoint` beginning `sdk-`) are hidden unless a filter turns them on.
+ready → quiet, and within a group by `updatedAt` descending. `origin` is
+`atrium` when the id is in `state.atriumSessions` (recorded when Atrium starts,
+continues or forks a session); else `programmatic` when the first entry's
+`entrypoint` begins `sdk-`; else `terminal`. Programmatic sessions are hidden
+unless a filter turns them on. The browser tab title carries the needs-you count.
 
 ### 6.3 Seen-state
 
@@ -308,9 +364,13 @@ In-process MCP server `atrium`, exposing:
 | `update_visual` | `{ id, …same fields as the kind's draw tool }` | `{ id, revision }` |
 | `read_canvas` | `{ id? }` | current visuals as JSON, including owner edits |
 
-`draw_*` with a title that matches an existing visual of the same kind updates it
-instead of creating a duplicate. These tools are auto-allowed (they only write
-Atrium's own files). `CANVAS_GUIDE` (appended to the system prompt) tells the
+`update_visual` requires the `id` and takes an optional `baseRevision`; when the
+stored revision is newer because the owner edited it, the call fails with a
+result that contains the owner's current version, so the agent rebases instead
+of overwriting. The server is created with `alwaysLoad: true` so the tools are
+never deferred behind tool search, tool schemas are zod raw shapes (zod 4), and
+the tools are auto-allowed by `canUseTool` when `mcpServer.source === 'sdk'` and
+the name is `atrium` (they only write Atrium's own files). `CANVAS_GUIDE` (appended to the system prompt) tells the
 agent, in under 200 words, that the canvas exists, when a visual earns its place
 (structure, flow, sequence, plan, decision), to update rather than redraw, and
 that owner actions arrive as messages beginning `[canvas]`.
@@ -553,3 +613,52 @@ Desktop packaging; letting terminal sessions draw on the canvas (a stdio MCP
 bridge); git worktree management and a diff review queue; multi-machine sync;
 notifications outside the browser tab; editing files in Atrium; Codex or other
 agent backends; free-form drawing on the canvas; exporting visuals.
+
+## 14. Amendments from spec review (2026-11-10)
+
+These refine the sections named and win where they differ.
+
+- **§6.5 messages.** Every message Atrium sends is an `SDKUserMessage` with a
+  uuid Atrium generates and `origin: { kind: 'human' }`, so the station uuid in
+  the live stream equals the one in the transcript. A message sent while a turn
+  is running is queued by the SDK and shown as pending until it starts.
+- **§6.5 live ownership and double-writers.** `live` is `atrium` when the hub
+  holds a driver for the id, checked first. Registry entries whose pid is the
+  hub's own child are ignored. If another live registry entry appears for a
+  session the hub holds, the session shows "also open in terminal (pid N)" and
+  the composer is disabled until that entry goes away.
+- **§6.5 one source while live.** For a hub-held session the timeline comes from
+  the driver stream; file-watch updates for that id refresh only the index
+  entry. Items are keyed by uuid on the client, so a refetch never duplicates.
+- **§6.5 permissions.** Cards show the SDK's `title`/`description` when given,
+  omit *Always allow* when the request says not to offer it, and are keyed by
+  the request id. When the request's abort signal fires (interrupt, turn end),
+  the parked promise settles as a deny and `permission.resolved` is sent with
+  `outcome: 'cancelled'` so no stale card stays clickable. The bridge never
+  resolves with anything other than an allow or deny result.
+- **§6.5 `AskUserQuestion`.** The reply is `behavior: 'allow'` with
+  `updatedInput = { ...input, answers }`, `answers` being
+  `{ [questionText]: string }` with multi-select labels joined by ", ". The
+  `POST /api/permissions/:requestId` body carries `answers` in that shape.
+- **§6.5 fork.** Beside *Continue*, any session offers **Continue as a fork**
+  (`resume` + `forkSession: true`), which works even while the original is live
+  in a terminal. Each session also offers "Copy `claude --resume <id>`".
+- **§6.8.** `PATCH title` calls the SDK's `renameSession` so the terminal sees
+  the new title. `PUT …/visuals/:visualId` takes `baseRevision` and returns 409
+  with the current visual on mismatch. Add `POST /api/sessions/:id/fork`.
+- **§5.3.** `Brief` gains `recap: { text: string; at: number } | null` and
+  `unreadableLines: number`; `Station` gains `toolCalls: number`.
+- **§11 fixtures** must include: an interrupt, a slash command with output, a
+  compaction boundary, an API-error turn, a rewound branch, a sidechain, an
+  `away_summary`, an unanswered `AskUserQuestion`, and a truncated last line.
+
+### Build order
+
+The build is staged so each stage leaves a working product.
+
+1. **Core:** index, briefs, Network, Session view, running sessions,
+   permissions, canvas with `diagram`, `plan` and `options`, select-and-ask,
+   option picking, plan approval, diagram rename/move + Send.
+2. **Extended:** `sequence` and `table` kinds; diagram add/connect/delete;
+   session rail; command palette; light scheme.
+3. **Finish:** motion pass; design review; `DESIGN.md`.
