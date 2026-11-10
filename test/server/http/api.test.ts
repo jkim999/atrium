@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isDevMode } from '../../../server/http/auth';
 import { CSP } from '../../../server/http/security';
 import { startTestServer, type TestServer } from './helpers';
 
@@ -62,6 +63,17 @@ describe('auth and origin checks', () => {
     expect(prod.status).toBe(403);
     const prodOrigin = await s.api('/api/sessions', { headers: { origin: 'http://localhost:5173' } });
     expect(prodOrigin.status).toBe(403);
+  });
+
+  it('keeps the dev allowance off unless ATRIUM_DEV=1 (npm start sets no NODE_ENV)', async () => {
+    expect(isDevMode({})).toBe(false);
+    expect(isDevMode({ NODE_ENV: 'development' })).toBe(false);
+    expect(isDevMode({ ATRIUM_DEV: '1' })).toBe(true);
+    vi.stubEnv('NODE_ENV', '');
+    s = await startTestServer();
+    expect((await s.api('/api/sessions', { headers: { origin: 'http://localhost:5173' } })).status).toBe(403);
+    expect((await s.api('/api/sessions', { headers: { host: 'localhost:5173' } })).status).toBe(403);
+    await expect(s.connect({ origin: 'http://localhost:5173' })).rejects.toThrow(/403/);
   });
 });
 

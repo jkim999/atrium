@@ -4,13 +4,14 @@ import { dirname, join } from 'node:path';
 
 const TOKEN_RE = /^[0-9a-f]{64}$/;
 
-/** Extra Host/Origin values accepted when `NODE_ENV !== 'production'` (the Vite dev server proxies here). */
+/** Extra Host/Origin values accepted only when `ATRIUM_DEV=1` (the Vite dev server proxies here). */
 export const DEV_ALLOWED = {
   hosts: ['127.0.0.1:5173', 'localhost:5173'],
   origins: ['http://127.0.0.1:5173', 'http://localhost:5173'],
 } as const;
 
-export const isDevMode = (env: NodeJS.ProcessEnv = process.env): boolean => env.NODE_ENV !== 'production';
+/** Opt-in: only the `dev` script sets ATRIUM_DEV=1, so `npm start` never accepts the dev origins. */
+export const isDevMode = (env: NodeJS.ProcessEnv = process.env): boolean => env.ATRIUM_DEV === '1';
 
 /** Read `<atriumHome>/token`, or create it (32 random bytes as hex, mode 0600). */
 export async function ensureToken(atriumHome: string): Promise<string> {

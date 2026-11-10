@@ -29,7 +29,7 @@ export type AppDeps = {
   index: SessionIndex;
   /** Directory of the built web app; defaults to `<repo>/dist/web`. */
   webRoot?: string;
-  /** Accept the Vite dev server's Host/Origin. Defaults to `NODE_ENV !== 'production'`. */
+  /** Accept the Vite dev server's Host/Origin. Defaults to `ATRIUM_DEV === '1'`. */
   dev?: boolean;
   /** Renames a session for the terminal too. Defaults to the Agent SDK's `renameSession`. */
   rename?: RenameFn;
