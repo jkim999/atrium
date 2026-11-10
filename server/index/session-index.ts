@@ -4,7 +4,7 @@ import { stat } from 'node:fs/promises';
 import { watch, type FSWatcher } from 'chokidar';
 import type { Attention, Brief, SessionEntry } from '../../shared/schema';
 import { activeChain } from '../claude/chain';
-import { projectsDir, registryDir } from '../claude/paths';
+import { findTranscript, projectsDir, registryDir } from '../claude/paths';
 import { readRegistry, type LiveProc } from '../claude/registry';
 import type { RawEntry } from '../claude/transcript';
 import type { Config } from '../config';
@@ -30,9 +30,13 @@ export type HubView = {
   pending(id: string): Brief['pending'];
   /** True for a registry pid that is the hub's own child process. */
   ownsPid(pid: number): boolean;
+  /** The driver error that stopped the session's last turn, until the next message is sent. */
+  failed(id: string): string | null;
 };
 
-const NO_HUB: HubView = { has: () => false, busy: () => false, pending: () => null, ownsPid: () => false };
+const NO_HUB: HubView = {
+  has: () => false, busy: () => false, pending: () => null, ownsPid: () => false, failed: () => null,
+};
 
 export type ChangedEvent = { entries: SessionEntry[]; removed: string[] };
 export type BriefEvent = { sessionId: string; brief: Brief };
@@ -115,9 +119,22 @@ export class SessionIndex extends EventEmitter {
     this.hub = view ?? NO_HUB;
   }
 
-  /** Re-evaluate one session after the hub's view of it changed. */
+  /** Re-evaluate one session after the hub's view of it changed (picks up a new transcript too). */
   touch(id: string): Promise<SessionEntry | null> {
-    return this.refreshId(id);
+    return this.track(id);
+  }
+
+  /**
+   * Index a session by id now, without waiting for the file watcher: a known id is recomputed,
+   * an unknown one is looked up under the projects dir. Null when there is no transcript with
+   * stations yet.
+   */
+  async track(id: string): Promise<SessionEntry | null> {
+    if (this.slots.get(id)?.entry != null) return this.refreshId(id);
+    const path = await findTranscript(this.config, id);
+    if (path === null) return null;
+    await this.refreshPath(path);
+    return this.get(id);
   }
 
   /** Resolves when the background part of the initial scan has finished. */
@@ -367,7 +384,7 @@ export class SessionIndex extends EventEmitter {
   private inputsKey(id: string, tool: ToolHint | null, live: LiveInfo): string {
     const hint = live.live === 'external' && tool !== null && this.now() - tool.at > HINT_MS;
     const pending = live.live === 'atrium' ? this.hub.pending(id) : null;
-    return JSON.stringify([live, pending, hint]);
+    return JSON.stringify([live, pending, hint, this.hub.failed(id)]);
   }
 
   private async compute(file: TranscriptFile, force: boolean): Promise<SessionEntry | null> {
@@ -408,6 +425,7 @@ export class SessionIndex extends EventEmitter {
       originAtrium: this.state.isAtriumSession(file.id),
       live,
       pending: live.live === 'atrium' ? this.hub.pending(file.id) : null,
+      failed: this.hub.failed(file.id),
       summary: await this.state.summaryOf(file.id),
       pinned: this.state.isPinned(file.id),
       archived: this.state.isArchived(file.id),

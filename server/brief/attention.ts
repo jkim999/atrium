@@ -16,6 +16,8 @@ export type AttentionInput = {
   lastToolName?: string;
   /** One-line summary of the latest tool call (toolSummary); used by "Working — …". */
   lastToolSummary?: string;
+  /** A driver error the hub saw end the last turn (crash or driver error), until the next message. */
+  failed?: string | null;
 };
 
 export type AttentionResult = {
@@ -107,6 +109,14 @@ function fallback(c: Ctx, fromSummary: (s: NonNullable<Brief['summary']>) => str
   return { standing: label, standingSource: 'label' };
 }
 
+const stripApi = (s: string): string => s.replace(/^API Error:\s*/i, '');
+
+/** The error to quote: the transcript's own API error first, else the hub's driver failure. */
+function errorText(c: Ctx): string {
+  const fromChain = c.last?.outcome === 'error' ? stripApi(c.last.replyExcerpt ?? '') : '';
+  return fromChain || stripApi(c.failed ?? '') || 'unknown error';
+}
+
 const hintStanding = (c: Ctx): Standing => ({
   standing: `May be waiting for permission in the terminal — \`${c.lastToolName ?? 'a tool'}\``,
   standingSource: 'activity',
@@ -122,10 +132,10 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
     }),
   },
   {
-    attention: 'failed', row: 'Last station outcome error',
-    when: (c) => c.last?.outcome === 'error',
+    attention: 'failed', row: 'Last station outcome error, or the hub saw the driver fail',
+    when: (c) => c.last?.outcome === 'error' || (c.failed ?? null) !== null,
     standing: (c) => ({
-      standing: `Stopped on an error: ${(c.last?.replyExcerpt ?? '').replace(/^API Error:\s*/i, '') || 'unknown error'}`,
+      standing: `Stopped on an error: ${errorText(c)}`,
       standingSource: 'error', standingAt: c.last?.endedAt ?? c.last?.at,
     }),
   },

@@ -20,13 +20,23 @@ export const MAX_RUNNING = 12;
 export const INIT_TIMEOUT_MS = 30_000;
 export const FORK_INIT_WAIT_MS = 5_000;
 export const SHUTDOWN_MESSAGE = 'Atrium is shutting down.';
+export const CRASH_MESSAGE = 'Claude Code stopped unexpectedly.';
+export const DIAGNOSTIC_MESSAGE = 'The turn ended unexpectedly.';
+const DIAGNOSTIC_PREFIX = '[ede_diagnostic]';
+
+/** Text fit for the owner: SDK-internal diagnostics are never shown as they are. */
+export function ownerMessage(message: string): string {
+  return message.trimStart().startsWith(DIAGNOSTIC_PREFIX) ? DIAGNOSTIC_MESSAGE : message;
+}
 
 export type HubIndex = { get(id: string): SessionEntry | null; touch(id: string): Promise<unknown> };
+/** Optional extra: index a session by id at once (used after create/fork so no watcher wait). */
+export type HubTrack = { track?(id: string): Promise<SessionEntry | null> };
 export type HubState = { addAtriumSession(id: string): Promise<boolean> };
 
 export type HubOptions = {
   driver: AgentDriver;
-  index: HubIndex;
+  index: HubIndex & HubTrack;
   state: HubState;
   claudeHome: string;
   toolsFor?: (sessionIdRef: () => string) => CanvasToolDef[];
@@ -48,6 +58,12 @@ type Held = {
   queued: ReadonlyMap<string, TimelineItem>;
   errorShown: boolean;
   idleTimer: NodeJS.Timeout | null;
+  /** A `state: running` was seen since the last idle (an idle before any turn means nothing). */
+  ran: boolean;
+  /** The owner asked to interrupt the current turn; its error result is not a failure. */
+  interrupting: boolean;
+  /** An "Interrupted" notice was already streamed for the current turn. */
+  interruptShown: boolean;
 };
 type Init = { promise: Promise<void>; resolve(): void; reject(err: Error): void };
 
@@ -68,6 +84,8 @@ export class RunnerHub extends EventEmitter {
   readonly broker = new PermissionBroker();
   private readonly held = new Map<string, Held>();
   private readonly inits = new Map<string, Init>();
+  /** Driver errors that ended a session's last turn, kept until the next message (spec §10). */
+  private readonly failures = new Map<string, string>();
   private ownPids: ReadonlySet<number> = new Set();
   private readonly idleMs: number;
   private readonly maxRunning: number;
@@ -99,6 +117,10 @@ export class RunnerHub extends EventEmitter {
 
   ownsPid(pid: number): boolean {
     return this.ownPids.has(pid);
+  }
+
+  failed(id: string): string | null {
+    return this.failures.get(id) ?? null;
   }
 
   /** Number of sessions holding a driver (open or running). */
@@ -154,6 +176,7 @@ export class RunnerHub extends EventEmitter {
     const h = this.held.get(id);
     if (h === undefined) throw new RunError('not_live', 'This session is not running in Atrium.');
     this.broker.cancelAll(id, 'Interrupted by the owner.');
+    if (h.busy) this.update(id, { interrupting: true });
     await h.session.interrupt();
   }
 
@@ -208,7 +231,10 @@ export class RunnerHub extends EventEmitter {
     });
     const init = deferred();
     this.inits.set(id, init);
-    this.held.set(id, { session, busy: false, station: null, queued: new Map(), errorShown: false, idleTimer: null });
+    this.held.set(id, {
+      session, busy: false, station: null, queued: new Map(), errorShown: false, idleTimer: null,
+      ran: false, interrupting: false, interruptShown: false,
+    });
     void this.pump(id, session);
     void this.refreshOwnPids().then(() => this.touch(id));
     this.touch(id);
@@ -222,6 +248,7 @@ export class RunnerHub extends EventEmitter {
     const kind = text.trimStart().startsWith('[canvas]') ? 'canvas' : 'prompt';
     const item: TimelineItem = { type: 'user', id: uuid, stationUuid: uuid, at: Date.now(), text, kind };
     this.clearIdle(id);
+    if (this.failures.delete(id)) this.touch(id);
     if (h.busy) {
       this.update(id, { queued: new Map([...h.queued, [uuid, item]]) });
       this.emitEvent({ type: 'timeline.items', sessionId: id, items: [{ ...item, pending: true }] });
@@ -242,7 +269,7 @@ export class RunnerHub extends EventEmitter {
       }
     } catch (err) {
       console.error(`atrium: session ${id} failed`, err);
-      this.errorNotice(id, 'Claude Code stopped unexpectedly.');
+      this.errorNotice(id, CRASH_MESSAGE);
     } finally {
       const h = this.held.get(id);
       if (h?.session === session) this.dropHeld(id, h);
@@ -254,15 +281,11 @@ export class RunnerHub extends EventEmitter {
     if (h === undefined) return;
     switch (e.type) {
       case 'init': return this.inits.get(id)?.resolve();
-      case 'items':
-        if (e.items.some((i) => i.type === 'notice' && i.level === 'error')) this.update(id, { errorShown: true });
-        return this.emitEvent({ type: 'timeline.items', sessionId: id, items: e.items });
+      case 'items': return this.itemsArrived(id, e.items);
       case 'delta': return this.emitEvent({ type: 'timeline.delta', sessionId: id, itemId: e.itemId, text: e.text });
       case 'turn_started': return this.turnStarted(id, h, e.uuid);
       case 'state': return this.stateChanged(id, e.state);
-      case 'error':
-        this.inits.get(id)?.reject(new Error(e.message));
-        return this.errorNotice(id, e.message);
+      case 'error': return this.driverError(id, h, e.message);
       case 'closed': return undefined;
     }
   }
@@ -275,20 +298,51 @@ export class RunnerHub extends EventEmitter {
     if (item !== undefined) this.emitEvent({ type: 'timeline.items', sessionId: id, items: [item] });
   }
 
+  private itemsArrived(id: string, items: TimelineItem[]): void {
+    if (items.some((i) => i.type === 'notice' && i.level === 'error')) this.update(id, { errorShown: true });
+    if (items.some((i) => i.type === 'notice' && i.level === 'info' && i.text === 'Interrupted')) this.update(id, { interruptShown: true });
+    this.emitEvent({ type: 'timeline.items', sessionId: id, items });
+  }
+
+  /** An error result. After an owner interrupt it is the turn ending as asked, not a failure. */
+  private driverError(id: string, h: Held, message: string): void {
+    this.inits.get(id)?.reject(new Error(ownerMessage(message)));
+    if (!h.interrupting) return this.errorNotice(id, message);
+    if (!h.interruptShown) {
+      const notice: TimelineItem = { type: 'notice', id: `interrupt-${randomUUID()}`, stationUuid: h.station, at: Date.now(), level: 'info', text: 'Interrupted' };
+      this.emitEvent({ type: 'timeline.items', sessionId: id, items: [notice] });
+    }
+    this.stateChanged(id, 'idle');
+  }
+
   private stateChanged(id: string, state: 'running' | 'idle'): void {
+    const h = this.held.get(id);
+    if (h === undefined) return;
     if (state === 'running') {
       this.clearIdle(id);
-      this.update(id, { busy: true, errorShown: false });
+      this.update(id, { busy: true, ran: true, errorShown: false, interruptShown: false });
     } else {
-      this.update(id, { busy: false });
+      // An idle with no turn behind it (the CLI reports one right after resuming) changes nothing.
+      if (!h.ran) return;
+      this.releaseQueued(id, h);
+      this.update(id, { busy: false, ran: false, interrupting: false, interruptShown: false });
       this.scheduleIdle(id);
     }
     this.touch(id);
   }
 
-  private errorNotice(id: string, message: string): void {
+  /** Messages folded into the turn that just ended never get their own turn_started: clear `pending`. */
+  private releaseQueued(id: string, h: Held): void {
+    if (h.queued.size === 0) return;
+    this.update(id, { queued: new Map() });
+    this.emitEvent({ type: 'timeline.items', sessionId: id, items: [...h.queued.values()] });
+  }
+
+  private errorNotice(id: string, raw: string): void {
     const h = this.held.get(id);
-    if (h === undefined || h.errorShown) return;
+    const message = ownerMessage(raw);
+    this.failures.set(id, message);
+    if (h === undefined || h.errorShown) return this.touch(id);
     this.update(id, { errorShown: true });
     const notice: TimelineItem = { type: 'notice', id: `error-${randomUUID()}`, stationUuid: h.station, at: Date.now(), level: 'error', text: message };
     this.emitEvent({ type: 'timeline.items', sessionId: id, items: [notice] });
@@ -342,7 +396,9 @@ export class RunnerHub extends EventEmitter {
   }
 
   private touch(id: string): void {
-    this.o.index.touch(id).catch((err: unknown) => console.warn(`[atrium] index touch ${id} failed:`, err));
+    const index = this.o.index;
+    const job = index.get(id) === null && index.track !== undefined ? index.track(id) : index.touch(id);
+    job.catch((err: unknown) => console.warn(`[atrium] index touch ${id} failed:`, err));
   }
 
   private emitEvent(e: ServerEvent): void {

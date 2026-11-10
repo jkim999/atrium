@@ -59,7 +59,12 @@ async function turn(s: DriverSession, run: Run, text: string): Promise<string> {
   const uuid = randomUUID();
   const before = run.events.length;
   s.send({ uuid, text });
-  await run.next((e) => e === run.events.find((x, i) => i >= before && x.type === 'state' && x.state === 'idle'));
+  // The idle that ends this turn follows its `running` (a resume also reports a bare idle first).
+  const endOfTurn = (): DriverEvent | undefined => {
+    const running = run.events.findIndex((x, i) => i >= before && x.type === 'state' && x.state === 'running');
+    return running < 0 ? undefined : run.events.find((x, i) => i > running && x.type === 'state' && x.state === 'idle');
+  };
+  await run.next((e) => e === endOfTurn());
   return uuid;
 }
 
@@ -155,7 +160,7 @@ describe('FakeDriver', () => {
     const run2 = consume(s2);
     await initOf(run2);
     await turn(s2, run2, 'make a plan');
-    expect(calls).toEqual([{ title: 'Token cache plan', spec: SAMPLE_PLAN }]);
+    expect(calls).toEqual([{ title: 'Token cache plan', ...SAMPLE_PLAN }]);
     expect(streamed(run2.events).find((i) => i.type === 'tool')).toMatchObject({ status: 'ok', result: 'Created visual v1.', summary: 'canvas: Token cache plan' });
     s2.close();
   });

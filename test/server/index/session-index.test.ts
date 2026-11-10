@@ -46,7 +46,7 @@ function collect(): { events: ChangedEvent[] } {
 }
 
 const hub = (over: Partial<HubView>): HubView => ({
-  has: () => false, busy: () => false, pending: () => null, ownsPid: () => false, ...over,
+  has: () => false, busy: () => false, pending: () => null, ownsPid: () => false, failed: () => null, ...over,
 });
 
 describe('initial scan', () => {

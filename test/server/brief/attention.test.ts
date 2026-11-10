@@ -229,3 +229,18 @@ describe('standing sentences are display-safe', () => {
     expect(derive(briefFrom(b, { originAtrium: true })).standing).toBe('Asked: Want me to open a PR?');
   });
 });
+
+describe('a driver failure the hub reported', () => {
+  it('makes the session failed with the hub message, until the hub clears it', async () => {
+    const brief = await briefOf('plain', { seenUuid: null });
+    const failed = derive(brief, { live: 'atrium', failed: 'Claude Code stopped unexpectedly.' });
+    expect(failed).toMatchObject({ attention: 'failed', standingSource: 'error' });
+    expect(failed.standing).toBe('Stopped on an error: Claude Code stopped unexpectedly.');
+    expect(derive(brief, { live: 'atrium', failed: null }).attention).not.toBe('failed');
+  });
+
+  it('a pending permission still outranks it', async () => {
+    const brief = await briefOf('plain', { pending: { kind: 'permission', text: 'npm test' } });
+    expect(derive(brief, { live: 'atrium', failed: 'boom' }).attention).toBe('needs_you');
+  });
+});

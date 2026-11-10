@@ -28,6 +28,8 @@ export type EntryInput = {
   originAtrium: boolean;
   live: LiveInfo;
   pending: Brief['pending'];
+  /** The driver error the hub reported for this session, if any (spec §10). */
+  failed?: string | null;
   summary: Summary | null;
   pinned: boolean;
   archived: boolean;
@@ -97,6 +99,7 @@ export function buildSession(input: EntryInput): Built | null {
     live: live.live,
     busy: live.busy,
     now: input.now,
+    failed: input.failed ?? null,
     ...(tool !== null && { lastToolPendingSince: tool.at, lastToolName: tool.name, lastToolSummary: tool.summary }),
   });
   const last = brief.stations.at(-1);
