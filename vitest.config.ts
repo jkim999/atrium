@@ -15,7 +15,7 @@ export default defineConfig({
     projects: [
       {
         resolve: { alias },
-        test: { name: 'node', environment: 'node', include: ['test/**/*.test.ts'] },
+        test: { name: 'node', environment: 'node', include: ['test/**/*.test.ts'], setupFiles: ['test/setup/node.ts'] },
       },
       {
         plugins: [react()],

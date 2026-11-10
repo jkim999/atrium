@@ -1,5 +1,6 @@
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { isTestRuntime } from './run/real-sdk-guard';
 
 export type Config = {
   claudeHome: string;
@@ -25,11 +26,24 @@ function parseDriver(raw: string | undefined): Config['driver'] {
   throw new Error(`ATRIUM_DRIVER must be "sdk" or "fake", got "${raw}"`);
 }
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  return {
+/** Under a test runner neither home may be the owner's real one, whether by default or by env. */
+function assertTestHomes(config: Config): void {
+  const real = [join(homedir(), '.claude'), join(homedir(), '.atrium')].map((p) => resolve(p));
+  for (const home of [config.claudeHome, config.atriumHome]) {
+    if (real.includes(resolve(home))) {
+      throw new Error(`atrium: under a test runner ${home} must not be used; point ATRIUM_CLAUDE_HOME and ATRIUM_HOME at temp dirs`);
+    }
+  }
+}
+
+/** `runtime` is the process environment the guard checks (separate so the defaults stay testable). */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env, runtime: NodeJS.ProcessEnv = process.env): Config {
+  const config: Config = {
     claudeHome: env.ATRIUM_CLAUDE_HOME || join(homedir(), '.claude'),
     atriumHome: env.ATRIUM_HOME || join(homedir(), '.atrium'),
     port: parsePort(env.ATRIUM_PORT),
     driver: parseDriver(env.ATRIUM_DRIVER),
   };
+  if (isTestRuntime(runtime)) assertTestHomes(config);
+  return config;
 }

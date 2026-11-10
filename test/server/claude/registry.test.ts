@@ -94,10 +94,15 @@ describe('loadConfig', () => {
     });
   });
   it('defaults', () => {
-    const c = loadConfig({});
+    const c = loadConfig({}, {});
     expect(c).toMatchObject({ port: 4317, driver: 'sdk' });
     expect(c.claudeHome.endsWith('.claude')).toBe(true);
     expect(c.atriumHome.endsWith('.atrium')).toBe(true);
+  });
+  it('refuses the real homes under a test runner', () => {
+    expect(() => loadConfig({}, { VITEST: 'true' })).toThrow(/must not be used/);
+    expect(() => loadConfig({ ATRIUM_CLAUDE_HOME: '/c' }, { NODE_ENV: 'test' })).toThrow(/must not be used/);
+    expect(loadConfig({ ATRIUM_CLAUDE_HOME: '/c', ATRIUM_HOME: '/a' }, { VITEST: 'true' }).claudeHome).toBe('/c');
   });
   it('rejects a bad port or driver', () => {
     expect(() => loadConfig({ ATRIUM_PORT: 'abc' })).toThrow();

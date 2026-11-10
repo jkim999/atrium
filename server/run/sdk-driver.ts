@@ -11,6 +11,7 @@ import {
   CANVAS_SERVER, type AgentDriver, type CanvasToolDef, type DriverEvent, type DriverSession, type OneShotOptions, type StartOptions,
 } from './driver';
 import { LiveMapper } from './live-map';
+import { assertRealSdkAllowed } from './real-sdk-guard';
 import { StderrRing, crashMessage, isCanvasServer, toPermissionResult, userMessage, wrapHandler } from './sdk-map';
 
 export type QueryFn = typeof query;
@@ -62,6 +63,7 @@ class SdkSession implements DriverSession {
   readonly events: AsyncIterable<DriverEvent>;
 
   constructor(queryFn: QueryFn, o: StartOptions) {
+    assertRealSdkAllowed('start a session');
     this.q = queryFn({ prompt: this.input, options: sessionOptions(o, (d) => this.stderr.push(d)) });
     this.events = this.pump();
   }
@@ -104,10 +106,12 @@ export class SdkDriver implements AgentDriver {
   constructor(private readonly queryFn: QueryFn = query) {}
 
   start(o: StartOptions): DriverSession {
+    assertRealSdkAllowed('start a session');
     return new SdkSession(this.queryFn, o);
   }
 
   async oneShot(o: OneShotOptions): Promise<string> {
+    assertRealSdkAllowed('make a one-shot call');
     const abortController = new AbortController();
     const onAbort = (): void => abortController.abort();
     o.signal?.addEventListener('abort', onAbort, { once: true });

@@ -9,6 +9,7 @@ import {
 import { SESSION_ID_RE } from '../../shared/text';
 import { maybeAutoSummarize } from '../brief/summarizer';
 import { entriesToTimeline } from '../brief/timeline';
+import { assertRealSdkAllowed } from '../run/real-sdk-guard';
 import type { AppDeps, CanvasLike, RenameFn } from './deps';
 import { HttpError, ok, parseBody } from './envelope';
 
@@ -19,6 +20,7 @@ const IncludeSchema = z.array(z.enum(['programmatic', 'archived']));
 const LimitSchema = z.coerce.number().int().min(1).max(TIMELINE_MAX_LIMIT);
 
 const defaultRename: RenameFn = async (id, title) => {
+  assertRealSdkAllowed('rename a session');
   const sdk = await import('@anthropic-ai/claude-agent-sdk');
   await sdk.renameSession(id, title);
 };

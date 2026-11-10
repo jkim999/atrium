@@ -24,7 +24,7 @@ function launch(port: number): { child: ChildProcess; out: () => string; exited:
   const homes = makeHomes();
   homesList.push(homes);
   const child = spawn('npx', ['tsx', 'server/main.ts'], {
-    env: { ...process.env, ATRIUM_HOME: homes.atriumHome, ATRIUM_CLAUDE_HOME: homes.claudeHome, ATRIUM_PORT: String(port) },
+    env: { ...process.env, ATRIUM_DRIVER: 'fake', ATRIUM_HOME: homes.atriumHome, ATRIUM_CLAUDE_HOME: homes.claudeHome, ATRIUM_PORT: String(port) },
   });
   children.push(child);
   let text = '';

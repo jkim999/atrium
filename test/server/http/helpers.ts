@@ -38,11 +38,12 @@ export async function startTestServer(opts: StartOptions = {}): Promise<TestServ
   const homes = makeHomes();
   vi.stubEnv('ATRIUM_CLAUDE_HOME', homes.claudeHome);
   vi.stubEnv('ATRIUM_HOME', homes.atriumHome);
+  vi.stubEnv('ATRIUM_DRIVER', 'fake');
   const ids = opts.standard === false ? ({} as Record<StandardName, string>) : standardHome(homes.claudeHome);
   await opts.setup?.(homes, ids);
   const { standard: _s, setup: _u, ...serverOptions } = opts;
   const running = await startServer(
-    { claudeHome: homes.claudeHome, atriumHome: homes.atriumHome, port: 0 },
+    { claudeHome: homes.claudeHome, atriumHome: homes.atriumHome, port: 0, driver: 'fake' },
     { registryPollMs: 500, ...serverOptions },
   );
   const raw: TestServer['raw'] = (path, headers = {}, method = 'GET') =>
