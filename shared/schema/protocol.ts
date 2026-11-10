@@ -1,0 +1,101 @@
+import { z } from 'zod';
+import { BriefSchema, SummarySchema } from './brief';
+import { SessionEntrySchema } from './session';
+import { TimelineItemSchema } from './timeline';
+import { CanvasActionSchema, PositionsSchema, VisualSchema } from './visual';
+
+export const PermissionModeSchema = z.enum(['default', 'acceptEdits', 'plan']);
+export type PermissionMode = z.infer<typeof PermissionModeSchema>;
+
+export const PermissionRequestSchema = z.object({
+  id: z.string(),
+  sessionId: z.string(),
+  at: z.number(),
+  toolName: z.string(),
+  kind: z.enum(['tool', 'question', 'plan']),
+  title: z.string().optional(),
+  description: z.string().optional(),
+  inputSummary: z.string(),
+  input: z.unknown(),
+  allowAlways: z.boolean(),
+  questions: z
+    .array(z.object({
+      question: z.string(),
+      header: z.string().optional(),
+      multiSelect: z.boolean(),
+      options: z.array(z.object({ label: z.string(), description: z.string().optional() })),
+    }))
+    .optional(),
+});
+export type PermissionRequest = z.infer<typeof PermissionRequestSchema>;
+
+export const PermissionDecisionSchema = z.object({
+  decision: z.enum(['allow', 'always', 'deny']),
+  note: z.string().optional(),
+  answers: z.record(z.string(), z.string()).optional(),
+});
+export type PermissionDecision = z.infer<typeof PermissionDecisionSchema>;
+
+export const ServerEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('sessions.changed'), entries: z.array(SessionEntrySchema), removed: z.array(z.string()) }),
+  z.object({ type: z.literal('timeline.items'), sessionId: z.string(), items: z.array(TimelineItemSchema) }),
+  z.object({ type: z.literal('timeline.delta'), sessionId: z.string(), itemId: z.string(), text: z.string() }),
+  z.object({ type: z.literal('brief.changed'), sessionId: z.string(), brief: BriefSchema }),
+  z.object({ type: z.literal('visual.changed'), sessionId: z.string(), visual: VisualSchema }),
+  z.object({ type: z.literal('permission.requested'), request: PermissionRequestSchema }),
+  z.object({
+    type: z.literal('permission.resolved'), sessionId: z.string(), requestId: z.string(),
+    outcome: z.enum(['allowed', 'denied', 'cancelled']),
+  }),
+  z.object({ type: z.literal('summary.ready'), sessionId: z.string(), summary: SummarySchema }),
+  z.object({ type: z.literal('summary.failed'), sessionId: z.string(), message: z.string() }),
+]);
+export type ServerEvent = z.infer<typeof ServerEventSchema>;
+
+export const ClientMessageSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('auth'), token: z.string() }),
+  z.object({ type: z.literal('subscribe'), sessionId: z.string() }),
+  z.object({ type: z.literal('unsubscribe'), sessionId: z.string() }),
+]);
+export type ClientMessage = z.infer<typeof ClientMessageSchema>;
+
+export const SessionDetailSchema = z.object({
+  entry: SessionEntrySchema,
+  brief: BriefSchema,
+  visuals: z.array(VisualSchema),
+  unreadableVisuals: z.array(z.object({ id: z.string(), raw: z.string() })),
+  pendingPermissions: z.array(PermissionRequestSchema),
+});
+export type SessionDetail = z.infer<typeof SessionDetailSchema>;
+
+// Request bodies
+export const CreateSessionBodySchema = z.object({
+  cwd: z.string().min(1),
+  prompt: z.string().min(1).max(100000),
+  model: z.string().optional(),
+  permissionMode: PermissionModeSchema.optional(),
+});
+export type CreateSessionBody = z.infer<typeof CreateSessionBodySchema>;
+
+export const SendMessageBodySchema = z.object({ text: z.string().min(1).max(100000) });
+export type SendMessageBody = z.infer<typeof SendMessageBodySchema>;
+
+export const SeenBodySchema = z.object({ stationUuid: z.string().nullable() });
+export type SeenBody = z.infer<typeof SeenBodySchema>;
+
+export const PatchSessionBodySchema = z.object({
+  title: z.string().min(1).max(200).optional(),
+  pinned: z.boolean().optional(),
+  archived: z.boolean().optional(),
+});
+export type PatchSessionBody = z.infer<typeof PatchSessionBodySchema>;
+
+export const PutVisualBodySchema = z.object({
+  spec: z.unknown(),
+  positions: PositionsSchema.optional(),
+  baseRevision: z.number(),
+});
+export type PutVisualBody = z.infer<typeof PutVisualBodySchema>;
+
+export const CanvasFeedbackBodySchema = z.object({ visualId: z.string(), action: CanvasActionSchema });
+export type CanvasFeedbackBody = z.infer<typeof CanvasFeedbackBodySchema>;

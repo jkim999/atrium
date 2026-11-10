@@ -1,0 +1,51 @@
+import { z } from 'zod';
+import { MAX_TAIL } from './limits';
+
+export const AttentionSchema = z.enum(['needs_you', 'failed', 'working', 'ready', 'quiet']);
+export type Attention = z.infer<typeof AttentionSchema>;
+
+export const OutcomeSchema = z.enum(['done', 'running', 'interrupted', 'error', 'waiting']);
+export type Outcome = z.infer<typeof OutcomeSchema>;
+
+export const StationKindSchema = z.enum(['prompt', 'command', 'canvas']);
+export type StationKind = z.infer<typeof StationKindSchema>;
+
+export const StationMarkSchema = z.object({
+  uuid: z.string(),
+  index: z.number(),
+  outcome: OutcomeSchema,
+  seen: z.boolean(),
+  kind: StationKindSchema,
+});
+export type StationMark = z.infer<typeof StationMarkSchema>;
+
+export const StandingSourceSchema = z.enum([
+  'pending', 'error', 'activity', 'question', 'inferred', 'summary', 'recap', 'label',
+]);
+export type StandingSource = z.infer<typeof StandingSourceSchema>;
+
+export const SessionEntrySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  cwd: z.string(),
+  project: z.string(),
+  branch: z.string().optional(),
+  model: z.string().optional(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+  origin: z.enum(['atrium', 'terminal', 'programmatic']),
+  live: z.enum(['atrium', 'external', 'none']),
+  externalPid: z.number().optional(),
+  alsoOpenPid: z.number().optional(),
+  attention: AttentionSchema,
+  standing: z.string(),
+  standingSource: StandingSourceSchema,
+  standingAt: z.number().optional(),
+  stationCount: z.number(),
+  unseenStations: z.number(),
+  tail: z.array(StationMarkSchema).max(MAX_TAIL),
+  running: z.object({ startedAt: z.number(), toolCalls: z.number() }).optional(),
+  pinned: z.boolean(),
+  archived: z.boolean(),
+});
+export type SessionEntry = z.infer<typeof SessionEntrySchema>;

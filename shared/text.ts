@@ -1,0 +1,22 @@
+export const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export function collapseWhitespace(s: string): string {
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+export function truncateWords(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const head = s.slice(0, Math.max(0, max - 1));
+  const lastSpace = head.lastIndexOf(' ');
+  // a boundary exists only if the char after the cut is also a break or the cut lands on a space
+  const cutsMidWord = s[max - 1] !== undefined && s[max - 1] !== ' ';
+  const base = lastSpace > 0 && cutsMidWord ? head.slice(0, lastSpace) : head;
+  return `${base.trimEnd()}…`;
+}
+
+// eslint-disable-next-line no-control-regex
+const CONTROL_RE = /[\u0000-\u0008\u000B-\u001F\u007F]/g;
+
+export function stripControl(s: string): string {
+  return s.replace(CONTROL_RE, '');
+}
