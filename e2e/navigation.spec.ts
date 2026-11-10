@@ -76,6 +76,9 @@ test('(m) the rail lists the other sessions, marks the open one, and a click swi
   expect(at(DEMO_TITLES.failed)).toBeLessThan(at(DEMO_TITLES.quiet));
 
   const target = rail.getByRole('link', { name: `${DEMO_TITLES.failed} — Failed` });
+  // With many sessions the rail scrolls, and scrolling hides its tip: bring the mark into view first, then point at it.
+  await target.scrollIntoViewIfNeeded();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await target.hover();
   await expect(page.getByRole('tooltip')).toContainText('ledger-sync');
   await target.click();

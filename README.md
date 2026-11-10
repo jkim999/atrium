@@ -67,7 +67,7 @@ Tests and the demo always point both homes at temp directories.
 Everything below was verified on the **fake driver** only (`server/run/fake-driver.ts`),
 which writes transcripts in the same shapes as the CLI and emits the same driver events.
 
-- Unit and integration: `npm run typecheck && npm test` — 680 tests (server: HTTP and
+- Unit and integration: `npm run typecheck && npm test` — 973 tests (server: HTTP and
   WebSocket against temp homes, runner hub, permissions, canvas store/tools/feedback,
   summaries, index; web: components and stores against stubs).
 - Line coverage of `shared/` and `server/` (excluding `server/run/sdk-driver.ts` and
@@ -83,7 +83,9 @@ which writes transcripts in the same shapes as the CLI and emits the same driver
   - a pending permission card survives a reload;
   - the needs-you count in the title rises while a permission waits and falls when it is answered;
   - a pass through Network, Session and Canvas logs no console errors and no CSP violations, and both font families load;
-  - the Network works by keyboard alone (`j`, `k`, `Enter`, `g h`).
+  - the Network works by keyboard alone (`j`, `k`, `Enter`, `g h`): the first `j` lands on the top row, and focus returns to the row that was open;
+  - the first prompt of a new session draws a visual, and the Canvas shows it without a click;
+  - a visual drawn while the owner was elsewhere is badged on the Canvas tab and listed under "since you left", and its link opens it.
 
 The real Claude Agent SDK path (`server/run/sdk-driver.ts`) has **not** been run against a
 model in the integration task. The coordinator's separate live runs on 2026-11-10 (model
