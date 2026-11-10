@@ -78,3 +78,14 @@ export function LineArt({ layout, activeUuid }: LineArtProps) {
     </svg>
   );
 }
+
+export type GlyphIconProps = { glyph: Glyph; unseen?: boolean };
+
+/** One station glyph on its own, in the Line's inks, for legends. Decorative; pair it with words. */
+export function GlyphIcon({ glyph, unseen = false }: GlyphIconProps) {
+  return (
+    <svg className="line__glyph" data-glyph={glyph} data-unseen={unseen ? 'true' : undefined} width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true">
+      {SHAPES[glyph]}
+    </svg>
+  );
+}

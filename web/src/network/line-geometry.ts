@@ -17,11 +17,13 @@ export const LINE_Y = 12;
 export const LABEL_WIDTH = 80;
 export const LABEL_ROW_HEIGHT = 16;
 /** Room kept after the terminus for the running readout. */
-export const READOUT_WIDTH = 104;
+export const READOUT_WIDTH: Record<LineSize, number> = { row: 84, full: 120 };
 
 const EDGE = 2;
 const COUNT_CHAR = 6.7;
 const COUNT_GAP = 6;
+/** Rows keep room for a three-digit count whether or not they show one, so every origin lines up. */
+const ROW_COUNT_CHARS = 4;
 const TERMINUS_ROOM = 12;
 
 export type Glyph = 'disc' | 'ring' | 'interchange' | 'cross' | 'half' | 'square' | 'diamond';
@@ -112,7 +114,7 @@ function segmentsFor(xs: readonly number[], capX: number, firstUnseen: number, m
 }
 
 function tailRoom(input: LayoutInput, labelRows: number): number {
-  if (input.running) return READOUT_WIDTH;
+  if (input.running) return READOUT_WIDTH[input.size];
   return labelRows > 0 ? LABEL_WIDTH / 2 + EDGE : TERMINUS_ROOM;
 }
 
@@ -120,7 +122,8 @@ export function layoutLine(input: LayoutInput): LineLayout {
   const { marks, total, attention, size } = input;
   const pitch = PITCH[size];
   const hidden = Math.max(0, total - marks.length);
-  const countWidth = hidden > 0 ? Math.ceil((String(hidden).length + 1) * COUNT_CHAR) + COUNT_GAP : 0;
+  const countChars = size === 'row' ? Math.max(ROW_COUNT_CHARS, String(hidden).length + 1) : hidden > 0 ? String(hidden).length + 1 : 0;
+  const countWidth = countChars > 0 ? Math.ceil(countChars * COUNT_CHAR) + COUNT_GAP : 0;
   const capX = EDGE + countWidth;
   const xs = marks.map((_, i) => capX + pitch * (i + 1));
   const firstUnseen = marks.findIndex((mark) => !mark.seen);
@@ -159,11 +162,22 @@ export function layoutLine(input: LayoutInput): LineLayout {
   };
 }
 
-/** `m:ss`, or `h:mm:ss` past the hour. */
+/** `m:ss`; past the hour seconds stop mattering, so `1h 02m`. */
 export function formatElapsed(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));
-  const s = String(seconds % 60).padStart(2, '0');
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}:${s}`;
-  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${s}`;
+  if (minutes < 60) return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
 }
+
+/** The widest a row line can be: twelve stations, a three-digit origin count, a running readout. */
+export const ROW_LINE_MAX_WIDTH = layoutLine({
+  marks: Array.from({ length: ROW_MAX_STATIONS }, (_, index) => ({
+    uuid: String(index), index, outcome: 'done' as const, seen: true, kind: 'prompt' as const,
+  })),
+  total: ROW_MAX_STATIONS + 999,
+  attention: 'working',
+  size: 'row',
+  running: true,
+  labelled: false,
+}).width;

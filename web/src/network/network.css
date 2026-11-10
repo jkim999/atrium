@@ -1,0 +1,387 @@
+/*
+ * The Network. A column: top bar, the optional New session panel, then the
+ * scrolling stack of lines. No cards: rows sit on the page ground, ruled by
+ * hairlines, and rise to --ground-2 on hover and keyboard focus.
+ */
+
+.network {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  --gutter: var(--s-5);
+  --block-col: minmax(12rem, 18rem);
+}
+
+.network__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: var(--s-7);
+}
+
+/* ---------- Top bar: one hairline-ruled strip ---------- */
+
+.topbar {
+  display: flex;
+  flex: none;
+  gap: var(--s-4);
+  align-items: center;
+  height: 48px;
+  padding-inline: var(--gutter);
+  border-bottom: 1px solid var(--rule);
+}
+
+.topbar__wordmark {
+  margin-right: var(--s-2);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-strong);
+  letter-spacing: 0.01em;
+}
+
+.topbar__new {
+  margin-left: auto;
+}
+
+.topbar__stale {
+  padding: 0 var(--s-2);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: 18px;
+}
+
+.network .btn .kbd {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+}
+
+.network .btn[data-variant='primary'] .kbd {
+  border-color: color-mix(in oklch, var(--amber-ink) 45%, transparent);
+  color: var(--amber-ink);
+}
+
+.filters {
+  display: flex;
+  gap: var(--s-1);
+  align-items: center;
+  min-width: 0;
+}
+
+.filters .net-field {
+  margin-right: var(--s-1);
+}
+
+/* ---------- Groups ---------- */
+
+.network__group + .network__group {
+  margin-top: var(--s-5);
+}
+
+.group-heading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  height: 32px;
+  padding-inline: var(--gutter);
+  border-bottom: 1px solid var(--rule);
+  background: var(--ground);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.01em;
+}
+
+.network__group:first-child .group-heading {
+  margin-top: var(--s-2);
+}
+
+.group-heading__count {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw);
+}
+
+/* ---------- Rows ---------- */
+
+.session-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--block-col) var(--line-col) minmax(0, 1fr);
+  column-gap: var(--gutter);
+  align-items: center;
+  min-width: 0;
+  padding-inline: var(--gutter);
+  border-bottom: 1px solid var(--rule);
+  scroll-margin-top: 40px;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .session-row:hover {
+    background: var(--ground-2);
+    --line-ground: var(--ground-2);
+  }
+}
+
+.session-row:has(.session-row__title:focus-visible) {
+  background: var(--ground-2);
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  --line-ground: var(--ground-2);
+}
+
+/* Title block: ruled off from the line like the title block of a drawing. */
+.session-row__block {
+  display: grid;
+  gap: 2px;
+  align-self: stretch;
+  align-content: center;
+  min-width: 0;
+  padding: 10px var(--gutter) 10px 0;
+  border-right: 1px solid var(--rule);
+}
+
+.session-row__title {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The link covers the whole row; station buttons and chips sit above it. */
+.session-row__title::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.session-row__title:focus-visible {
+  outline: none;
+}
+
+.session-row__meta {
+  display: flex;
+  gap: var(--s-2);
+  align-items: baseline;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-tight);
+}
+
+/* Project and branch truncate separately, so a long project never hides the dot or the branch. */
+.session-row__place {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.session-row__project,
+.session-row__branch {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-row__project {
+  flex: 0 1 auto;
+  max-width: 70%;
+}
+
+.session-row__branch {
+  flex: 1 1 0;
+}
+
+.session-row__sep {
+  flex: none;
+  width: 3px;
+  height: 3px;
+  margin: 0 6px;
+  border-radius: 50%;
+  background: var(--text-3);
+  vertical-align: middle;
+}
+
+.session-row__pin {
+  align-self: center;
+  color: var(--text-3);
+}
+
+.session-row__kind {
+  flex: none;
+  color: var(--text-3);
+}
+
+.session-row__age {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.session-row__line {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.session-row__line .line__stations {
+  position: relative;
+  z-index: 1;
+}
+
+.session-row__standing {
+  display: flex;
+  gap: var(--s-3);
+  align-items: center;
+  min-width: 0;
+  padding-block: 10px;
+}
+
+.session-row__sentence {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  max-width: 68ch;
+  overflow: hidden;
+  color: var(--text-2);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.session-row__sentence code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--ground-3);
+  color: var(--text);
+  font-size: 0.8125rem;
+}
+
+.session-row[data-attention='needs_you'] .session-row__sentence,
+.session-row[data-attention='failed'] .session-row__sentence {
+  color: var(--text);
+}
+
+.session-row__tag {
+  display: inline-flex;
+  gap: 4px;
+  align-items: baseline;
+  margin-right: var(--s-2);
+  padding: 0 5px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  vertical-align: 1px;
+}
+
+.session-row__tag time {
+  color: var(--text-3);
+}
+
+.session-row__chips {
+  display: flex;
+  flex: none;
+  gap: var(--s-2);
+  align-items: center;
+  margin-left: auto;
+}
+
+.session-row__live {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.session-row__unseen {
+  min-width: 28px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--amber);
+  color: var(--amber-ink);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-strong);
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Last data, server unreachable: the lines stay, marked stale. */
+.network[data-stale] .network__rows {
+  opacity: 0.7;
+}
+
+/* ---------- Narrower viewports: structure changes, type does not ---------- */
+
+@media (max-width: 1199px) {
+  .network {
+    --gutter: var(--s-4);
+    --block-col: minmax(10rem, 13rem);
+  }
+}
+
+/* Below 900px the standing sentence wraps under the line. */
+@media (max-width: 899px) {
+  .session-row {
+    grid-template-columns: var(--block-col) minmax(0, 1fr);
+  }
+
+  /* The title block's rule runs the full height of the two-line row. */
+  .session-row__block {
+    grid-row: 1 / span 2;
+    align-content: start;
+  }
+
+  .session-row__line {
+    padding-top: var(--s-2);
+  }
+
+  .session-row__standing {
+    grid-column: 2;
+    padding-block: 2px var(--s-2);
+  }
+}
+
+@media (max-width: 699px) {
+  .session-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .session-row__block {
+    grid-row: auto;
+    padding: var(--s-2) 0 0;
+    border-right: 0;
+  }
+
+  .session-row__standing {
+    grid-column: 1;
+  }
+
+  .topbar {
+    gap: var(--s-2);
+  }
+
+  .topbar .kbd {
+    display: none;
+  }
+}

@@ -1,0 +1,51 @@
+/* The Network before it has rows to show: loading skeleton, first run, load failure, nothing matching. */
+
+/* ---------- Loading, empty, error ---------- */
+
+.network__skeleton {
+  margin-top: 40px;
+  border-top: 1px solid var(--rule);
+}
+
+.network__skeleton .session-row__block {
+  gap: var(--s-2);
+  min-height: 58px;
+}
+
+.network__notice,
+.empty-network {
+  display: grid;
+  gap: var(--s-3);
+  justify-items: start;
+  max-width: 40rem;
+  padding: 12vh var(--gutter) var(--s-6);
+}
+
+.network__notice h2,
+.empty-network h2 {
+  font-size: var(--fs-lg);
+}
+
+.network__notice p,
+.empty-network p {
+  max-width: 60ch;
+  color: var(--text-2);
+}
+
+.empty-network__sample {
+  margin-bottom: var(--s-3);
+}
+
+.empty-network__legend {
+  display: grid;
+  gap: 6px;
+  margin-block: var(--s-2) var(--s-3);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.empty-network__legend li {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+}

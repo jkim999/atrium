@@ -172,6 +172,19 @@
   color: var(--text-3);
 }
 
+/* Mono spaces are a full cell wide; set the separator's own spacing instead. */
+.line__readout-sep {
+  display: inline-block;
+  width: 1ch;
+  margin-inline: 3px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.line__readout-noun {
+  margin-left: -0.35ch;
+}
+
 /* ---------- Station tip: the one popover elevation ---------- */
 
 .station-tip {

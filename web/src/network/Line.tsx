@@ -47,12 +47,20 @@ function ariaLabel(mark: StationMark, station: Station | undefined): string {
   return station ? `${turn}: ${station.label}, ${mark.outcome}` : `${turn}, ${mark.outcome}`;
 }
 
-function Readout({ startedAt, toolCalls, x }: { startedAt: number; toolCalls: number; x: number }) {
+type ReadoutProps = { startedAt: number; toolCalls: number; x: number; compact: boolean };
+
+/** Elapsed time and tool count beside the running station. A row has room for the number only. */
+function Readout({ startedAt, toolCalls, x, compact }: ReadoutProps) {
   const now = useNow(secondTicker);
+  const noun = toolCalls === 1 ? 'tool' : 'tools';
   return (
-    <span className="line__readout num" data-readout="" style={{ left: x }}>
+    <span className="line__readout num" data-readout="" style={{ left: x }} title={`${toolCalls} ${noun} used this turn`}>
       <span data-elapsed="">{formatElapsed(now - startedAt)}</span>
-      <span className="line__readout-tools">{` · ${toolCalls} ${toolCalls === 1 ? 'tool' : 'tools'}`}</span>
+      <span className="line__readout-tools">
+        <span className="line__readout-sep"> · </span>
+        {toolCalls}
+        <span className={compact ? 'visually-hidden' : 'line__readout-noun'}>{` ${noun}`}</span>
+      </span>
     </span>
   );
 }
@@ -211,7 +219,14 @@ export function Line({ marks, total, attention, running, size, stations, onStati
               </Fragment>
             ))}
           </div>
-          {running && <Readout startedAt={running.startedAt} toolCalls={running.toolCalls} x={layout.readoutX} />}
+          {running && (
+            <Readout
+              startedAt={running.startedAt}
+              toolCalls={running.toolCalls}
+              x={layout.readoutX}
+              compact={size === 'row'}
+            />
+          )}
         </div>
       </div>
       {tip && tipped && (

@@ -139,7 +139,7 @@ describe('Line', () => {
       <Line marks={m} total={2} attention="working" size="row" running={{ startedAt: Date.now() - 65_000, toolCalls: 3 }} />,
     );
     expect(screen.getByText('1:05')).toBeTruthy();
-    expect(screen.getByText(/3 tools/)).toBeTruthy();
+    expect(document.querySelector('[data-readout]')?.textContent).toBe('1:05 · 3 tools');
     act(() => {
       vi.advanceTimersByTime(2_000);
     });
