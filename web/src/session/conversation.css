@@ -338,3 +338,34 @@
     padding-left: 0;
   }
 }
+
+/*
+ * ---------- Motion ----------
+ * A block that arrives in the turn being written fades up 4px. Only there and
+ * only once the view is live: nothing enters on first sight, and turns paged
+ * in above are never the last turn. `@starting-style` applies at the block's
+ * first frame alone, so text streaming into it afterwards is not animated.
+ * (Colour is listed so a chip's own hover transition is kept.)
+ */
+.ses-conv__col[data-live] > .ses-turn:last-of-type > .ses-turn__body > * {
+  transition:
+    opacity var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+
+@starting-style {
+  .ses-conv__col[data-live] > .ses-turn:last-of-type > .ses-turn__body > * {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @starting-style {
+    .ses-conv__col[data-live] > .ses-turn:last-of-type > .ses-turn__body > * {
+      transform: none;
+    }
+  }
+}

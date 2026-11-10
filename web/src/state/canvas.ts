@@ -52,6 +52,14 @@ const EMPTY: CanvasSession = {
 export const useCanvasStore = create<CanvasStore>(() => ({ sessions: {} }));
 
 let noticeKey = 0;
+/** When Claude last drew or redrew each visual during this page's life, for showing an arrival as one. */
+let arrivals: Record<string, number> = {};
+
+/** True when Claude drew or redrew this visual within the last `ms` (live, not from the stored session). */
+export function arrivedWithin(visualId: string, ms: number): boolean {
+  const at = arrivals[visualId];
+  return at !== undefined && performance.now() - at <= ms;
+}
 /** Edits waiting on the server, per `session/visual`, so they go out one at a time. */
 let queues: Record<string, Promise<void>> = {};
 let waiting: Record<string, number> = {};
@@ -118,6 +126,7 @@ function applyVisual(sessionId: string, visual: Visual): void {
     const isNews = visual.origin === 'agent' && (!local || visual.revision > local.revision);
     // Claude redrew a visual the owner had edits on that it was never sent: say so, never swap it silently.
     overUnsent = isNews && (s.pendingEdits[visual.id] ?? 0) > 0;
+    if (isNews) arrivals = { ...arrivals, [visual.id]: performance.now() };
     return { ...next, unviewed: isNews && !looking ? new Set([...s.unviewed, visual.id]) : s.unviewed };
   });
   if (overUnsent) notify(sessionId, 'conflict', CONFLICT_TEXT);
@@ -330,5 +339,6 @@ export function resetCanvasForTests(): void {
   useCanvasStore.setState({ sessions: {} });
   queues = {};
   waiting = {};
+  arrivals = {};
   noticeKey = 0;
 }

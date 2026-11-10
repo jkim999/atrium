@@ -5,6 +5,7 @@ import {
 } from 'react';
 import { Button } from '../ui/Button';
 import { StationDivider } from './StationDivider';
+import { useLive, useSettleOnCollapse } from './conversation-motion';
 import './conversation.css';
 import { useNow } from './format';
 import { type Block, type StationGroup, groupItems } from './groups';
@@ -32,6 +33,8 @@ export type ConversationProps = {
   onLoadOlder: () => void;
   /** Rendered after the last turn, inside the scroll area: the cards that block the session. */
   children?: ReactNode;
+  /** How many of those cards have been settled into one-line records. */
+  settled?: number;
   ref?: Ref<ConversationHandle>;
 };
 
@@ -173,13 +176,16 @@ function Turn({ group, station, brief, now, flash }: TurnProps) {
   );
 }
 
-export function Conversation({ items, brief, hasMore, loadingOlder, onLoadOlder, children, ref }: ConversationProps) {
+export function Conversation({ items, brief, hasMore, loadingOlder, onLoadOlder, children, settled = 0, ref }: ConversationProps) {
   const now = useNow();
   const groups = useMemo(() => groupItems(items), [items]);
   const stations = useMemo(() => new Map(brief.stations.map((s) => [s.uuid, s])), [brief.stations]);
   const { scroller, away, onScroll, holdPlace, release, jump } = useStickToBottom(items[0]?.id);
   const { flash, handle } = useStationNav(scroller, release, jump);
   useImperativeHandle(ref, () => handle);
+  const column = useRef<HTMLDivElement>(null);
+  const live = useLive();
+  useSettleOnCollapse(scroller, column, settled);
 
   const loadOlder = () => {
     holdPlace();
@@ -189,7 +195,7 @@ export function Conversation({ items, brief, hasMore, loadingOlder, onLoadOlder,
   return (
     <div className="ses-conv">
       <div className="ses-conv__scroll" ref={scroller} onScroll={onScroll} tabIndex={-1}>
-        <div className="ses-conv__col">
+        <div className="ses-conv__col" ref={column} data-live={live || undefined}>
           {hasMore && (
             <div className="ses-conv__older">
               <Button size="sm" variant="quiet" loading={loadingOlder} onClick={loadOlder}>Load earlier</Button>

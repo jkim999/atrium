@@ -1,6 +1,7 @@
 import { Maximize2, Minimize2, PanelRightClose } from 'lucide-react';
-import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
+import { type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react';
 import { IconButton } from '../ui/IconButton';
+import { DUR, EASE_GLIDE, cancel, keyboardInitiated, liveOffset, play } from '../ui/motion';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import './panel.css';
 import type { PanelState, PanelTab } from './panel-prefs';
@@ -58,14 +59,47 @@ function Resizer({ panel }: { panel: PanelState }) {
   );
 }
 
+const GLIDE_ID = 'panel-glide';
+
+/**
+ * The panel's edge travels when the panel is shown, takes or returns the main
+ * area, or changes width with its tab (the Canvas is wider than the Brief) —
+ * for instance when a drawing arrives and the Canvas is brought forward. The
+ * grid has already changed; the panel is drawn from where its edge was and
+ * glides to where it is, as one transform. Hiding it is immediate, a drag of
+ * the resizer is never smoothed, and a shortcut (\, b, c) answers at once.
+ */
+function usePanelGlide(ref: RefObject<HTMLElement | null>, arrangement: string, hidden: boolean): void {
+  const last = useRef<{ arrangement: string; left: number | null }>({ arrangement, left: null });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const was = last.current;
+    const carried = liveOffset(el).x;
+    const left = hidden ? null : el.getBoundingClientRect().left - carried;
+    last.current = { arrangement, left };
+    if (was.arrangement === arrangement) return;
+    cancel(el, GLIDE_ID);
+    if (left === null || keyboardInitiated()) return;
+    // From hidden it comes in from the edge of the window by its own width.
+    const from = was.left === null ? el.offsetWidth : was.left + carried - left;
+    if (Math.abs(from) < 1) return;
+    play(el, [{ transform: `translateX(${from}px)` }, { transform: 'none' }], {
+      id: GLIDE_ID, duration: DUR.base, easing: EASE_GLIDE,
+    });
+  });
+}
+
 /** Brief and Canvas beside the conversation. Stays mounted while hidden so the canvas keeps its state. */
 export function SidePanel({ panel, unviewed, brief, canvas }: SidePanelProps) {
+  const ref = useRef<HTMLElement>(null);
+  usePanelGlide(ref, `${panel.collapsed}|${panel.expanded}|${panel.tab}`, panel.collapsed);
   const tabs = [
     { id: 'brief', label: 'Brief' },
     { id: 'canvas', label: 'Canvas', badge: <NewBadge count={unviewed} /> },
   ];
   return (
-    <aside className="ses-panel" aria-label="Brief and canvas" hidden={panel.collapsed}>
+    <aside ref={ref} className="ses-panel" aria-label="Brief and canvas" hidden={panel.collapsed}>
       {!panel.expanded && <Resizer panel={panel} />}
       <div className="ses-panel__bar">
         <Tabs id={TABS_ID} label="Side panel" tabs={tabs} value={panel.tab} onChange={(id) => panel.setTab(id as PanelTab)} />

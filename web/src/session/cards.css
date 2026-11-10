@@ -212,3 +212,41 @@
     padding-left: 0;
   }
 }
+
+/*
+ * ---------- Motion ----------
+ * A request that arrives while the owner is here rises 6px into place; its
+ * record fades in where the card was (the conversation settling onto it is
+ * played from conversation-motion.ts). Cards already waiting when the session
+ * opens are simply there.
+ */
+.ses-conv__col[data-live] .ses-card,
+.ses-conv__col[data-live] .ses-card-record {
+  transition:
+    opacity var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
+}
+
+@starting-style {
+  .ses-conv__col[data-live] .ses-card {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  .ses-conv__col[data-live] .ses-card-record {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ses-conv__col[data-live] .ses-card,
+  .ses-conv__col[data-live] .ses-card-record {
+    transition-duration: var(--dur-1);
+  }
+
+  @starting-style {
+    .ses-conv__col[data-live] .ses-card {
+      transform: none;
+    }
+  }
+}

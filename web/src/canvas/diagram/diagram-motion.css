@@ -1,0 +1,63 @@
+/*
+ * Diagram motion (see diagram-motion.ts).
+ * `data-motion` is present only while one layout takes over from another.
+ * Plates travel on the transform React Flow already sets; a plate that mounts
+ * in that window comes in from 96% with opacity; lines, their labels and the
+ * group regions are redrawn as the plates land rather than dragged along.
+ * A plate under the owner's pointer never transitions.
+ */
+.diagram[data-motion] .react-flow__node {
+  transition:
+    opacity var(--dur-1) var(--ease-out),
+    scale var(--dur-1) var(--ease-out);
+}
+
+/* Only a change of layout travels; a drawing seen for the first time comes in where it belongs. */
+.diagram[data-motion='glide'] .react-flow__node {
+  transition:
+    transform var(--dur-move) var(--ease-glide),
+    opacity var(--dur-1) var(--ease-out),
+    scale var(--dur-1) var(--ease-out);
+}
+
+@starting-style {
+  .diagram[data-motion] .react-flow__node {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+.diagram[data-motion] .react-flow__node.dragging,
+.diagram[data-motion] .react-flow__node-region {
+  transition: none;
+}
+
+.diagram[data-motion] .react-flow__edges,
+.diagram[data-motion] .react-flow__edgelabel-renderer,
+.diagram[data-motion] .react-flow__node-region {
+  animation: diagram-redraw 320ms var(--ease-out) both;
+}
+
+@keyframes diagram-redraw {
+  0%,
+  50% {
+    opacity: 0;
+  }
+}
+
+/* A plate Claude removed: it fades where it stood, then goes. */
+.diagram .react-flow__node.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-exit) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diagram[data-motion] .react-flow__node,
+  .diagram[data-motion] .react-flow__edges,
+  .diagram[data-motion] .react-flow__edgelabel-renderer,
+  .diagram[data-motion] .react-flow__node-region {
+    transition: none;
+    animation: none;
+  }
+}

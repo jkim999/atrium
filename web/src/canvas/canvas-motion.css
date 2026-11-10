@@ -1,0 +1,58 @@
+/*
+ * Canvas motion, apart from the diagram's own (diagram/diagram.css).
+ *
+ * `.stage[data-fresh]` is set by Stage.tsx for a moment after Claude sends a
+ * version: `new` for a drawing seen for the first time, `revised` for a new
+ * revision of the one showing. Entrances use `@starting-style`, so they run
+ * once, at the element's first frame, and never when the owner merely
+ * switches to a visual that is already there.
+ */
+
+/* A new drawing comes in whole. (A diagram brings its plates in itself, once it is laid out.) */
+.stage[data-fresh='new']:not([data-kind='diagram']) > * {
+  transition:
+    opacity var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
+}
+
+@starting-style {
+  .stage[data-fresh='new']:not([data-kind='diagram']) > * {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* In a revision, what Claude added fades in where it belongs; the rest stays put. */
+.stage[data-fresh='revised'] [data-change='added']:not(.plate, .orth-edge) {
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+
+@starting-style {
+  .stage[data-fresh='revised'] [data-change='added']:not(.plate, .orth-edge) {
+    opacity: 0;
+  }
+}
+
+/* The confirmation line appears where it will sit; it is removed without ceremony. */
+.canvas-notice {
+  transition: opacity var(--dur-1) var(--ease-out);
+}
+
+@starting-style {
+  .canvas-notice {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage[data-fresh='new']:not([data-kind='diagram']) > *,
+  .stage[data-fresh='revised'] [data-change='added']:not(.plate, .orth-edge) {
+    transition-duration: var(--dur-1);
+  }
+
+  @starting-style {
+    .stage[data-fresh='new']:not([data-kind='diagram']) > * {
+      transform: none;
+    }
+  }
+}

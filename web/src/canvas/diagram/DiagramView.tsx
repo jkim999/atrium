@@ -8,6 +8,7 @@ import { Button } from '../../ui/Button';
 import { Skeleton } from '../../ui/Skeleton';
 import type { RendererProps } from '../Stage';
 import { diagramAsk } from './ask';
+import { useDiagramMotion, useLeavingNodes } from './diagram-motion';
 import { DiagramControls } from './DiagramControls';
 import { setLabel } from './edits';
 import { EditToolbar } from './EditToolbar';
@@ -22,6 +23,7 @@ import { routesFor } from './routes';
 import { StationNode } from './StationNode';
 import { type Editing, useEditKeys, useEditing } from './useEditing';
 import './diagram.css';
+import './diagram-motion.css';
 
 const nodeTypes = { station: StationNode, region: GroupNode };
 const edgeTypes = { orth: OrthEdge };
@@ -115,7 +117,7 @@ function useGeometry(visual: RendererProps<'diagram'>['visual'], onEdit: Rendere
   const layout = useDiagramLayouts(visual.id, spec);
   const shown = useRef<readonly Box[]>([]);
   const { drag, measured, onNodesChange, onNodeDragStop } = useDraggedPositions(visual, onEdit, shown);
-  const direction = useDirection({
+  const { direction, chosen } = useDirection({
     both: layout.current ? layout.both : null, preferred: spec.direction, size, positions: visual.positions,
     busy: busy || Object.keys(drag).length > 0,
   });
@@ -130,7 +132,8 @@ function useGeometry(visual: RendererProps<'diagram'>['visual'], onEdit: Rendere
     [spec, layout.current, laid, boxes, direction],
   );
   const extent = useMemo(() => [...boxes, ...groupBoxes(spec, boxes)], [spec, boxes]);
-  return { layout, direction, boxes, routes, extent, measured, onNodesChange, onNodeDragStop };
+  const motion = useDiagramMotion(laid, chosen, visual);
+  return { layout, direction, boxes, routes, extent, measured, motion, onNodesChange, onNodeDragStop };
 }
 
 function Flow({ visual, readOnly, editing = false, marks, selected, onAsk, closeAsk, onEdit }: RendererProps<'diagram'>) {
@@ -140,7 +143,7 @@ function Flow({ visual, readOnly, editing = false, marks, selected, onAsk, close
   const [connecting, setConnecting] = useState(false);
   const busy = editing || connecting || renamingId !== null || selected !== null;
   const geometry = useGeometry(visual, onEdit, useStageSize(rootRef), busy);
-  const { layout, direction, boxes, routes, extent, measured, onNodesChange, onNodeDragStop } = geometry;
+  const { layout, direction, boxes, routes, extent, measured, motion, onNodesChange, onNodeDragStop } = geometry;
   const edit = useEditing({ visual, editing, boxes, onEdit, centre: useStageCentre(rootRef), startRename: setRenamingId });
   useEditKeys(rootRef, editing, edit);
 
@@ -151,19 +154,20 @@ function Flow({ visual, readOnly, editing = false, marks, selected, onAsk, close
     rootRef.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`)?.focus();
   };
   const shownAs = editing ? edit.picked : selected;
-  const nodes: Node[] = [
-    ...regionNodes(spec, boxes),
-    ...stationNodes({ spec, boxes, marks, selected: shownAs, renamingId, connectable: editing, horizontal: direction === 'LR', onRename }),
-  ].map((node: Node) => (measured[node.id] ? { ...node, measured: measured[node.id] } : node));
+  const stations = stationNodes({ spec, boxes, marks, selected: shownAs, renamingId, connectable: editing, horizontal: direction === 'LR', onRename });
+  const leaving = useLeavingNodes(stations, visual.origin === 'agent');
+  const nodes: Node[] = [...regionNodes(spec, boxes), ...stations, ...leaving]
+    .map((node: Node) => (measured[node.id] ? { ...node, measured: measured[node.id] } : node));
   const edges: Edge[] = orthEdges(spec, marks, shownAs, routes);
-  const view = useFit(layout.current, visual, extent, editing ? TOOLBAR_ROOM : 0, direction);
+  const view = useFit(layout.current, visual, extent, editing ? TOOLBAR_ROOM : 0, direction, motion === 'glide');
   const ask = diagramAsk({ spec, readOnly, onAsk, closeAsk, setRenamingId, pick: editing ? edit.pick : undefined });
 
   const state = stageState(spec.nodes.length, boxes.length, layout.status, editing);
   return (
     <div
       ref={rootRef} className="diagram" data-readonly={readOnly || undefined} data-direction={direction}
-      data-editing={editing || undefined} data-connecting={connecting || undefined} onKeyDown={ask.onKeyDown}
+      data-editing={editing || undefined} data-connecting={connecting || undefined} data-motion={motion}
+      onKeyDown={ask.onKeyDown}
     >
       <ZoomLegibility target={rootRef} />
       {state === 'ready' ? (

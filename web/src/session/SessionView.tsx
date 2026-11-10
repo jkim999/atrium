@@ -180,6 +180,7 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
           hasMore={store.hasMore}
           loadingOlder={store.loadingOlder}
           onLoadOlder={loadOlder}
+          settled={Object.keys(store.resolutions).length}
         >
           <Cards permissions={store.permissions} resolutions={store.resolutions} onDecide={store.decide} />
         </Conversation>

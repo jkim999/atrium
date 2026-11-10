@@ -12,6 +12,7 @@ import { VisualFrame } from './VisualFrame';
 import { VisualMenu } from './VisualMenu';
 import { VisualTabs } from './VisualTabs';
 import './canvas.css';
+import './canvas-motion.css';
 
 export type CanvasPanelProps = {
   sessionId: string;

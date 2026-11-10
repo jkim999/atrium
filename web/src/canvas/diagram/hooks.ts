@@ -4,6 +4,7 @@ import type { DiagramSpec, Positions, Visual } from '@shared/schema';
 import {
   type Box, type Direction, EDGE_LABEL_MIN_ZOOM, type Layouts, type Size, boundsOf, labelScale, fitViewport, matchDirection, pickDirection, structureKey,
 } from './geometry';
+import { FIT_GLIDE } from './diagram-motion';
 import { layoutBoth } from './layout';
 
 export const POSITION_SAVE_MS = 400;
@@ -111,7 +112,7 @@ type DirectionOptions = {
  * stage's size settles. It never flips under the owner's hands, and once the
  * owner has placed a plate it stays the way those positions were made.
  */
-export function useDirection({ both, preferred, size, positions, busy }: DirectionOptions): Direction {
+export function useDirection({ both, preferred, size, positions, busy }: DirectionOptions): { direction: Direction; chosen: boolean } {
   const [picked, setPicked] = useState<Direction | null>(null);
   const placed = positions !== undefined && Object.keys(positions).length > 0;
   useEffect(() => {
@@ -127,7 +128,8 @@ export function useDirection({ both, preferred, size, positions, busy }: Directi
     const timer = window.setTimeout(() => setPicked(next), picked === null ? 0 : DIRECTION_SETTLE_MS);
     return () => window.clearTimeout(timer);
   }, [both, preferred, size.width, size.height, placed, busy, picked, positions]);
-  return picked ?? preferred;
+  // `chosen` is false until the stage has been measured and a direction picked for it.
+  return { direction: picked ?? preferred, chosen: picked !== null };
 }
 
 type DragEdit = (spec: DiagramSpec, positions: Positions) => void;
@@ -204,23 +206,26 @@ type FitState = { done: boolean; revision: number | null; size: string; drawn: s
  * panned or zoomed since the last fit. `top` is a strip kept clear at the top
  * (the edit toolbar); a change of `drawn` (the direction) always re-fits.
  * `fit()` always fits (the Fit button);
- * `ownerMoved()` records a manual pan or zoom.
+ * `ownerMoved()` records a manual pan or zoom. `moving` says the plates are
+ * gliding to a new layout just now, so the fit glides with them.
  */
-export function useFit(ready: boolean, visual: Visual, boxes: readonly Box[], top = 0, drawn = '') {
+export function useFit(ready: boolean, visual: Visual, boxes: readonly Box[], top = 0, drawn = '', moving = false) {
   const flow = useReactFlow();
   const width = useStore((s) => s.width);
   const height = useStore((s) => s.height);
   const state = useRef<FitState>({ done: false, revision: null, size: '', drawn: '', ownerMoved: false });
-  const latest = useRef({ boxes, width, height, top });
-  latest.current = { boxes, width, height, top };
+  const latest = useRef({ boxes, width, height, top, moving });
+  latest.current = { boxes, width, height, top, moving };
   const agentRevision = visual.origin === 'agent' ? visual.revision : null;
 
   const fit = useCallback(() => {
     const now = latest.current;
     const viewport = fitViewport(boundsOf(now.boxes), now, now.top);
     if (!viewport) return;
+    // While the plates are gliding to a new layout the view travels with them; any other fit cuts.
+    const travel = state.current.done && now.moving;
     state.current = { ...state.current, done: true, size: `${now.width}x${now.height}+${now.top}`, ownerMoved: false };
-    void flow.setViewport(viewport);
+    void flow.setViewport(viewport, travel ? FIT_GLIDE : undefined);
   }, [flow]);
 
   useEffect(() => {

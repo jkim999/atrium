@@ -1,5 +1,7 @@
-import type { ComponentType } from 'react';
+import { type ComponentType, useEffect, useState } from 'react';
 import type { CanvasTarget, Positions, Visual, VisualKind, VisualSpec } from '@shared/schema';
+import { arrivedWithin } from '../state/canvas';
+import { motionAllowed } from '../ui/motion';
 import type { AnchorRect } from '../ui/popover-position';
 import type { ChangeMarks } from './change';
 import { DiagramView } from './diagram/DiagramView';
@@ -56,11 +58,44 @@ export function isSelected(selected: CanvasTarget | null, kind: CanvasTarget['ki
   return selected?.kind === kind && selected.id === id;
 }
 
+type Fresh = 'new' | 'revised' | undefined;
+/** A version counts as just arrived for this long after Claude sent it. */
+const FRESH_WINDOW_MS = 1500;
+/** How long the stage stays marked, which bounds the entrances the stylesheet plays. */
+const FRESH_HOLD_MS = 600;
+
+const freshness = (visual: Visual, known: boolean): Fresh =>
+  (motionAllowed() && arrivedWithin(visual.id, FRESH_WINDOW_MS) ? (known ? 'revised' : 'new') : undefined);
+
+/**
+ * Marks the stage for a moment when the version on it has just come from
+ * Claude: `new` for a drawing seen for the first time, `revised` for a new
+ * revision of the one already showing. The stylesheet brings a new drawing in
+ * whole and, in a revision, the elements that were added. A visual the owner
+ * merely switches to is not marked: it is simply there.
+ */
+function useFresh(visual: Visual): Fresh {
+  const version = `${visual.id}@${visual.revision}`;
+  const [seen, setSeen] = useState(version);
+  const [fresh, setFresh] = useState<Fresh>(() => freshness(visual, false));
+  if (seen !== version) {
+    setSeen(version);
+    setFresh(freshness(visual, seen.startsWith(`${visual.id}@`)));
+  }
+  useEffect(() => {
+    if (!fresh) return;
+    const timer = setTimeout(() => setFresh(undefined), FRESH_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [fresh, version]);
+  return fresh;
+}
+
 export function Stage(props: RendererProps) {
   const { visual } = props;
+  const fresh = useFresh(visual);
   const Renderer = RENDERERS[visual.kind] as ComponentType<RendererProps> | undefined;
   return (
-    <div className="stage" data-kind={visual.kind} data-visual-id={visual.id} data-revision={visual.revision}>
+    <div className="stage" data-kind={visual.kind} data-visual-id={visual.id} data-revision={visual.revision} data-fresh={fresh}>
       {Renderer
         ? <Renderer key={visual.id} {...props} />
         : <Unreadable reason="This kind arrives in a later build" raw={JSON.stringify(visual.spec, null, 2)} />}

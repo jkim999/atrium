@@ -19,6 +19,7 @@
   grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--panel-w, 420px);
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
+  overflow: clip; /* the side panel glides in from beyond the right edge */
 }
 
 .ses[data-panel='collapsed'] {
