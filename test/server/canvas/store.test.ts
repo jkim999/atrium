@@ -33,6 +33,26 @@ describe('CanvasStore', () => {
     expect(await fresh.list(SID)).toEqual([v]);
   });
 
+  it('a positions-only PUT whose spec has its keys in another order is still not an edit', async () => {
+    const v = await seed();
+    const updated = await ctx.store.updateFromAgent(SID, v.id, spec('Postgres'), undefined, 1);
+    if ('conflict' in updated) throw new Error('unexpected conflict');
+    // The same spec as a client re-parse would send it: keys reordered, an absent optional as undefined.
+    const reordered = {
+      groups: [],
+      edges: [{ kind: 'data', to: 'db', from: 'gw', id: 'gw->db', label: undefined }],
+      nodes: [{ kind: 'service', label: 'Gateway', id: 'gw' }, { detail: undefined, kind: 'store', id: 'db', label: 'Postgres' }],
+      direction: 'LR',
+    } as unknown as DiagramSpec;
+    const moved = await ctx.store.updateFromOwner(SID, v.id, reordered, { db: { x: 5, y: 6 } }, updated.revision);
+    expect(moved).toMatchObject({ revision: 2, origin: 'agent', positions: { db: { x: 5, y: 6 } } });
+    expect((moved as Visual).previous).toEqual(spec());
+    expect((moved as Visual).spec).toEqual(spec('Postgres'));
+    // A real difference still counts: array order matters, and so does any value.
+    const swapped = { ...spec('Postgres'), nodes: [...spec('Postgres').nodes].reverse() };
+    expect(await ctx.store.updateFromOwner(SID, v.id, swapped, { db: { x: 7, y: 8 } }, 2)).toMatchObject({ revision: 3, origin: 'owner' });
+  });
+
   it('a positions-only owner PUT is not an edit: revision, origin and previous stay', async () => {
     const v = await seed();
     const updated = await ctx.store.updateFromAgent(SID, v.id, spec('Postgres'), undefined, 1);

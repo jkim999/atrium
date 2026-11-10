@@ -52,7 +52,24 @@ function withPositions(v: Visual, positions: Positions | undefined): Visual {
   return (positions === undefined ? rest : { ...rest, positions }) as Visual;
 }
 
-const sameSpec = (a: VisualSpec, b: VisualSpec): boolean => JSON.stringify(a) === JSON.stringify(b);
+/**
+ * Structural equality that ignores key order: objects are compared by their sorted keys, arrays in
+ * order, and a key holding `undefined` equals an absent key. A spec re-parsed by the client can
+ * carry the same content with keys in another order, and that must not count as an edit.
+ */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => sameValue(x, b[i]));
+  }
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  const [ra, rb] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  const keys = (r: Record<string, unknown>): string[] => Object.keys(r).filter((k) => r[k] !== undefined).sort();
+  const [ka, kb] = [keys(ra), keys(rb)];
+  return ka.length === kb.length && ka.every((k, i) => k === kb[i] && sameValue(ra[k], rb[k]));
+}
+
+const sameSpec = (a: VisualSpec, b: VisualSpec): boolean => sameValue(a, b);
 
 /** True when the owner has edits Claude has not been told about. */
 export function hasUnsentEdits(v: Visual): boolean {
