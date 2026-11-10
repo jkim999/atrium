@@ -231,7 +231,9 @@ export class SessionIndex extends EventEmitter {
 
   watchBrief(id: string): void {
     this.briefWatch.add(id);
-    if (this.slots.get(id)?.brief == null) void this.refreshId(id, true);
+    // An id the index does not know costs nothing now; it is built when its transcript appears.
+    const slot = this.slots.get(id);
+    if (slot !== undefined && slot.brief == null) void this.refreshId(id, true);
   }
 
   unwatchBrief(id: string): void {

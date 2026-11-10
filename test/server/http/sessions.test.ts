@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SessionDetailSchema, SessionEntrySchema, TimelineItemSchema } from '../../../shared/schema';
-import { startTestServer, type TestServer } from './helpers';
+import { startTestServer, until, type TestServer } from './helpers';
 
 let s: TestServer;
 afterEach(async () => {
@@ -179,5 +179,29 @@ describe('GET /api/dirs/recent', () => {
     s = await startTestServer();
     const r = await s.api('/api/dirs/recent');
     expect(r.body.data).toEqual(expect.arrayContaining(['/work/alpha', '/work/beta', '/work/gamma']));
+  });
+});
+
+describe('brief watches follow subscriptions, not reads', () => {
+  it('a detail GET with no subscriber does not watch the brief', async () => {
+    s = await startTestServer();
+    const watch = vi.spyOn(s.index, 'watchBrief');
+    expect((await s.api(`/api/sessions/${s.ids.plain}`)).status).toBe(200);
+    expect(watch).not.toHaveBeenCalled();
+  });
+
+  it('a GET that finishes after the unsubscribe leaves nothing watched', async () => {
+    s = await startTestServer();
+    const watch = vi.spyOn(s.index, 'watchBrief');
+    const unwatch = vi.spyOn(s.index, 'unwatchBrief');
+    const ws = await s.connect();
+    ws.send(JSON.stringify({ type: 'auth', token: s.token }));
+    ws.send(JSON.stringify({ type: 'subscribe', sessionId: s.ids.plain }));
+    await until(() => watch.mock.calls.length === 1);
+    ws.send(JSON.stringify({ type: 'unsubscribe', sessionId: s.ids.plain }));
+    await until(() => unwatch.mock.calls.length === 1);
+    await s.api(`/api/sessions/${s.ids.plain}`);
+    expect(watch).toHaveBeenCalledTimes(1);
+    ws.close();
   });
 });

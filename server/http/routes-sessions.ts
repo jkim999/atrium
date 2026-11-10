@@ -57,7 +57,7 @@ export function registerSessionRoutes(app: Hono, deps: AppDeps): void {
     const id = sessionIdParam(c.req.param('id'));
     const found = await index.detail(id);
     if (found === null) throw notFound();
-    index.watchBrief(id);
+    // No brief watch here: the WebSocket subscription owns it, so a read never pins a transcript.
     const canvas = await canvasOf(deps, id);
     if (deps.summarizer) maybeAutoSummarize(deps.summarizer, state, found.entry, found.brief);
     const detail: SessionDetail = {
