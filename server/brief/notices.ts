@@ -6,11 +6,12 @@ import type { TimelineItem } from '../../shared/schema';
 import { collapseWhitespace } from '../../shared/text';
 import type { RawEntry } from '../claude/transcript';
 import { displayText } from './ansi';
-import { isCommand, isCompactBoundary, textOf } from './stations';
+import { between, isCommand, isCompactBoundary, textOf } from './stations';
 
 type Notice = Extract<TimelineItem, { type: 'notice' }>;
 
-const OUTPUT_RE = /<local-command-(?:stdout|stderr)>([\s\S]*?)<\/local-command-(?:stdout|stderr)>/;
+const OUTPUT_OPEN = ['<local-command-stdout>', '<local-command-stderr>'] as const;
+const OUTPUT_CLOSE = ['</local-command-stdout>', '</local-command-stderr>'] as const;
 const COMPACT_ECHO_PREFIX = 'Compacted';
 
 /** `system` subtypes that show as an info notice when their cleaned text is non-empty. */
@@ -26,9 +27,9 @@ export function localOutput(entry: RawEntry): string | null {
   const isUserEcho = entry.type === 'user' && entry.isMeta !== true && entry.isCompactSummary !== true;
   if (!isSystemNotice && !isUserEcho) return null;
   const raw = textOf(entry);
-  const match = OUTPUT_RE.exec(raw);
-  if (match === null && !isSystemNotice) return null;
-  const text = displayText(match === null ? raw : (match[1] ?? '')).trim();
+  const inner = between(raw, OUTPUT_OPEN, OUTPUT_CLOSE);
+  if (inner === null && !isSystemNotice) return null;
+  const text = displayText(inner ?? raw).trim();
   return collapseWhitespace(text) === '' ? null : text;
 }
 

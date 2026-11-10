@@ -106,10 +106,29 @@ export function isHumanPrompt(entry: RawEntry): boolean {
   return isObj(origin) && origin.kind === 'human';
 }
 
-const tagValue = (text: string, tag: string): string => {
-  const match = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(text);
-  return (match?.[1] ?? '').trim();
-};
+/** First index of any of `needles` at or after `from`, with the needle found; linear in `text`. */
+function firstOf(text: string, needles: readonly string[], from: number): { at: number; needle: string } | null {
+  let best: { at: number; needle: string } | null = null;
+  for (const needle of needles) {
+    const at = text.indexOf(needle, from);
+    if (at >= 0 && (best === null || at < best.at)) best = { at, needle };
+  }
+  return best;
+}
+
+/**
+ * Text between the first opening tag and the first closing tag after it, or null. Same result as
+ * a lazy `<open>([\s\S]*?)</close>` regex but linear: a regex rescans from every unclosed opening.
+ */
+export function between(text: string, opens: readonly string[], closes: readonly string[]): string | null {
+  const open = firstOf(text, opens, 0);
+  if (open === null) return null;
+  const start = open.at + open.needle.length;
+  const close = firstOf(text, closes, start);
+  return close === null ? null : text.slice(start, close.at);
+}
+
+const tagValue = (text: string, tag: string): string => (between(text, [`<${tag}>`], [`</${tag}>`]) ?? '').trim();
 
 /** `/name args` from a command echo. */
 export function commandPrompt(entry: RawEntry): string {
