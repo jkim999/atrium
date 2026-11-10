@@ -7,8 +7,13 @@ import { loadConfig, type Config } from './config';
 import { DEFAULT_WEB_ROOT, createApp } from './http/app';
 import { ensureToken } from './http/auth';
 import type { AppDeps } from './http/deps';
+import { connectRunner } from './http/routes-run';
 import type { Sockets } from './http/ws';
 import { SessionIndex } from './index/session-index';
+import type { AgentDriver } from './run/driver';
+import { FakeDriver } from './run/fake-driver';
+import { RunnerHub, type HubOptions } from './run/runner-hub';
+import { SdkDriver } from './run/sdk-driver';
 import { AtriumState } from './store/state';
 
 const LOOPBACK = '127.0.0.1';
@@ -16,6 +21,10 @@ const LOOPBACK = '127.0.0.1';
 export type ServerOptions = Partial<Pick<AppDeps, 'webRoot' | 'dev' | 'rename' | 'hub' | 'canvas' | 'summarizer'>> & {
   /** Registry poll interval of the session index (tests use a short one). */
   registryPollMs?: number;
+  /** Driver for running sessions; defaults from `config.driver` (`sdk` or `fake`). */
+  driver?: AgentDriver;
+  /** Runner hub tuning and canvas tools (Task 7 passes `toolsFor` / `systemAppend`). */
+  run?: Partial<Omit<HubOptions, 'driver' | 'index' | 'state' | 'claudeHome'>>;
 };
 
 export type RunningServer = {
@@ -29,9 +38,14 @@ export type RunningServer = {
   /** The live parts, for tests and for later tasks that extend `startServer`. */
   state: AtriumState;
   index: SessionIndex;
+  runner: RunnerHub;
   sockets: Sockets;
   server: Server;
 };
+
+function defaultDriver(config: Config): AgentDriver {
+  return config.driver === 'fake' ? new FakeDriver({ claudeHome: config.claudeHome }) : new SdkDriver();
+}
 
 function listen(server: Server, port: number): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -62,6 +76,14 @@ export async function startServer(
   await state.load();
   const index = new SessionIndex(config, state, { registryPollMs: options.registryPollMs });
   await index.start();
+  const runner = new RunnerHub({
+    ...options.run,
+    driver: options.driver ?? defaultDriver(config),
+    index,
+    state,
+    claudeHome: config.claudeHome,
+  });
+  index.setHubView(runner);
 
   const server = createServer();
   let port: number;
@@ -79,17 +101,21 @@ export async function startServer(
     webRoot: options.webRoot,
     dev: options.dev,
     rename: options.rename,
-    hub: options.hub,
+    hub: options.hub ?? runner,
+    runner,
     canvas: options.canvas,
     summarizer: options.summarizer,
   });
   server.on('request', getRequestListener(app.fetch));
   attachWs(server);
   const disconnect = sockets.connectIndex(index);
+  const disconnectRunner = connectRunner(runner, sockets);
 
   let closing: Promise<void> | null = null;
   const close = (): Promise<void> => {
     closing ??= (async () => {
+      runner.shutdown();
+      disconnectRunner();
       disconnect();
       await index.stop();
       await sockets.close();
@@ -98,7 +124,7 @@ export async function startServer(
     return closing;
   };
   const url = `http://${LOOPBACK}:${port}`;
-  return { url, launchUrl: `${url}/?t=${token}`, token, port, close, state, index, sockets, server };
+  return { url, launchUrl: `${url}/?t=${token}`, token, port, close, state, index, runner, sockets, server };
 }
 
 function isEntryModule(): boolean {

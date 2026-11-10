@@ -5,6 +5,7 @@ import { ZodError } from 'zod';
 import { isDevMode } from './auth';
 import type { AppDeps } from './deps';
 import { HttpError, fail } from './envelope';
+import { registerRunRoutes } from './routes-run';
 import { registerSessionRoutes } from './routes-sessions';
 import { installGuards } from './security';
 import { registerStaticRoutes } from './static';
@@ -51,7 +52,7 @@ export function createApp(deps: AppDeps): CreatedApp {
 export type RouteRegistrar = (app: Hono, deps: AppDeps) => void;
 
 /** Route groups, registered in order. Add new groups here. */
-const ROUTE_GROUPS: readonly RouteRegistrar[] = [registerSessionRoutes];
+const ROUTE_GROUPS: readonly RouteRegistrar[] = [registerSessionRoutes, registerRunRoutes];
 
 function handleError(err: Error, c: Parameters<typeof fail>[0]): Response {
   if (err instanceof HttpError) return fail(c, err.status, err.code, err.message);

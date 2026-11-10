@@ -1,0 +1,208 @@
+/**
+ * Maps the Agent SDK's message stream to driver events. Item ids follow the timeline
+ * rules (server/brief/timeline.ts) so a streamed item and the same item read back from
+ * the transcript share an id: user -> uuid, tool -> tool_use id, assistant text ->
+ * `${message.id}:t${k}`, thinking -> `${message.id}:h${k}`, notice -> `${uuid}:n`.
+ *
+ * Stateful by necessity (stream block indexes, ordinals, the current station and the
+ * queue of sent messages), but performs no I/O.
+ */
+import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { TimelineItem } from '../../shared/schema';
+import { displayText } from '../brief/ansi';
+import { capResult, toolSummary } from '../brief/timeline';
+import type { DriverEvent } from './driver';
+
+type ToolItem = Extract<TimelineItem, { type: 'tool' }>;
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null;
+const ERROR_MAX = 300;
+
+/** Fields of a message read defensively: the SDK's union grows over time. */
+function fields(msg: SDKMessage): Obj {
+  return msg as unknown as Obj;
+}
+
+function blocksOf(message: unknown): Obj[] {
+  if (!isObj(message)) return [];
+  const content = message.content;
+  if (typeof content === 'string') return [{ type: 'text', text: content }];
+  return Array.isArray(content) ? content.filter(isObj) : [];
+}
+
+function atOf(m: Obj): number {
+  const t = typeof m.timestamp === 'string' ? Date.parse(m.timestamp) : Number.NaN;
+  return Number.isNaN(t) ? Date.now() : t;
+}
+
+export function resultErrorMessage(m: Obj): string {
+  const errors = Array.isArray(m.errors) ? m.errors.filter((e): e is string => typeof e === 'string' && e !== '') : [];
+  const first = errors[0] ?? (m.subtype === 'success' && typeof m.result === 'string' && m.result !== '' ? m.result : null);
+  if (first !== null) return displayText(first).slice(0, ERROR_MAX);
+  return `The turn ended with an error (${String(m.subtype)}).`;
+}
+
+export class LiveMapper {
+  private station: string | null = null;
+  private queue: string[] = [];
+  private inTurn = false;
+  private readonly ordinals = new Map<string, number>();
+  private readonly streamOrdinals = new Map<string, number>();
+  private streamMsgId: string | null = null;
+  private blockIds = new Map<number, string>();
+  private readonly tools = new Map<string, ToolItem>();
+
+  setStation(uuid: string): void {
+    this.station = uuid;
+  }
+
+  /** A message was sent; its turn starts later (possibly after queued ones). */
+  queued(uuid: string): void {
+    this.queue = [...this.queue, uuid];
+  }
+
+  map(msg: SDKMessage): DriverEvent[] {
+    const m = fields(msg);
+    switch (m.type) {
+      case 'system': return this.system(m);
+      case 'stream_event': return this.mainThread(m) ? [...this.begin(m), ...this.streamEvent(m)] : [];
+      case 'assistant': return this.mainThread(m) ? [...this.begin(m), ...this.assistant(m)] : [];
+      case 'user': return this.mainThread(m) ? this.user(m) : [];
+      case 'result': return this.result(m);
+      default: return [];
+    }
+  }
+
+  private mainThread(m: Obj): boolean {
+    return m.parent_tool_use_id === null || m.parent_tool_use_id === undefined;
+  }
+
+  private takeQueued(uuid: string): boolean {
+    if (!this.queue.includes(uuid)) return false;
+    this.queue = this.queue.filter((u) => u !== uuid);
+    return true;
+  }
+
+  private begin(m: Obj): DriverEvent[] {
+    if (this.inTurn) return [];
+    this.inTurn = true;
+    const hint = typeof m.user_message_uuid === 'string' ? m.user_message_uuid : null;
+    const picked = hint !== null && this.queue.includes(hint) ? hint : this.queue[0];
+    const started: DriverEvent[] = [];
+    if (picked !== undefined && this.takeQueued(picked)) {
+      this.station = picked;
+      started.push({ type: 'turn_started', uuid: picked });
+    }
+    return [...started, { type: 'state', state: 'running' }];
+  }
+
+  private end(): DriverEvent[] {
+    this.inTurn = false;
+    this.streamMsgId = null;
+    this.blockIds = new Map();
+    return [{ type: 'state', state: 'idle' }];
+  }
+
+  private system(m: Obj): DriverEvent[] {
+    if (m.subtype === 'init' && typeof m.session_id === 'string') {
+      return [{ type: 'init', sessionId: m.session_id, ...(typeof m.model === 'string' && { model: m.model }) }];
+    }
+    if (m.subtype !== 'session_state_changed') return [];
+    if (m.state === 'running') return this.begin(m);
+    if (m.state !== 'idle') return [];
+    // Authoritative turn-over: anything still queued was folded into the turn that just ended.
+    const folded = this.queue.map((uuid): DriverEvent => ({ type: 'turn_started', uuid }));
+    this.queue = [];
+    return [...folded, ...this.end()];
+  }
+
+  private result(m: Obj): DriverEvent[] {
+    const failed = m.subtype !== 'success' || m.is_error === true;
+    return [...(failed ? [{ type: 'error', message: resultErrorMessage(m) } as const] : []), ...this.end()];
+  }
+
+  private nextOrdinal(map: Map<string, number>, key: string): number {
+    const k = map.get(key) ?? 0;
+    map.set(key, k + 1);
+    return k;
+  }
+
+  private streamEvent(m: Obj): DriverEvent[] {
+    const event = isObj(m.event) ? m.event : {};
+    if (event.type === 'message_start' && isObj(event.message) && typeof event.message.id === 'string') {
+      this.streamMsgId = event.message.id;
+      this.blockIds = new Map();
+      return [];
+    }
+    if (event.type === 'content_block_start' && typeof event.index === 'number') return this.blockStart(event, atOf(m));
+    if (event.type === 'content_block_delta' && typeof event.index === 'number' && isObj(event.delta)) {
+      const id = this.blockIds.get(event.index);
+      const d = event.delta;
+      if (id === undefined || d.type !== 'text_delta' || typeof d.text !== 'string' || d.text === '') return [];
+      return [{ type: 'delta', itemId: id, text: displayText(d.text) }];
+    }
+    return [];
+  }
+
+  private blockStart(event: Obj, at: number): DriverEvent[] {
+    const block = isObj(event.content_block) ? event.content_block : {};
+    const msgId = this.streamMsgId;
+    if (block.type !== 'text' || msgId === null) return [];
+    const id = `${msgId}:t${this.nextOrdinal(this.streamOrdinals, msgId)}`;
+    this.blockIds.set(event.index as number, id);
+    const item: TimelineItem = { type: 'assistant_text', id, stationUuid: this.station ?? '', at, text: '', streaming: true };
+    return [{ type: 'items', items: [item] }];
+  }
+
+  private assistant(m: Obj): DriverEvent[] {
+    const message = isObj(m.message) ? m.message : {};
+    const station = this.station ?? '';
+    const at = atOf(m);
+    if (m.error !== undefined || message.model === '<synthetic>') {
+      const text = blocksOf(message).filter((b) => b.type === 'text').map((b) => String(b.text ?? '')).join('\n');
+      const id = `${typeof m.uuid === 'string' ? m.uuid : 'error'}:n`;
+      const notice: TimelineItem = { type: 'notice', id, stationUuid: station, at, level: 'error', text: capResult(text || String(m.error ?? 'API error')).result };
+      return [{ type: 'items', items: [notice] }];
+    }
+    const msgId = typeof message.id === 'string' ? message.id : String(m.uuid ?? 'unknown');
+    const items = blocksOf(message).flatMap((b) => this.blockItem(b, msgId, station, at));
+    return items.length === 0 ? [] : [{ type: 'items', items }];
+  }
+
+  private blockItem(b: Obj, msgId: string, station: string, at: number): TimelineItem[] {
+    if (b.type === 'text' && typeof b.text === 'string') {
+      return [{ type: 'assistant_text', id: `${msgId}:t${this.nextOrdinal(this.ordinals, `${msgId}:t`)}`, stationUuid: station, at, text: displayText(b.text) }];
+    }
+    if (b.type === 'thinking' && typeof b.thinking === 'string') {
+      return [{ type: 'thinking', id: `${msgId}:h${this.nextOrdinal(this.ordinals, `${msgId}:h`)}`, stationUuid: station, at, text: displayText(b.thinking) }];
+    }
+    if (b.type === 'tool_use' && typeof b.id === 'string' && typeof b.name === 'string') {
+      const item: ToolItem = { type: 'tool', id: b.id, stationUuid: station, at, name: b.name, summary: toolSummary(b.name, b.input), input: b.input, status: 'running' };
+      this.tools.set(b.id, item);
+      return [item];
+    }
+    return [];
+  }
+
+  private user(m: Obj): DriverEvent[] {
+    const blocks = blocksOf(m.message);
+    const results = blocks.filter((b) => b.type === 'tool_result' && typeof b.tool_use_id === 'string');
+    if (results.length === 0) {
+      // A replayed message of ours: its turn has started.
+      return typeof m.uuid === 'string' && this.queue.includes(m.uuid) ? this.beginWith(m.uuid) : [];
+    }
+    const items = results.flatMap((r): TimelineItem[] => {
+      const item = this.tools.get(r.tool_use_id as string);
+      if (item === undefined) return [];
+      const next: ToolItem = { ...item, ...capResult(r.content), status: r.is_error === true ? 'error' : 'ok' };
+      this.tools.set(item.id, next);
+      return [next];
+    });
+    return [...this.begin(m), ...(items.length === 0 ? [] : [{ type: 'items', items } as const])];
+  }
+
+  private beginWith(uuid: string): DriverEvent[] {
+    if (!this.inTurn) return this.begin({ user_message_uuid: uuid });
+    return this.takeQueued(uuid) ? [{ type: 'turn_started', uuid }] : [];
+  }
+}

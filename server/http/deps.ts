@@ -1,5 +1,6 @@
 import type { Config } from '../config';
 import type { SessionIndex } from '../index/session-index';
+import type { RunnerHub } from '../run/runner-hub';
 import type { AtriumState } from '../store/state';
 import type { PermissionRequest, Visual } from '../../shared/schema';
 
@@ -30,6 +31,8 @@ export type AppDeps = {
   /** Renames a session for the terminal too. Defaults to the Agent SDK's `renameSession`. */
   rename?: RenameFn;
   hub?: HubLike;
+  /** Runs sessions (Task 6); the run routes answer 503 without it. */
+  runner?: RunnerHub;
   canvas?: CanvasLike;
   summarizer?: SummarizerLike;
 };
