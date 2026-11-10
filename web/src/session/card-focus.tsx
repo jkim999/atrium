@@ -54,7 +54,8 @@ export function announcement(request: PermissionRequest | undefined): string {
   if (!request) return '';
   if (request.kind === 'question') return `Claude has a question. ${KEY_HINT}`;
   if (request.kind === 'plan') return `Claude proposes a plan and is waiting. ${KEY_HINT}`;
-  return `Claude is asking for permission: ${request.title ?? request.toolName}. ${KEY_HINT}`;
+  // The hub already words a permission ("Claude wants to run npm test"); without one, name the tool.
+  return `${request.title ?? `Claude is asking for permission to use ${request.toolName}`}. ${KEY_HINT}`;
 }
 
 /** A polite live region naming the newest card that waits. Always in the page, so a change is spoken. */

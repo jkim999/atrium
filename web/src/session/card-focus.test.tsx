@@ -45,7 +45,7 @@ describe('cards and focus', () => {
     ask();
     await screen.findByRole('group', { name: 'Bash' });
     expect(document.activeElement).toBe(composer());
-    expect(region.textContent).toBe('Claude is asking for permission: Bash. Press Option A to go to it.');
+    expect(region.textContent).toBe('Claude is asking for permission to use Bash. Press Option A to go to it.');
     expect(document.querySelector('.ses-composer__hint')?.textContent).toContain('answer the card above');
   });
 
