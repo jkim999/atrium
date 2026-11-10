@@ -19,6 +19,13 @@ if (process.env[ROOT_KEY] === undefined) {
 }
 const root = process.env[ROOT_KEY] as string;
 
+/**
+ * The suite runs with reduced motion, so no assertion waits on an animation.
+ * `ATRIUM_E2E_MOTION=on npm run e2e` runs it with motion enabled instead, to
+ * prove the animated product passes the same flows.
+ */
+const reducedMotion = process.env.ATRIUM_E2E_MOTION === 'on' ? 'no-preference' : 'reduce';
+
 export default defineConfig({
   testDir: 'e2e',
   workers: 1,
@@ -29,7 +36,7 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: `http://127.0.0.1:${E2E_PORT}`,
-    reducedMotion: 'reduce',
+    reducedMotion,
     trace: 'retain-on-failure',
     ...devices['Desktop Chrome'],
     viewport: { width: 1440, height: 900 },
