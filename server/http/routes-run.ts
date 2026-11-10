@@ -13,7 +13,7 @@ import { HttpError, ok, parseBody } from './envelope';
 import type { Sockets } from './ws';
 
 export const INDEX_WAIT_MS = 10_000;
-const INDEX_POLL_MS = 50;
+const INDEX_POLL_MS = 25;
 
 function sessionIdParam(raw: string): string {
   if (!SESSION_ID_RE.test(raw)) throw new HttpError(400, 'bad_id', 'Session id is not valid.');
@@ -26,7 +26,7 @@ function runnerOf(deps: AppDeps): RunnerHub {
 }
 
 /** Run a hub call, turning its refusals into HTTP errors. */
-async function hubCall<T>(fn: () => Promise<T>): Promise<T> {
+export async function hubCall<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (err) {
@@ -42,13 +42,18 @@ async function directoryOf(cwd: string): Promise<string> {
   return path;
 }
 
-/** The index picks a new transcript up from the file watcher; wait for it, then recompute. */
+/**
+ * Index a session the hub just started, without waiting for the file watcher. The first transcript
+ * line may land a moment after the driver starts, so retry briefly. The answer is navigable at once.
+ */
 async function indexedEntry(index: SessionIndex, id: string): Promise<SessionEntry> {
   const deadline = Date.now() + INDEX_WAIT_MS;
-  while (index.get(id) === null && Date.now() < deadline) await new Promise((r) => setTimeout(r, INDEX_POLL_MS));
-  const entry = index.get(id) === null ? null : await index.refresh(id);
-  if (entry === null) throw new HttpError(504, 'not_indexed', 'The session started but is not indexed yet.');
-  return entry;
+  for (;;) {
+    const entry = await index.track(id);
+    if (entry !== null) return entry;
+    if (Date.now() >= deadline) throw new HttpError(504, 'not_indexed', 'The session started but is not indexed yet.');
+    await new Promise((r) => setTimeout(r, INDEX_POLL_MS));
+  }
 }
 
 export function registerRunRoutes(app: Hono, deps: AppDeps): void {
@@ -77,7 +82,7 @@ export function registerRunRoutes(app: Hono, deps: AppDeps): void {
   app.post('/api/sessions/:id/fork', async (c) => {
     const id = sessionIdParam(c.req.param('id'));
     const forkId = await hubCall(() => runnerOf(deps).fork(id));
-    return ok(c, { id: forkId });
+    return ok(c, await indexedEntry(index, forkId));
   });
 
   app.post('/api/sessions/:id/interrupt', async (c) => {

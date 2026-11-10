@@ -3,8 +3,12 @@ import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { getRequestListener } from '@hono/node-server';
+import { Summarizer } from './brief/summarizer';
+import { CANVAS_GUIDE } from './canvas/guide';
+import { CanvasStore } from './canvas/store';
+import { canvasTools } from './canvas/tools';
 import { loadConfig, type Config } from './config';
-import { DEFAULT_WEB_ROOT, createApp } from './http/app';
+import { DEFAULT_WEB_ROOT, createApp, createSockets } from './http/app';
 import { ensureToken } from './http/auth';
 import type { AppDeps } from './http/deps';
 import { connectRunner } from './http/routes-run';
@@ -39,6 +43,8 @@ export type RunningServer = {
   state: AtriumState;
   index: SessionIndex;
   runner: RunnerHub;
+  canvas: CanvasStore;
+  summarizer: Summarizer;
   sockets: Sockets;
   server: Server;
 };
@@ -76,14 +82,20 @@ export async function startServer(
   await state.load();
   const index = new SessionIndex(config, state, { registryPollMs: options.registryPollMs });
   await index.start();
+  const driver = options.driver ?? defaultDriver(config);
+  const canvas = new CanvasStore(config.atriumHome);
   const runner = new RunnerHub({
+    toolsFor: (sessionIdRef) => canvasTools(canvas, sessionIdRef),
+    systemAppend: CANVAS_GUIDE,
     ...options.run,
-    driver: options.driver ?? defaultDriver(config),
+    driver,
     index,
     state,
     claudeHome: config.claudeHome,
   });
   index.setHubView(runner);
+  const sockets = createSockets(token, index);
+  const summarizer = new Summarizer({ oneShot: (o) => driver.oneShot(o), state, index, sockets });
 
   const server = createServer();
   let port: number;
@@ -93,7 +105,7 @@ export async function startServer(
     await index.stop();
     throw err;
   }
-  const { app, attachWs, sockets } = createApp({
+  const { app, attachWs } = createApp({
     config: { ...config, port },
     token,
     state,
@@ -104,7 +116,9 @@ export async function startServer(
     hub: options.hub ?? runner,
     runner,
     canvas: options.canvas,
-    summarizer: options.summarizer,
+    canvasStore: canvas,
+    summarizer: options.summarizer ?? summarizer,
+    sockets,
   });
   server.on('request', getRequestListener(app.fetch));
   attachWs(server);
@@ -124,7 +138,9 @@ export async function startServer(
     return closing;
   };
   const url = `http://${LOOPBACK}:${port}`;
-  return { url, launchUrl: `${url}/?t=${token}`, token, port, close, state, index, runner, sockets, server };
+  return {
+    url, launchUrl: `${url}/?t=${token}`, token, port, close, state, index, runner, canvas, summarizer, sockets, server,
+  };
 }
 
 function isEntryModule(): boolean {

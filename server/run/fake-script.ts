@@ -68,10 +68,11 @@ export const SAMPLE_OPTIONS: OptionsSpec = {
 };
 
 type CanvasScript = { tool: string; input: Entry; done: string };
+// Inputs have the draw tools' own shape (spec §6.6): the title beside the spec's fields.
 const CANVAS_SCRIPTS: Record<'diagram' | 'plan' | 'options', CanvasScript> = {
-  diagram: { tool: 'draw_diagram', input: { title: 'Auth service', spec: SAMPLE_DIAGRAM }, done: 'I drew the auth service on the canvas.' },
-  plan: { tool: 'draw_plan', input: { title: 'Token cache plan', spec: SAMPLE_PLAN }, done: 'The plan is on the canvas.' },
-  options: { tool: 'draw_options', input: { title: 'Cache choice', spec: SAMPLE_OPTIONS }, done: 'The options are on the canvas.' },
+  diagram: { tool: 'draw_diagram', input: { title: 'Auth service', ...SAMPLE_DIAGRAM }, done: 'I drew the auth service on the canvas.' },
+  plan: { tool: 'draw_plan', input: { title: 'Token cache plan', ...SAMPLE_PLAN }, done: 'The plan is on the canvas.' },
+  options: { tool: 'draw_options', input: { title: 'Cache choice', ...SAMPLE_OPTIONS }, done: 'The options are on the canvas.' },
 };
 
 const has = (prompt: string, word: string): boolean => new RegExp(`\\b${word}\\b`, 'i').test(prompt);

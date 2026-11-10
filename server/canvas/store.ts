@@ -52,6 +52,8 @@ function withPositions(v: Visual, positions: Positions | undefined): Visual {
   return (positions === undefined ? rest : { ...rest, positions }) as Visual;
 }
 
+const sameSpec = (a: VisualSpec, b: VisualSpec): boolean => JSON.stringify(a) === JSON.stringify(b);
+
 /** True when the owner has edits Claude has not been told about. */
 export function hasUnsentEdits(v: Visual): boolean {
   return v.origin === 'owner' && diffSpec(v.kind, v.agentSpec, v.spec).length > 0;
@@ -190,6 +192,10 @@ export class CanvasStore extends EventEmitter {
   ): Promise<Visual | Conflict> {
     return this.enqueue(sessionId, async () => {
       const v = await this.require(sessionId, id);
+      if (positions !== undefined && !opts.markSent && sameSpec(v.spec, spec)) {
+        // Dragging a node is not an edit: no new revision, origin and change marks stay.
+        return this.replace(sessionId, withPositions({ ...v, updatedAt: Date.now() }, prunePositions(v.kind, spec, positions)));
+      }
       if (v.origin === 'agent' && v.revision > baseRevision) return { conflict: v };
       const next = withPositions(
         {

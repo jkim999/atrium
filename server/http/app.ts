@@ -5,8 +5,10 @@ import { ZodError } from 'zod';
 import { isDevMode } from './auth';
 import type { AppDeps } from './deps';
 import { HttpError, fail } from './envelope';
-import { registerRunRoutes } from './routes-run';
+import { registerCanvasRoutes } from './routes-canvas';
+import { hubCall, registerRunRoutes } from './routes-run';
 import { registerSessionRoutes } from './routes-sessions';
+import { registerSummaryRoutes } from './routes-summary';
 import { installGuards } from './security';
 import { registerStaticRoutes } from './static';
 import { Sockets } from './ws';
@@ -33,20 +35,37 @@ export function createApp(deps: AppDeps): CreatedApp {
   installGuards(app, { port: deps.config.port, dev, token: deps.token });
   app.onError(handleError);
   app.notFound((c) => fail(c, 404, 'not_found', 'Not found.'));
+  const sockets = deps.sockets ?? createSockets(deps.token, deps.index);
   for (const register of ROUTE_GROUPS) register(app, deps);
+  registerOptionalRoutes(app, deps, sockets);
   registerStaticRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT);
-
-  const sockets = new Sockets({
-    token: deps.token,
-    onSubscribe: (id) => deps.index.watchBrief(id),
-    onUnsubscribe: (id) => deps.index.unwatchBrief(id),
-    log: logError,
-  });
   return {
     app,
     sockets,
     attachWs: (server) => attachUpgrade(server, sockets, deps.config.port, dev),
   };
+}
+
+/** The WebSocket hub; subscribing to a session keeps its brief watched in the index. */
+export function createSockets(token: string, index: AppDeps['index']): Sockets {
+  return new Sockets({
+    token,
+    onSubscribe: (id) => index.watchBrief(id),
+    onUnsubscribe: (id) => index.unwatchBrief(id),
+    log: logError,
+  });
+}
+
+/** Canvas and summary routes exist only when their services were given. */
+function registerOptionalRoutes(app: Hono, deps: AppDeps, sockets: Sockets): void {
+  const { runner, canvasStore, summarizer } = deps;
+  if (summarizer !== undefined) registerSummaryRoutes(app, { summarizer, index: deps.index });
+  if (canvasStore === undefined || runner === undefined) return;
+  registerCanvasRoutes(app, {
+    canvas: canvasStore,
+    hub: { has: (id) => runner.has(id), send: (id, text) => hubCall(() => runner.send(id, text)) },
+    sockets,
+  });
 }
 
 export type RouteRegistrar = (app: Hono, deps: AppDeps) => void;

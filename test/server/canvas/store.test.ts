@@ -33,6 +33,17 @@ describe('CanvasStore', () => {
     expect(await fresh.list(SID)).toEqual([v]);
   });
 
+  it('a positions-only owner PUT is not an edit: revision, origin and previous stay', async () => {
+    const v = await seed();
+    const updated = await ctx.store.updateFromAgent(SID, v.id, spec('Postgres'), undefined, 1);
+    if ('conflict' in updated) throw new Error('unexpected conflict');
+    const moved = await ctx.store.updateFromOwner(SID, v.id, spec('Postgres'), { db: { x: 5, y: 6 } }, updated.revision);
+    expect(moved).toMatchObject({ revision: 2, origin: 'agent', previous: v.spec, positions: { db: { x: 5, y: 6 } } });
+    // A later real edit still bumps the revision.
+    const edited = await ctx.store.updateFromOwner(SID, v.id, spec('Mongo'), undefined, 2);
+    expect(edited).toMatchObject({ revision: 3, origin: 'owner', positions: { db: { x: 5, y: 6 } } });
+  });
+
   it('owner edit bumps revision, keeps previous, prunes positions of removed nodes', async () => {
     const v = await seed();
     const a = await ctx.store.updateFromOwner(SID, v.id, spec('Postgres'), { gw: { x: 1, y: 2 }, db: { x: 3, y: 4 } }, 1);

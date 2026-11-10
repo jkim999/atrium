@@ -12,7 +12,7 @@ import { HttpError, ok, parseBody } from './envelope';
 /** What the feedback route needs from the run hub. */
 export interface CanvasHub {
   has(sessionId: string): boolean;
-  send(sessionId: string, text: string): { uuid: string };
+  send(sessionId: string, text: string): { uuid: string } | Promise<{ uuid: string }>;
 }
 
 export type CanvasRouteDeps = {
@@ -122,7 +122,7 @@ export function registerCanvasRoutes(app: Hono, deps: CanvasRouteDeps): void {
       throw new HttpError(409, 'not_running', 'This session is not running in Atrium, so Claude cannot be sent a message.');
     }
     const visual = await applyAction(canvas, sessionId, found, action);
-    const { uuid } = hub.send(sessionId, feedbackMessage(visual, action));
+    const { uuid } = await hub.send(sessionId, feedbackMessage(visual, action));
     const settled = action.type === 'send_edits' ? await canvas.markSent(sessionId, visual.id) : visual;
     return ok(c, { uuid, visual: settled });
   });

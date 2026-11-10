@@ -7,8 +7,9 @@ import {
   type TimelineItem,
 } from '../../shared/schema';
 import { SESSION_ID_RE } from '../../shared/text';
+import { maybeAutoSummarize } from '../brief/summarizer';
 import { entriesToTimeline } from '../brief/timeline';
-import type { AppDeps, RenameFn } from './deps';
+import type { AppDeps, CanvasLike, RenameFn } from './deps';
 import { HttpError, ok, parseBody } from './envelope';
 
 export const TIMELINE_DEFAULT_LIMIT = 200;
@@ -55,7 +56,8 @@ export function registerSessionRoutes(app: Hono, deps: AppDeps): void {
     const found = await index.detail(id);
     if (found === null) throw notFound();
     index.watchBrief(id);
-    const canvas = deps.canvas ? await deps.canvas.list(id) : { visuals: [], unreadable: [] };
+    const canvas = await canvasOf(deps, id);
+    if (deps.summarizer) maybeAutoSummarize(deps.summarizer, state, found.entry, found.brief);
     const detail: SessionDetail = {
       entry: found.entry,
       brief: found.brief,
@@ -92,6 +94,12 @@ export function registerSessionRoutes(app: Hono, deps: AppDeps): void {
     if (body.title !== undefined) await renameOrFail(rename, id, body.title);
     return ok(c, await index.refresh(id));
   });
+}
+
+async function canvasOf(deps: AppDeps, id: string): ReturnType<CanvasLike['list']> {
+  if (deps.canvas) return deps.canvas.list(id);
+  if (deps.canvasStore) return deps.canvasStore.listAll(id);
+  return { visuals: [], unreadable: [] };
 }
 
 async function renameOrFail(rename: RenameFn, id: string, title: string): Promise<void> {
