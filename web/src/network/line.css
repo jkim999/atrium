@@ -1,0 +1,216 @@
+/*
+ * The Line. One constant-weight stroke; seen ink is --text-3, unseen is amber.
+ * `--line-ground` is the colour behind the line; a host that changes its
+ * background (a hovered row) sets it so hollow glyphs stay opaque.
+ */
+
+.line {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.line__scroll {
+  overflow: hidden;
+}
+
+.line[data-size='full'] .line__scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+
+.line__track {
+  position: relative;
+}
+
+.line__svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* ---------- Drawn marks ---------- */
+
+.line__segment,
+.line__cap,
+.line__notch line {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: var(--line-w);
+  stroke-linecap: round;
+}
+
+.line__segment[data-unseen],
+.line__notch line {
+  stroke: var(--amber);
+}
+
+.line__glyph {
+  color: var(--text-3);
+}
+
+.line__glyph[data-unseen] {
+  color: var(--amber);
+}
+
+/* State inks win over seen/unseen: working, needed, failed. */
+.line__glyph[data-glyph='ring'] {
+  color: var(--cobalt);
+}
+
+.line__glyph[data-glyph='interchange'] {
+  color: var(--amber);
+}
+
+.line__glyph[data-glyph='cross'] {
+  color: var(--scarlet);
+}
+
+.line__active-ring {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+/* ---------- Origin count ---------- */
+
+.line__count {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding-right: 6px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 24px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ---------- Stations: hit targets over the drawing ---------- */
+
+.line__station {
+  position: absolute;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  translate: -50% 0;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+
+.line__station:focus-visible {
+  border-radius: 50%;
+  outline-offset: 0;
+}
+
+@media (hover: hover) {
+  .line__station:hover {
+    background: color-mix(in oklch, var(--text) 12%, transparent);
+  }
+}
+
+.line__station:active {
+  background: color-mix(in oklch, var(--text) 20%, transparent);
+}
+
+.line__seen {
+  position: absolute;
+  top: 2px;
+  width: 10px;
+  height: 20px;
+  translate: -50% 0;
+}
+
+/* ---------- Labels (full size): fixed size, real text, two alternating rows ---------- */
+
+.line__label {
+  position: absolute;
+  left: 50%;
+  width: 80px;
+  padding-inline: 2px;
+  overflow: hidden;
+  translate: -50% 0;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--dur-1) var(--ease-out);
+}
+
+.line__station[data-active] .line__label,
+.line__station:hover .line__label,
+.line__station:focus-visible .line__label {
+  color: var(--text);
+}
+
+.line__station[data-active] .line__label {
+  font-weight: var(--fw-medium);
+}
+
+/* ---------- Running readout ---------- */
+
+.line__readout {
+  position: absolute;
+  top: 0;
+  color: var(--cobalt);
+  font-size: var(--fs-xs);
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.line__readout-tools {
+  color: var(--text-3);
+}
+
+/* ---------- Station tip: the one popover elevation ---------- */
+
+.station-tip {
+  position: fixed;
+  z-index: var(--z-pop);
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: 320px;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--ground-2);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--fs-sm);
+  pointer-events: none;
+}
+
+.station-tip__meta,
+.station-tip__activity {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+
+.station-tip__unseen {
+  color: var(--amber);
+}
+
+.station-tip__label {
+  font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
+}
+
+.station-tip__prompt {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
