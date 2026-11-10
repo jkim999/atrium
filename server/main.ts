@@ -1,2 +1,139 @@
-console.log('atrium server: not implemented');
-process.exit(0);
+import { existsSync, realpathSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { getRequestListener } from '@hono/node-server';
+import { loadConfig, type Config } from './config';
+import { DEFAULT_WEB_ROOT, createApp } from './http/app';
+import { ensureToken } from './http/auth';
+import type { AppDeps } from './http/deps';
+import type { Sockets } from './http/ws';
+import { SessionIndex } from './index/session-index';
+import { AtriumState } from './store/state';
+
+const LOOPBACK = '127.0.0.1';
+
+export type ServerOptions = Partial<Pick<AppDeps, 'webRoot' | 'dev' | 'rename' | 'hub' | 'canvas' | 'summarizer'>> & {
+  /** Registry poll interval of the session index (tests use a short one). */
+  registryPollMs?: number;
+};
+
+export type RunningServer = {
+  /** Base URL, e.g. `http://127.0.0.1:4317` (no token). */
+  url: string;
+  /** URL to open in a browser: `url` plus `/?t=<token>`. */
+  launchUrl: string;
+  token: string;
+  port: number;
+  close(): Promise<void>;
+  /** The live parts, for tests and for later tasks that extend `startServer`. */
+  state: AtriumState;
+  index: SessionIndex;
+  sockets: Sockets;
+  server: Server;
+};
+
+function listen(server: Server, port: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen({ port, host: LOOPBACK }, () => {
+      server.off('error', reject);
+      const address = server.address();
+      resolve(typeof address === 'object' && address !== null ? address.port : port);
+    });
+  });
+}
+
+function closeHttp(server: Server): Promise<void> {
+  return new Promise((resolve) => {
+    server.close(() => resolve());
+    server.closeAllConnections();
+  });
+}
+
+/** Start the index and the HTTP/WebSocket server on 127.0.0.1. Port 0 picks a free port. */
+export async function startServer(
+  overrides: Partial<Config> = {},
+  options: ServerOptions = {},
+): Promise<RunningServer> {
+  const config: Config = { ...loadConfig(), ...overrides };
+  const token = await ensureToken(config.atriumHome);
+  const state = new AtriumState(config.atriumHome);
+  await state.load();
+  const index = new SessionIndex(config, state, { registryPollMs: options.registryPollMs });
+  await index.start();
+
+  const server = createServer();
+  let port: number;
+  try {
+    port = await listen(server, config.port);
+  } catch (err) {
+    await index.stop();
+    throw err;
+  }
+  const { app, attachWs, sockets } = createApp({
+    config: { ...config, port },
+    token,
+    state,
+    index,
+    webRoot: options.webRoot,
+    dev: options.dev,
+    rename: options.rename,
+    hub: options.hub,
+    canvas: options.canvas,
+    summarizer: options.summarizer,
+  });
+  server.on('request', getRequestListener(app.fetch));
+  attachWs(server);
+  const disconnect = sockets.connectIndex(index);
+
+  let closing: Promise<void> | null = null;
+  const close = (): Promise<void> => {
+    closing ??= (async () => {
+      disconnect();
+      await index.stop();
+      await sockets.close();
+      await closeHttp(server);
+    })();
+    return closing;
+  };
+  const url = `http://${LOOPBACK}:${port}`;
+  return { url, launchUrl: `${url}/?t=${token}`, token, port, close, state, index, sockets, server };
+}
+
+function isEntryModule(): boolean {
+  const entry = process.argv[1];
+  if (entry === undefined) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(entry)).href;
+  } catch {
+    return false;
+  }
+}
+
+async function run(): Promise<void> {
+  const config = loadConfig();
+  let running: RunningServer;
+  try {
+    running = await startServer(config);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE') {
+      console.error(`Port ${config.port} is in use. Set ATRIUM_PORT.`);
+    } else {
+      console.error('atrium: failed to start', err);
+    }
+    process.exit(1);
+  }
+  if (!existsSync(join(DEFAULT_WEB_ROOT, 'index.html'))) {
+    console.error('Web app not built (dist/web/index.html missing). Run: npm run build');
+  }
+  console.log(`Atrium: ${running.launchUrl}`);
+  const stop = (): void => {
+    void running.close().then(() => process.exit(0));
+  };
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+}
+
+if (isEntryModule()) void run();
+
