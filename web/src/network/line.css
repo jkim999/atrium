@@ -21,6 +21,19 @@
   overscroll-behavior-x: contain;
 }
 
+/* More turns out of view on a side: that edge fades instead of cutting a label in half. */
+.line__scroll[data-more-start] {
+  mask-image: linear-gradient(to right, transparent, #000 40px);
+}
+
+.line__scroll[data-more-end] {
+  mask-image: linear-gradient(to left, transparent, #000 40px);
+}
+
+.line__scroll[data-more-start][data-more-end] {
+  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+}
+
 .line__track {
   position: relative;
 }

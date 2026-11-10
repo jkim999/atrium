@@ -41,6 +41,9 @@
 }
 
 .topbar__search {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
   margin-left: auto;
 }
 

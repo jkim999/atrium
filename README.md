@@ -54,6 +54,30 @@ which roughly halves the server's resident memory with hundreds of sessions inde
 
 Tests and the demo always point both homes at temp directories.
 
+## Model calls Atrium makes on its own
+
+Summaries are written by `claude-haiku-5-5` on your account, one call each:
+
+- when you open a session whose last finished turn has no summary;
+- in the background, for sessions you have not opened: not batch runs, at least two
+  turns, still for two minutes, active in the last 14 days, a few per 30 s sweep. That is
+  about one call per finished turn per session.
+
+Both stop when `settings.autoSummary` is `false` in `ATRIUM_HOME/state.json` (there is no
+switch for it in the interface yet). Tests never reach a real model.
+
+A summary also says what the session is waiting on you for, if anything. While it covers
+the last turn and the session was active within a week, that raises the session to
+**Needs you** until a new turn starts, whether or not you have looked at it.
+
+## Notifications
+
+The bell in the Network's top bar (or "Turn notifications on" in the palette) asks the
+browser for permission once. After that Atrium notifies when a session starts needing
+you, stops on an error, or finishes a turn (five seconds after it goes idle), but only
+while Atrium is not the focused window. Clicking a notification opens the session. The
+choice is kept in this browser.
+
 ## Security model
 
 - The server binds `127.0.0.1` only and rejects requests whose `Host` or `Origin` is not that loopback address and port (DNS rebinding).

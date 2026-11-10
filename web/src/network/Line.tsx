@@ -92,7 +92,31 @@ function useLineScroll(layout: LineLayout, size: LineProps['size'], activeUuid: 
     else if (el.scrollLeft > max) el.scrollLeft = max;
   }, [layout, size, activeUuid]);
 
+  // After both adjustments above, and again whenever the room changes.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || size !== 'full') return;
+    markEdges(el);
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => markEdges(el));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [layout, size, activeUuid]);
+
   return ref;
+}
+
+/**
+ * Marks which ends of a scrolled line have more turns out of view, so the
+ * stylesheet can fade that edge: a label cut by the edge reads as a broken
+ * label, a faded one as a line that goes on. Written to the element directly;
+ * scrolling must not re-render the line.
+ */
+function markEdges(el: HTMLElement | null): void {
+  if (!el) return;
+  const more = el.scrollWidth - el.clientWidth;
+  el.toggleAttribute('data-more-start', more > 1 && el.scrollLeft > 1);
+  el.toggleAttribute('data-more-end', more > 1 && el.scrollLeft < more - 1);
 }
 
 /**
@@ -228,7 +252,7 @@ export function Line({ marks, total, attention, running, size, stations, onStati
 
   return (
     <div ref={roomRef} className="line" data-line="" data-size={size} data-attention={attention} data-motion={reduced ? 'reduced' : 'full'}>
-      <div className="line__scroll" data-line-scroll="" ref={scrollRef} onScroll={hide}>
+      <div className="line__scroll" data-line-scroll="" ref={scrollRef} onScroll={(event) => { hide(); markEdges(event.currentTarget); }}>
         <div className="line__track" style={{ width: layout.width, height }}>
           {layout.hidden > 0 && (
             <span className="line__count num" data-origin-count="" style={{ width: layout.countWidth }}>

@@ -4,12 +4,13 @@
  * one modal in the app, a native <dialog>: the owner asked for it, and it must
  * hold the keyboard until it is dismissed.
  */
-import { ArrowLeft, Check, Contrast, Layers, type LucideIcon, Monitor, Moon, Plus, Search, Sun } from 'lucide-react';
+import { ArrowLeft, Bell, Check, Contrast, Layers, type LucideIcon, Monitor, Moon, Plus, Search, Sun } from 'lucide-react';
 import {
   type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent,
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useNotify, useNotifyStatus } from '../state/notify';
 import { usePrefs } from '../state/prefs';
 import { groupEntries, useSessions } from '../state/sessions';
 import { useStationIndex } from '../state/station-index';
@@ -31,6 +32,7 @@ const ACTION_ICONS: Record<ActionId, LucideIcon> = {
   'look-transit': Contrast,
   'batch-runs': Layers,
   network: ArrowLeft,
+  notify: Bell,
 };
 
 /** Navigation state the Network reads to open its New session panel. */
@@ -85,6 +87,8 @@ function useRun(): (hit: Hit) => void {
         return usePrefs.getState().setLook('graphite');
       case 'look-transit':
         return usePrefs.getState().setLook('transit');
+      case 'notify':
+        return void (useNotify.getState().enabled ? useNotify.getState().disable() : useNotify.getState().enable());
     }
   };
 }
@@ -168,6 +172,7 @@ function useHits(query: string): Hit[] {
   const look = usePrefs((state) => state.look);
   const batchRuns = useSessions((state) => state.filters.programmatic);
   const onNetwork = useLocation().pathname === '/';
+  const notify = useNotifyStatus();
 
   useEffect(() => {
     const wanted = sessionsToPeek(query, ordered);
@@ -177,8 +182,8 @@ function useHits(query: string): Hit[] {
   }, [query, ordered]);
 
   return useMemo(
-    () => [...sessionHits(query, ordered, known), ...actionHits(query, { theme, look, batchRuns, onNetwork })],
-    [query, ordered, known, theme, look, batchRuns, onNetwork],
+    () => [...sessionHits(query, ordered, known), ...actionHits(query, { theme, look, batchRuns, onNetwork, notify })],
+    [query, ordered, known, theme, look, batchRuns, onNetwork, notify],
   );
 }
 

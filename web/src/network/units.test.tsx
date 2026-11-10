@@ -43,13 +43,14 @@ describe('layoutLine', () => {
     expect((full.stations[1]?.x ?? 0) - (full.stations[0]?.x ?? 0)).toBe(44);
   });
 
-  it('a labelled line spreads out while it fits its room, in steps, and packs when it cannot', () => {
+  it('a labelled line spreads out while it fits its room; a long one keeps readable labels and overflows', () => {
     const many = (n: number) => Array.from({ length: n }, (_, i) => mark(i, true));
     const at = (n: number, room?: number) => layoutLine({ ...base, labelled: true, marks: many(n), total: n, size: 'full', room });
     expect(at(4, 840)).toMatchObject({ pitch: 132, labelWidth: 124, labelWrap: true });
     expect(at(9, 840)).toMatchObject({ pitch: 66, labelWidth: 124, labelWrap: false });
-    expect(at(30, 840)).toMatchObject({ pitch: 44, labelWidth: 80, labelWrap: false });
-    expect(at(4)).toMatchObject({ pitch: 44, labelWidth: 80 });
+    expect(at(30, 840)).toMatchObject({ pitch: 66, labelWidth: 124, labelWrap: false });
+    expect(at(30, 840).width).toBeGreaterThan(840);
+    expect(at(4)).toMatchObject({ pitch: 66, labelWidth: 124 });
     expect(at(4, 840).width).toBeLessThanOrEqual(840);
     // The header keeps one height whichever step is in use.
     expect(new Set([at(4, 840), at(9, 840), at(30, 840)].map((layout) => layout.labelRows))).toEqual(new Set([2]));

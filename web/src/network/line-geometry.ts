@@ -13,19 +13,18 @@ export const ROW_MAX_STATIONS = 12;
 /** Height of the drawn strip, and the y of the line within it. */
 export const LINE_HEIGHT = 24;
 export const LINE_Y = 12;
-/** Width of a station label at full size when stations are packed. Wider than the pitch, so labels alternate rows. */
-export const LABEL_WIDTH = 80;
 /**
- * A labelled line spreads out while its stations still fit the room it has, so
- * the labels can be read: the widest spacing that fits is used, and only a long
- * session falls back to the packed pitch and scrolls. Steps, not a sliding
- * scale, so stations move at two known counts and never on every new turn.
- * `wrap` labels sit on one row and take two lines; the others alternate rows.
+ * A labelled line is spaced so its labels can be read: the wide step while the
+ * stations still fit the room it has, the close step after that. A session too
+ * long for the close step keeps it and scrolls, with its newest turns in view;
+ * packing tighter would fit more stations and leave none of them readable.
+ * Steps, not a sliding scale, so stations move at one known count and never on
+ * every new turn. `wrap` labels sit on one row and take two lines; the others
+ * alternate rows.
  */
 export const LABEL_STEPS: readonly { pitch: number; labelWidth: number; wrap: boolean }[] = [
   { pitch: 132, labelWidth: 124, wrap: true },
   { pitch: 66, labelWidth: 124, wrap: false },
-  { pitch: PITCH.full, labelWidth: LABEL_WIDTH, wrap: false },
 ];
 export const LABEL_ROW_HEIGHT = 16;
 /** Room kept after the terminus for the running readout. */
@@ -89,7 +88,7 @@ export type LayoutInput = {
   size: LineSize;
   running: boolean;
   labelled: boolean;
-  /** Width the line has to draw in, when known (full size). Without it the packed pitch is used. */
+  /** Width the line has to draw in, when known (full size). Without it the close step is used. */
   room?: number;
 };
 
@@ -135,15 +134,15 @@ function tailRoom(input: LayoutInput, labelWidth: number): number {
   return labelWidth > 0 ? labelWidth / 2 + EDGE : TERMINUS_ROOM;
 }
 
-const PACKED = LABEL_STEPS[LABEL_STEPS.length - 1] as (typeof LABEL_STEPS)[number];
+const CLOSE = LABEL_STEPS[LABEL_STEPS.length - 1] as (typeof LABEL_STEPS)[number];
 
-/** The widest label step whose whole line fits `room`; the packed one when none does or the room is unknown. */
+/** The widest label step whose whole line fits `room`; the close one when none does or the room is unknown. */
 function labelStep(input: LayoutInput, capX: number): (typeof LABEL_STEPS)[number] {
   const { room } = input;
-  if (room === undefined || room <= 0) return PACKED;
+  if (room === undefined || room <= 0) return CLOSE;
   const fits = (step: (typeof LABEL_STEPS)[number]) =>
     capX + step.pitch * input.marks.length + tailRoom(input, step.labelWidth) <= room;
-  return LABEL_STEPS.find(fits) ?? PACKED;
+  return LABEL_STEPS.find(fits) ?? CLOSE;
 }
 
 export function layoutLine(input: LayoutInput): LineLayout {

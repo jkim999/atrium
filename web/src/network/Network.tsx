@@ -12,6 +12,7 @@ import { EmptyNetwork } from './EmptyNetwork';
 import { Filters } from './Filters';
 import { GroupHeading } from './GroupHeading';
 import { NewSession } from './NewSession';
+import { NotifyToggle } from './NotifyToggle';
 import { RowFlow } from './RowFlow';
 import { SessionRow } from './SessionRow';
 import { ROW_LINE_MAX_WIDTH } from './line-geometry';
@@ -173,6 +174,7 @@ export function Network() {
         <Filters projectRef={projectFilter} />
         {stale && <span className="topbar__stale" title="The server is unreachable; this is the last data received.">Stale</span>}
         <div className="topbar__search">
+          <NotifyToggle />
           <PaletteTrigger />
         </div>
         {/* Button takes no ref, so the slot finds it when focus has to come back. */}

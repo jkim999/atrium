@@ -15,7 +15,7 @@ export type SessionHit = {
   station?: { uuid: string; label: string };
 };
 
-export type ActionId = 'new-session' | 'theme-light' | 'theme-dark' | 'theme-system' | 'look-graphite' | 'look-transit' | 'batch-runs' | 'network';
+export type ActionId = 'new-session' | 'theme-light' | 'theme-dark' | 'theme-system' | 'look-graphite' | 'look-transit' | 'batch-runs' | 'network' | 'notify';
 export type ActionHit = { kind: 'action'; key: string; id: ActionId; label: string; current?: boolean };
 export type Hit = SessionHit | ActionHit;
 
@@ -90,9 +90,9 @@ export function sessionsToPeek(query: string, ordered: readonly SessionEntry[]):
   return [...byProject, ...rest].slice(0, PEEK_LIMIT);
 }
 
-export type ActionContext = { theme: ThemePref; look?: Look; batchRuns: boolean; /** Already on the Network: going there is not offered. */ onNetwork?: boolean };
+export type ActionContext = { theme: ThemePref; look?: Look; batchRuns: boolean; /** Desktop notifications; the action is left out where the browser has none or blocks them. */ notify?: 'on' | 'off' | 'blocked' | 'unsupported'; /** Already on the Network: going there is not offered. */ onNetwork?: boolean };
 
-function allActions({ theme, look, batchRuns, onNetwork }: ActionContext): ActionHit[] {
+function allActions({ theme, look, batchRuns, onNetwork, notify }: ActionContext): ActionHit[] {
   const looked = (id: Look, label: string): ActionHit => ({
     kind: 'action', key: `look-${id}`, id: `look-${id}`, label: `Look: ${label}`, current: look === id,
   });
@@ -107,6 +107,9 @@ function allActions({ theme, look, batchRuns, onNetwork }: ActionContext): Actio
     looked('graphite', 'Graphite'),
     looked('transit', 'Transit'),
     { kind: 'action', key: 'batch-runs', id: 'batch-runs', label: batchRuns ? 'Hide batch runs' : 'Show batch runs' },
+    ...(notify === 'on' || notify === 'off'
+      ? [{ kind: 'action', key: 'notify', id: 'notify', label: notify === 'on' ? 'Turn notifications off' : 'Turn notifications on' } as const]
+      : []),
     ...(onNetwork ? [] : [{ kind: 'action', key: 'network', id: 'network', label: 'Go to Network' } as const]),
   ];
 }

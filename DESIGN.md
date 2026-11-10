@@ -101,8 +101,10 @@ at 72 characters.
 In a row the line shows the last twelve stations and never scrolls. In a session's
 header it shows every station with a label under each. While the stations fit the
 header they spread out so the labels can be read (132 px apart with two-line
-labels, then 66 px with labels on alternating rows); a longer session packs to
-44 px and scrolls. The header keeps one height throughout.
+labels, then 66 px with labels on alternating rows); a longer session keeps the
+66 px spacing and scrolls, newest turns in view, with the edge that has more
+turns beyond it faded. It never packs tighter: that fits more stations and leaves
+none of them readable. The header keeps one height throughout.
 
 ## Surfaces
 

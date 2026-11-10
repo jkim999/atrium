@@ -1,10 +1,11 @@
 import { type ComponentType, Suspense, lazy, useEffect, useState } from 'react';
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-dom';
 import { getToken } from './api/client';
 import './app.css';
 import { Network } from './network';
 import { SessionView } from './session';
 import { retryLive, startLive } from './state/live';
+import { startNotifications } from './state/notify';
 import { useSessions } from './state/sessions';
 import { Banner } from './ui/Banner';
 import { Palette } from './ui/Palette';
@@ -68,6 +69,8 @@ export function Shell() {
   const refused = useSessions((state) => state.loadError?.status === 401);
 
   useEffect(() => startLive(), []);
+  const navigate = useNavigate();
+  useEffect(() => startNotifications((id) => navigate(`/s/${id}`)), [navigate]);
 
   if (refused) return <NoToken refused />;
   return (
