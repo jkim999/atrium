@@ -30,10 +30,10 @@ describe('the real Agent SDK under a test runner', () => {
     expect(sdk.query).not.toHaveBeenCalled();
   });
 
-  it('refuses even with an injected query function', () => {
-    const q = vi.fn();
-    expect(() => new SdkDriver(q as never).start(startOptions)).toThrow(/refusing/);
-    expect(q).not.toHaveBeenCalled();
+  it('the default query is the guarded one, also when constructed explicitly with it', async () => {
+    const { query } = await import('@anthropic-ai/claude-agent-sdk');
+    expect(() => new SdkDriver(query).start(startOptions)).toThrow(/refusing/);
+    expect(sdk.query).not.toHaveBeenCalled();
   });
 
   it('allows only an explicit ATRIUM_ALLOW_REAL_SDK=1', () => {

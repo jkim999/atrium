@@ -1,7 +1,7 @@
 /**
  * The real driver: Claude Code through the Agent SDK in streaming-input mode (spec §6.5, §14).
- * Exercised only by the live check (no model calls from tests); its pure parts live in
- * sdk-map.ts and live-map.ts and are unit-tested there.
+ * The real `query` runs only outside tests (guarded); tests inject a scripted `QueryFn`
+ * (test/server/run/scripted-sdk.ts) to run SdkSession and LiveMapper end to end.
  */
 import {
   createSdkMcpServer, query, tool, type CanUseTool, type Options, type PermissionResult, type Query, type SDKUserMessage,
@@ -63,7 +63,6 @@ class SdkSession implements DriverSession {
   readonly events: AsyncIterable<DriverEvent>;
 
   constructor(queryFn: QueryFn, o: StartOptions) {
-    assertRealSdkAllowed('start a session');
     this.q = queryFn({ prompt: this.input, options: sessionOptions(o, (d) => this.stderr.push(d)) });
     this.events = this.pump();
   }
@@ -102,16 +101,21 @@ class SdkSession implements DriverSession {
   }
 }
 
+/** Refuse the SDK's real `query` under a test runner; an injected stand-in is always fine. */
+function guard(queryFn: QueryFn, what: string): void {
+  if (queryFn === query) assertRealSdkAllowed(what);
+}
+
 export class SdkDriver implements AgentDriver {
   constructor(private readonly queryFn: QueryFn = query) {}
 
   start(o: StartOptions): DriverSession {
-    assertRealSdkAllowed('start a session');
+    guard(this.queryFn, 'start a session');
     return new SdkSession(this.queryFn, o);
   }
 
   async oneShot(o: OneShotOptions): Promise<string> {
-    assertRealSdkAllowed('make a one-shot call');
+    guard(this.queryFn, 'make a one-shot call');
     const abortController = new AbortController();
     const onAbort = (): void => abortController.abort();
     o.signal?.addEventListener('abort', onAbort, { once: true });

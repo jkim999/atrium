@@ -149,8 +149,10 @@ export class LiveMapper {
   private localOutput(m: Obj): DriverEvent[] {
     const text = typeof m.content === 'string' ? displayText(m.content).trim() : '';
     if (text === '' || typeof m.uuid !== 'string') return [];
+    // Output is a frame of the turn (a local command sends no other): start it first.
+    const started = this.begin(m);
     const notice: TimelineItem = { type: 'notice', id: `${m.uuid}:n`, stationUuid: this.station ?? '', at: atOf(m), level: 'info', text: capResult(text).result };
-    return [{ type: 'items', items: [notice] }];
+    return [...started, { type: 'items', items: [notice] }];
   }
 
   /** A result always ends a turn, even one that sent no other frame (a local command). */
