@@ -62,7 +62,11 @@ function ChooseRow({ option, onChoose }: Pick<OptionColumnProps, 'option' | 'onC
         />
       )}
       <div className="option__buttons">
-        <Button variant="primary" size="sm" loading={sending} onClick={() => void choose()} aria-label={`Choose ${option.title}`}>
+        {/* Amber marks the one action that is the owner's to take: the recommended option, or none. */}
+        <Button
+          variant={option.recommended ? 'primary' : 'outline'} size="sm" loading={sending}
+          onClick={() => void choose()} aria-label={`Choose ${option.title}`}
+        >
           Choose
         </Button>
         <IconButton label="Add a note with this choice" size="sm" pressed={noting} onClick={() => setNoting(!noting)}>
@@ -100,7 +104,7 @@ function OptionColumn(props: OptionColumnProps) {
       <Points title="Against" items={option.cons} Icon={Minus} />
       {!readOnly && state === 'open' && <ChooseRow option={option} onChoose={props.onChoose} />}
       {!readOnly && state === 'chosen' && (
-        <Button size="sm" variant="quiet" className="option__change-choice" onClick={onChangeChoice}>Change choice</Button>
+        <Button size="sm" variant="outline" className="option__change-choice" onClick={onChangeChoice}>Change choice</Button>
       )}
     </li>
   );

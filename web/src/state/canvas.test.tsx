@@ -176,4 +176,35 @@ describe('canvas store', () => {
     canvas().dismissChange('v_diagram');
     expect(slice().dismissed.v_diagram).toBe(2);
   });
+
+  it('takes the visual the server returns with feedback as the confirmed version', async () => {
+    const settled = diagramVisual({ spec: renamed, agentSpec: renamed, revision: 2, origin: 'owner' });
+    restore = setApiForTests({ post: vi.fn(async () => ({ uuid: 'u', visual: settled })) as never });
+    canvas().hydrate([diagramVisual({ spec: renamed, revision: 2, origin: 'owner' })]);
+    await canvas().sendEdits('v_diagram');
+    expect(slice().visuals.v_diagram).toEqual(settled);
+    expect(slice().confirmed.v_diagram).toEqual(settled);
+  });
+
+  it('a position-only save keeps the revision the server keeps', async () => {
+    const put = vi.fn(async (_path: string, body?: unknown) => diagramVisual({ positions: (body as { positions: never }).positions }));
+    restore = setApiForTests({ put: put as never });
+    canvas().hydrate([diagramVisual()]);
+    await canvas().editSpec('v_diagram', diagramSpec, { db: { x: 9, y: 9 } });
+    expect(slice().visuals.v_diagram).toMatchObject({ revision: 1, origin: 'agent', positions: { db: { x: 9, y: 9 } } });
+    expect(slice().pendingEdits.v_diagram).toBe(0);
+  });
+
+  it('says so when Claude redraws a visual that had unsent edits', () => {
+    canvas().hydrate([diagramVisual({ spec: renamed, revision: 2, origin: 'owner' })]);
+    canvas().apply(changed(diagramVisual({ revision: 3 })));
+    expect(slice().visuals.v_diagram?.revision).toBe(3);
+    expect(slice().notice).toMatchObject({ tone: 'conflict', text: 'Claude updated this while you were editing' });
+  });
+
+  it('stays quiet when Claude redraws a visual with nothing unsent', () => {
+    canvas().hydrate([diagramVisual()]);
+    canvas().apply(changed(diagramVisual({ revision: 2 })));
+    expect(slice().notice).toBeNull();
+  });
 });

@@ -11,10 +11,11 @@ import { NODE_KIND } from '../kinds';
 import { type RendererProps, isSelected } from '../Stage';
 import { EDGE_KIND_LABEL, diagramAsk } from './ask';
 import { DiagramControls } from './DiagramControls';
-import { type Box, FIT_OPTIONS, NODE_H, NODE_W, type Route, currentRoutes, groupBoxes, withPositions } from './geometry';
+import { type Box, NODE_H, NODE_W, type Route, groupBoxes, withPositions } from './geometry';
 import { GroupNode, type RegionNodeType } from './GroupNode';
-import { useDiagramLayout, useDraggedPositions, useFitOnUpdate } from './hooks';
+import { useDiagramLayout, useDraggedPositions, useFit } from './hooks';
 import { OrthEdge, type OrthEdgeType } from './OrthEdge';
+import { routesFor } from './routes';
 import { StationNode, type StationNodeType } from './StationNode';
 import './diagram.css';
 
@@ -91,14 +92,16 @@ type FlowStageProps = {
   closeAsk: () => void;
   onNodesChange: (changes: NodeChange[]) => void;
   onNodeDragStop: () => void;
+  /** Fit the diagram to the stage, and note that the owner moved the view by hand. */
+  view: { fit: () => void; ownerMoved: () => void };
 };
 
-function FlowStage({ title, readOnly, nodes, edges, ask, closeAsk, onNodesChange, onNodeDragStop }: FlowStageProps) {
+function FlowStage({ title, readOnly, nodes, edges, ask, closeAsk, onNodesChange, onNodeDragStop, view }: FlowStageProps) {
   return (
     <ReactFlow
       nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
       aria-label={`Diagram: ${title}`}
-      fitView fitViewOptions={FIT_OPTIONS} minZoom={0.25} maxZoom={2}
+      minZoom={0.25} maxZoom={2}
       nodesDraggable={!readOnly} nodesConnectable={false} nodesFocusable edgesFocusable
       zoomOnDoubleClick={false} panOnScroll selectionOnDrag={false}
       deleteKeyCode={null} selectionKeyCode={null} multiSelectionKeyCode={null}
@@ -107,7 +110,9 @@ function FlowStage({ title, readOnly, nodes, edges, ask, closeAsk, onNodesChange
       onNodeDragStart={closeAsk}
       onNodeDragStop={onNodeDragStop}
       onMoveStart={(event) => {
-        if (event) closeAsk(); // the owner panned or zoomed; the popover's anchor has moved
+        if (!event) return; // a fit, not the owner
+        closeAsk(); // the popover's anchor has moved
+        view.ownerMoved();
       }}
       onNodeClick={(event, node) => {
         const wrapper = (event.target as Element).closest('.react-flow__node');
@@ -119,7 +124,7 @@ function FlowStage({ title, readOnly, nodes, edges, ask, closeAsk, onNodesChange
       onEdgeClick={(event, edge) => ask.askEdge(edge.id, { left: event.clientX, top: event.clientY, width: 0, height: 0 })}
     >
       <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="var(--rule)" />
-      <DiagramControls />
+      <DiagramControls onFit={view.fit} onZoom={view.ownerMoved} />
     </ReactFlow>
   );
 }
@@ -145,8 +150,6 @@ function Flow({ visual, readOnly, marks, selected, onAsk, closeAsk, onEdit }: Re
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const layout = useDiagramLayout(spec, visual.positions);
   const { drag, measured, onNodesChange, onNodeDragStop } = useDraggedPositions(visual, onEdit);
-  useFitOnUpdate(layout.current, visual);
-
   const onRename = useRename(rootRef, spec, onEdit, setRenamingId);
 
   const boxes = useMemo(
@@ -159,9 +162,11 @@ function Flow({ visual, readOnly, marks, selected, onAsk, closeAsk, onEdit }: Re
     [spec, boxes, marks, selected, renamingId, onRename, measured],
   );
   const edges = useMemo<Edge[]>(
-    () => orthEdges(spec, marks, selected, currentRoutes(layout.current ? layout.routes : [], spec.edges, layout.boxes, boxes)),
+    () => orthEdges(spec, marks, selected, routesFor(spec, layout.current ? layout.routes : [], layout.boxes, boxes)),
     [spec, marks, selected, layout.current, layout.routes, layout.boxes, boxes],
   );
+  const extent = useMemo(() => [...boxes, ...groupBoxes(spec, boxes)], [spec, boxes]);
+  const view = useFit(layout.current, visual, extent);
   const ask = diagramAsk({ spec, readOnly, onAsk, closeAsk, setRenamingId });
 
   if (spec.nodes.length === 0) return <p className="diagram__message">This diagram has no nodes yet.</p>;
@@ -178,7 +183,7 @@ function Flow({ visual, readOnly, marks, selected, onAsk, closeAsk, onEdit }: Re
     <div ref={rootRef} className="diagram" data-readonly={readOnly || undefined} onKeyDown={ask.onKeyDown}>
       <FlowStage
         title={visual.title} readOnly={readOnly} nodes={nodes} edges={edges} ask={ask} closeAsk={closeAsk}
-        onNodesChange={onNodesChange} onNodeDragStop={onNodeDragStop}
+        onNodesChange={onNodesChange} onNodeDragStop={onNodeDragStop} view={view}
       />
     </div>
   );

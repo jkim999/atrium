@@ -174,6 +174,18 @@ describe('OptionsView', () => {
     await waitFor(() => expect(option('redis')).toHaveAttribute('data-state', 'chosen'));
   });
 
+  it('only the recommended option carries the primary Choose', () => {
+    show(optionsVisual());
+    expect(screen.getByRole('button', { name: 'Choose Redis' })).toHaveAttribute('data-variant', 'primary');
+    expect(screen.getByRole('button', { name: 'Choose Postgres' })).toHaveAttribute('data-variant', 'outline');
+  });
+
+  it('with no recommendation, no Choose is primary', () => {
+    const plain = { ...optionsSpec, options: optionsSpec.options.map((o) => ({ ...o, recommended: false })) };
+    show(optionsVisual({ spec: plain, agentSpec: plain }));
+    for (const button of screen.getAllByRole('button', { name: /^Choose / })) expect(button).toHaveAttribute('data-variant', 'outline');
+  });
+
   it('a visual that arrives already chosen shows the choice', () => {
     const chosen = { ...optionsSpec, chosen: 'redis' };
     show(optionsVisual({ spec: chosen, agentSpec: chosen }));

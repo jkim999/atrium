@@ -50,9 +50,44 @@ export function topologyKey(spec: DiagramSpec): string {
   ]);
 }
 
-/** How the diagram fits the stage: a margin around it, never enlarged past its drawn size. */
 /** Fit never enlarges past 1 and never shrinks labels below a readable size; past that, pan. */
-export const FIT_OPTIONS = { padding: 0.12, maxZoom: 1, minZoom: 0.7 } as const;
+export const FIT_MAX_ZOOM = 1;
+export const FIT_MIN_ZOOM = 0.75;
+export const FIT_PADDING = 24;
+
+export type Size = { width: number; height: number };
+export type Viewport = { x: number; y: number; zoom: number };
+
+/** The rectangle that holds every box, or null when there are none. */
+export function boundsOf(boxes: readonly Box[]): Box | null {
+  if (boxes.length === 0) return null;
+  const left = Math.min(...boxes.map((b) => b.x));
+  const top = Math.min(...boxes.map((b) => b.y));
+  const right = Math.max(...boxes.map((b) => b.x + b.width));
+  const bottom = Math.max(...boxes.map((b) => b.y + b.height));
+  return { id: 'bounds', x: left, y: top, width: right - left, height: bottom - top };
+}
+
+/**
+ * The viewport that shows `bounds` in a stage of `size`: centred, as large as
+ * fits up to full size. When it would have to shrink below the readable floor
+ * it stays at the floor and starts from the top-left corner instead, and the
+ * owner pans. Null for a stage with no size (hidden): never fit against that.
+ */
+export function fitViewport(bounds: Box | null, size: Size): Viewport | null {
+  if (!bounds || size.width <= 0 || size.height <= 0) return null;
+  const room = { width: size.width - FIT_PADDING * 2, height: size.height - FIT_PADDING * 2 };
+  if (room.width <= 0 || room.height <= 0) return null;
+  const wanted = Math.min(FIT_MAX_ZOOM, room.width / bounds.width, room.height / bounds.height);
+  if (wanted < FIT_MIN_ZOOM) {
+    return { zoom: FIT_MIN_ZOOM, x: FIT_PADDING - bounds.x * FIT_MIN_ZOOM, y: FIT_PADDING - bounds.y * FIT_MIN_ZOOM };
+  }
+  return {
+    zoom: wanted,
+    x: (size.width - bounds.width * wanted) / 2 - bounds.x * wanted,
+    y: (size.height - bounds.height * wanted) / 2 - bounds.y * wanted,
+  };
+}
 
 /**
  * An SVG path through `points` with each corner rounded to `radius` (less
@@ -78,18 +113,3 @@ export function roundedPath(points: readonly Point[], radius: number): string {
   return parts.join(' ');
 }
 
-/** The routes that still hold: both ends sit where the layout put them (the owner has not moved either). */
-export function currentRoutes(
-  routes: readonly Route[], edges: DiagramSpec['edges'], laidOut: readonly Box[], shown: readonly Box[],
-): Map<string, Route> {
-  const laid = new Map(laidOut.map((b) => [b.id, b]));
-  const moved = new Set(shown.filter((b) => {
-    const at = laid.get(b.id);
-    return !at || at.x !== b.x || at.y !== b.y;
-  }).map((b) => b.id));
-  const ends = new Map(edges.map((e) => [e.id, e]));
-  return new Map(routes.flatMap((route) => {
-    const edge = ends.get(route.id);
-    return edge && !moved.has(edge.from) && !moved.has(edge.to) ? [[route.id, route] as const] : [];
-  }));
-}

@@ -105,6 +105,7 @@ function hydrate(sessionId: string, visuals: readonly Visual[], unreadable: read
 
 function applyVisual(sessionId: string, visual: Visual): void {
   const key = `${sessionId}/${visual.id}`;
+  let overUnsent = false;
   update(sessionId, (s) => {
     const local = s.visuals[visual.id];
     if (local && visual.revision < local.revision) return {};
@@ -115,8 +116,11 @@ function applyVisual(sessionId: string, visual: Visual): void {
     const next = withVisual(s, visual, true);
     const looking = s.visible && next.selectedId === visual.id;
     const isNews = visual.origin === 'agent' && (!local || visual.revision > local.revision);
+    // Claude redrew a visual the owner had edits on that it was never sent: say so, never swap it silently.
+    overUnsent = isNews && (s.pendingEdits[visual.id] ?? 0) > 0;
     return { ...next, unviewed: isNews && !looking ? new Set([...s.unviewed, visual.id]) : s.unviewed };
   });
+  if (overUnsent) notify(sessionId, 'conflict', CONFLICT_TEXT);
 }
 
 function apply(event: ServerEvent): void {
@@ -137,26 +141,29 @@ function reportFailure(sessionId: string, error: unknown): void {
   notify(sessionId, 'error', notRunning ? NOT_RUNNING_TEXT : errorMessage(error));
 }
 
-async function feedback(sessionId: string, visualId: string, action: CanvasAction): Promise<boolean> {
+/** Sends one owner action. Resolves with the visual as the server left it, or null when it failed. */
+async function feedback(sessionId: string, visualId: string, action: CanvasAction): Promise<{ visual: Visual | null } | null> {
   try {
-    await api.post<{ uuid: string }>(`/sessions/${sessionId}/canvas/feedback`, { visualId, action });
+    const reply = await api.post<{ uuid: string; visual?: unknown }>(`/sessions/${sessionId}/canvas/feedback`, { visualId, action });
+    const parsed = VisualSchema.safeParse(reply?.visual);
     notify(sessionId, 'sent', SENT_TEXT);
-    return true;
+    return { visual: parsed.success ? parsed.data : null };
   } catch (error) {
     reportFailure(sessionId, error);
-    return false;
+    return null;
   }
 }
 
-function ask(sessionId: string, visualId: string, target: CanvasTarget, text: string): Promise<boolean> {
-  return feedback(sessionId, visualId, { type: 'ask', target, text });
+async function ask(sessionId: string, visualId: string, target: CanvasTarget, text: string): Promise<boolean> {
+  return (await feedback(sessionId, visualId, { type: 'ask', target, text })) !== null;
 }
 
 async function choose(sessionId: string, visualId: string, optionId: string, note?: string): Promise<boolean> {
   const sent = await feedback(sessionId, visualId, { type: 'choose', optionId, ...(note ? { note } : {}) });
   if (!sent) return false;
-  // The server records the choice and will confirm it; show it now so the answer is visible at once.
+  // The server records the choice and returns the visual; without one, show the choice from what was sent.
   update(sessionId, (s) => {
+    if (sent.visual) return withVisual(s, sent.visual, true);
     const v = s.visuals[visualId];
     if (!v || v.kind !== 'options') return {};
     const chosen = (spec: OptionsSpec): OptionsSpec => ({ ...spec, chosen: optionId });
@@ -169,7 +176,7 @@ async function choose(sessionId: string, visualId: string, optionId: string, not
 async function approvePlan(sessionId: string, visualId: string, note?: string): Promise<boolean> {
   await queues[`${sessionId}/${visualId}`];
   if ((sessionSlice(sessionId).pendingEdits[visualId] ?? 0) > 0 && !(await sendEdits(sessionId, visualId))) return false;
-  return feedback(sessionId, visualId, { type: 'approve_plan', ...(note ? { note } : {}) });
+  return (await feedback(sessionId, visualId, { type: 'approve_plan', ...(note ? { note } : {}) })) !== null;
 }
 
 /** The visuals the server says remain; the server sends no event for a removal. */
@@ -257,6 +264,7 @@ async function sendEdits(sessionId: string, visualId: string): Promise<boolean> 
   if (!sent) return false;
   // What Claude has now been sent becomes the baseline for the next set of edits.
   update(sessionId, (s) => {
+    if (sent.visual) return withVisual(s, sent.visual, true);
     const v = s.visuals[visualId];
     return v ? withVisual(s, { ...v, agentSpec: v.spec } as Visual, false) : {};
   });

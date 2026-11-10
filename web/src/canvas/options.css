@@ -137,7 +137,6 @@
 .option__change-choice {
   align-self: flex-start;
   margin-top: auto;
-  margin-left: calc(var(--s-2) * -1);
 }
 
 /* Change marks. */

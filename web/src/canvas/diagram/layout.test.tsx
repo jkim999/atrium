@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { DiagramSpec } from '@shared/schema';
-import { NODE_H, NODE_W, type Box, currentRoutes, roundedPath, topologyKey } from './geometry';
+import { NODE_H, NODE_W, type Box, roundedPath, topologyKey } from './geometry';
 import { layoutDiagram } from './layout';
 
 const spec: DiagramSpec = {
@@ -71,12 +71,8 @@ describe('layoutDiagram', () => {
     expect(topologyKey({ ...spec, direction: 'TB' })).not.toBe(topologyKey(spec));
   });
 
-  it('roundedPath rounds each corner and currentRoutes drops routes whose ends moved', () => {
+  it('roundedPath rounds each corner, less where a run is short', () => {
     expect(roundedPath([{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 20 }], 6)).toBe('M0,0 L14,0 Q20,0 20,6 L20,20');
     expect(roundedPath([{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 40 }], 6)).toBe('M0,0 L2,0 Q4,0 4,2 L4,40');
-    const box = (id: string, x: number): Box => ({ id, x, y: 0, width: NODE_W, height: NODE_H });
-    const routes = [{ id: 'a->b', points: [] }, { id: 'b->d', points: [] }];
-    const kept = currentRoutes(routes, spec.edges, [box('a', 0), box('b', 300), box('d', 600)], [box('a', 0), box('b', 300), box('d', 640)]);
-    expect([...kept.keys()]).toEqual(['a->b']);
   });
 });
