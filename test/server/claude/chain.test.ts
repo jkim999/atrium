@@ -23,14 +23,29 @@ const humanUuids = (chain: RawEntry[]) =>
   chain.filter((e) => e.type === 'user' && (e.origin as { kind?: string } | undefined)?.kind === 'human').map((e) => e.uuid);
 
 describe('activeChain', () => {
-  it('drops the abandoned branch of a rewind', async () => {
+  it('drops the abandoned branch of a rewind', () => {
     const b = transcript();
-    b.human('first').say('r').human('abandoned').say('r').rewindTo(0).say('retry').human('replacement').say('r');
+    b.human('first').say('r').human('abandoned').say('r').rewindTo(1).human('replacement').say('r');
     const [first, abandoned, replacement] = b.uuids;
     const lines = b.lines().map((l) => JSON.parse(l) as RawEntry);
-    const ids = humanUuids(activeChain(lines));
-    expect(ids).toEqual([first, replacement]);
-    expect(ids).not.toContain(abandoned);
+    expect(humanUuids(activeChain(lines))).toEqual([first, replacement]);
+    expect(humanUuids(activeChain(lines))).not.toContain(abandoned);
+  });
+
+  it('walks through attachment entries (chain does not stop at them)', async () => {
+    const b = transcript();
+    b.human('a').attachment().say('r').human('b').attachment().say('r').human('c').say('r');
+    const homes2 = makeHomes();
+    try {
+      const path = b.write(homes2.claudeHome, '12345678-1234-4234-8234-123456789012');
+      const { entries } = await new TranscriptReader(path).read();
+      const chain = activeChain(entries);
+      expect(humanUuids(chain)).toEqual(b.uuids);
+      expect(chain.some((e) => e.type === 'attachment')).toBe(false);
+      expect(chain).toHaveLength(6);
+    } finally {
+      homes2.cleanup();
+    }
   });
 
   it('keeps all four human turns across a compaction, in order', async () => {
@@ -50,11 +65,22 @@ describe('activeChain', () => {
     expect(activeChain(entries).some((e) => e.isSidechain === true)).toBe(false);
   });
 
-  it('uses the standard rewound session', async () => {
+  it('keeps the right branch of the standard rewound session', async () => {
     const entries = await load('rewound');
+    const all = humanUuids(entries);
+    expect(all).toHaveLength(3);
     const ids = humanUuids(activeChain(entries));
-    expect(ids).toHaveLength(2);
-    expect(ids[0]).toBe('00000000-0000-4000-8000-000000000001');
+    expect(ids).toEqual([all[0], all[2]]);
+    expect(ids).not.toContain(all[1]);
+  });
+
+  it('keeps every human turn of plain and compacted despite attachments', async () => {
+    for (const name of ['plain', 'compacted'] as const) {
+      const entries = await load(name);
+      expect(entries.some((e) => e.type === 'attachment')).toBe(true);
+      expect(humanUuids(activeChain(entries))).toEqual(humanUuids(entries));
+    }
+    expect(humanUuids(activeChain(await load('plain')))).toHaveLength(3);
   });
 
   it('returns [] for no entries and survives parent cycles', () => {

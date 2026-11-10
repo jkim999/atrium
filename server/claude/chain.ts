@@ -1,9 +1,14 @@
 import type { RawEntry } from './transcript';
 
+const CHAIN_TYPES: ReadonlySet<string> = new Set(['user', 'assistant', 'system']);
+
 /**
  * The active chain (spec 5.1): from the newest top-level entry that has a uuid,
  * walk `parentUuid` back to the root (bridging a compact boundary through its
  * `logicalParentUuid`), then reverse. Sidechain entries are never on the chain.
+ * Link-only stubs (attachments etc.) are walked through but not returned: the result
+ * holds only user/assistant/system entries. "Newest" is file order, not timestamp
+ * (timestamps are out of order within real files).
  */
 export function activeChain(entries: RawEntry[]): RawEntry[] {
   const byUuid = new Map<string, RawEntry>();
@@ -22,7 +27,7 @@ export function activeChain(entries: RawEntry[]): RawEntry[] {
     const next: string | null | undefined = cursor.parentUuid ?? cursor.logicalParentUuid;
     cursor = next ? byUuid.get(next) : undefined;
   }
-  return reversed.reverse();
+  return reversed.reverse().filter((e) => CHAIN_TYPES.has(e.type));
 }
 
 export type TranscriptMeta = {

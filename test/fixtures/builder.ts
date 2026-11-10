@@ -26,6 +26,7 @@ export const slugOf = (cwd: string): string => cwd.replace(/[^a-zA-Z0-9]/g, '-')
 export class TranscriptBuilder {
   private readonly entries: Obj[] = [];
   private readonly humanUuids: string[] = [];
+  private readonly humanParents: (string | null)[] = [];
   private readonly opts: Required<TranscriptOptions>;
   private uuidCounter = 0;
   private tick = 0;
@@ -44,7 +45,10 @@ export class TranscriptBuilder {
     };
   }
 
-  /** Uuids of the entries created by `.human()`, in order. */
+  /**
+   * Uuids of every entry created by `.human()`, in emission order. Prompts abandoned
+   * by `.rewindTo()` are included.
+   */
   get uuids(): string[] {
     return [...this.humanUuids];
   }
@@ -145,6 +149,7 @@ export class TranscriptBuilder {
   // ---- conversation ------------------------------------------------------
 
   human(text: string): this {
+    this.humanParents.push(this.cursor);
     const uuid = this.userEntry(text, { permissionMode: 'default', origin: { kind: 'human' } });
     this.humanUuids.push(uuid);
     return this;
@@ -267,11 +272,24 @@ export class TranscriptBuilder {
     return this;
   }
 
-  /** Next entries parent to human entry `humanIndex`; the old continuation stays in the file. */
+  /**
+   * Rewind to before human turn `humanIndex`: the next entries become a sibling branch
+   * of that human entry (same `parentUuid`), leaving the old branch in the file.
+   * Models "the owner rewound to before turn N and typed a different turn N".
+   */
   rewindTo(humanIndex: number): this {
-    const target = this.humanUuids[humanIndex];
-    if (target === undefined) throw new Error(`rewindTo: no human entry at index ${humanIndex}`);
-    this.cursor = target;
+    if (humanIndex < 0 || humanIndex >= this.humanParents.length) {
+      throw new Error(`rewindTo: no human entry at index ${humanIndex}`);
+    }
+    this.cursor = this.humanParents[humanIndex] ?? null;
+    return this;
+  }
+
+  /** An `attachment` entry (carries a uuid and sits inside the parent chain). */
+  attachment(payload: Obj = { type: 'todo_reminder', content: [] }): this {
+    const uuid = this.nextUuid();
+    const { parentUuid, isSidechain, ...rest } = this.common('attachment', uuid);
+    this.push({ parentUuid, isSidechain, attachment: payload, ...rest });
     return this;
   }
 

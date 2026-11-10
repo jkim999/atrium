@@ -1,4 +1,4 @@
-import { appendFileSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, renameSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ describe('parseLine', () => {
   it('skips ignored types that do parse', () => {
     expect(parseLine('{"type":"cost-state","a":1}')).toBe('skip');
     expect(parseLine('{"parentUuid":null,"type":"attachment"}')).toBe('skip');
+    expect(parseLine('{"type":"progress","uuid":"p"}')).toBe('skip'); // prefix path: no parse
   });
   it('returns kept entries', () => {
     expect(parseLine('{"type":"ai-title","aiTitle":"t"}')).toMatchObject({ type: 'ai-title' });
@@ -21,6 +22,21 @@ describe('parseLine', () => {
     expect(parseLine('{')).toBe('bad');
     expect(parseLine('[1]')).toBe('bad');
     expect(parseLine('{"no":"type"}')).toBe('bad');
+  });
+});
+
+describe('parseLine link stubs', () => {
+  it('turns an attachment into a link-only stub without parsing its payload', () => {
+    const line =
+      '{"parentUuid":"p-1","isSidechain":false,"attachment":{"type":"x","big":"not closed',
+      tail = '"},"type":"attachment","uuid":"a-1","timestamp":"t"}';
+    // payload is intentionally invalid JSON before the tail: only the fast path can read it
+    expect(parseLine(line + tail)).toEqual({ type: 'attachment', uuid: 'a-1', parentUuid: 'p-1', isSidechain: false, linkOnly: true });
+  });
+  it('keeps link fields of other ignored types that carry a uuid', () => {
+    expect(parseLine('{"parentUuid":"p","type":"progress","uuid":"u","logicalParentUuid":"l","big":[1,2]}')).toEqual({
+      type: 'progress', uuid: 'u', parentUuid: 'p', logicalParentUuid: 'l', linkOnly: true,
+    });
   });
 });
 
@@ -97,5 +113,44 @@ describe('TranscriptReader', () => {
     expect(after.changed).toBe(true);
     truncateSync(path, 0);
     expect((await reader.read()).entries).toHaveLength(0);
+  });
+
+  it('detects a replaced file of larger size by inode', async () => {
+    const path = join(dir, 's.jsonl');
+    const a = transcript().human('a').lines();
+    writeFileSync(path, `${a.join('\n')}\n`);
+    const reader = new TranscriptReader(path);
+    expect((await reader.read()).entries).toHaveLength(1);
+    const b = transcript().human('x').say('y').human('z').say('w').lines();
+    writeFileSync(join(dir, 'other.jsonl'), `${b.join('\n')}\n`);
+    renameSync(join(dir, 'other.jsonl'), path);
+    const after = await reader.read();
+    expect(after.entries).toHaveLength(4);
+    expect(after.changed).toBe(true);
+  });
+
+  it('reads files larger than one chunk without losing lines', async () => {
+    const path = join(dir, 'big.jsonl');
+    const b = transcript();
+    for (let i = 0; i < 40; i += 1) b.human(`turn ${i} ${'é'.repeat(30000)}`);
+    writeFileSync(path, `${b.lines().join('\n')}\n`);
+    const result = await new TranscriptReader(path).read();
+    expect(result.entries).toHaveLength(40);
+    expect(result.unreadable).toBe(0);
+  });
+
+  it('returns missing for an absent file and starts over when it reappears', async () => {
+    const path = join(dir, 's.jsonl');
+    const reader = new TranscriptReader(path);
+    expect(await reader.read()).toEqual({ entries: [], unreadable: 0, changed: false, missing: true });
+    writeFileSync(path, `${lines().join('\n')}\n`);
+    const there = await reader.read();
+    expect(there).toMatchObject({ missing: false, changed: true });
+    expect(there.entries).toHaveLength(4);
+    rmSync(path);
+    expect(await reader.read()).toEqual({ entries: [], unreadable: 0, changed: true, missing: true });
+    expect((await reader.read()).changed).toBe(false);
+    writeFileSync(path, `${lines().slice(0, 2).join('\n')}\n`);
+    expect((await reader.read()).entries).toHaveLength(2);
   });
 });

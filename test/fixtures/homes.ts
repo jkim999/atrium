@@ -19,7 +19,8 @@
  * apiError     /work/beta   feat/x   cli      2  none                                          none
  *              last entry is an assistant API error (error "rate_limit")
  * rewound      /work/alpha  main     cli      3  none                                          none
- *              uuids[1] is the abandoned prompt; the active chain has uuids[0] and uuids[2]
+ *              uuids = all 3 human uuids in emission order; uuids[1] is the abandoned prompt; uuids[2] is its sibling
+ *              (same parentUuid: the first reply). Active chain humans: [uuids[0], uuids[2]]
  * asking       /work/beta   feat/x   cli      1  AskUserQuestion unanswered (last entry)       none
  *              one question ("Which database should it use?"), options SQLite and Postgres
  * recap        /work/gamma  main     cli      2  none                                          none
@@ -29,6 +30,9 @@
  *              4 entries written, last line cut in half with no newline: reader sees 3 entries, 0 unreadable
  * sidechain    /work/gamma  main     cli      1  Agent (answered), TodoWrite (answered, 3 todos) none
  *              plus 3 sidechain entries (say, Read call, Read result) that are not on the active chain
+ *
+ * plain (turn 1) and compacted (turn 2) have one `attachment` entry between the human entry and the reply,
+ * inside the parent chain (uuid-bearing, ignored type); they shift later uuids/timestamps by one entry.
  *
  * Registry entries are not part of standardHome; use writeRegistryEntry.
  */
@@ -69,7 +73,7 @@ const edit = (b: TranscriptBuilder, file: string): TranscriptBuilder =>
 
 function plain(): TranscriptBuilder {
   const b = transcript({ cwd: '/work/alpha' }).aiTitle('Tidy the app module');
-  b.human('Rename the handler in the app module and run the tests').say('Renaming it now.');
+  b.human('Rename the handler in the app module and run the tests').attachment().say('Renaming it now.');
   edit(b, 'src/app.ts');
   edit(b, 'src/app.ts');
   b.tool('Bash', { command: 'npm test', description: 'Run tests' }, '12 passed').say('Renamed and tests pass.');
@@ -104,7 +108,7 @@ function compacted(): TranscriptBuilder {
   b.human('Start the first change').say('Working.');
   edit(b, 'src/a.ts');
   b.say('First change done.');
-  b.human('Second request').say('Second done.');
+  b.human('Second request').attachment().say('Second done.');
   b.compact('Synthetic summary of the earlier conversation.');
   b.human('Third request').say('Third done.');
   b.human('Fourth request').say('Working.');
@@ -123,7 +127,7 @@ function rewound(): TranscriptBuilder {
   const b = transcript({ cwd: '/work/alpha' });
   b.human('First prompt').say('First reply.');
   b.human('Prompt that will be abandoned').say('Reply on the abandoned branch.');
-  b.rewindTo(0).say('Taking a different route.');
+  b.rewindTo(1);
   return b.human('Replacement prompt').say('Reply on the new branch.');
 }
 
