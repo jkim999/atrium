@@ -90,8 +90,15 @@ describe('deriveAttention — spec §6.2 rows', () => {
     expect(out.attention).toBe('working');
     expect(out.standing.startsWith('May be waiting for permission in the terminal')).toBe(true);
     expect(out.standing).toContain('Bash');
-    const busy = derive(brief, { live: 'external', busy: true, lastToolPendingSince: NOW - 31_000, lastToolName: 'Bash' });
-    expect(busy.standing.startsWith('May be waiting for permission in the terminal')).toBe(true);
+  });
+
+  it('busy + trailing call older than 30 s → plain working sentence, no hint', () => {
+    const b = transcript().human('build it').tool('Bash', { command: 'make all' });
+    const brief = briefFrom(b, { live: { busy: true } });
+    const out = derive(brief, {
+      live: 'external', busy: true, lastToolPendingSince: NOW - 120_000, lastToolName: 'Bash', lastToolSummary: 'make all',
+    });
+    expect(out).toMatchObject({ attention: 'working', standingSource: 'activity', standing: 'Working — make all' });
   });
 
   it('hint does not fire at 30 s, when not live, or for AskUserQuestion', async () => {
@@ -119,7 +126,7 @@ describe('deriveAttention — spec §6.2 rows', () => {
   it('row 6: unseen, no question → ready "Finished — label"; summary headline wins', async () => {
     const brief = await briefOf('plain', { originAtrium: true });
     const out = derive(brief);
-    expect(out).toMatchObject({ attention: 'ready', standingSource: 'label', standing: 'Finished — Update the util to match' });
+    expect(out).toMatchObject({ attention: 'ready', standingSource: 'label', standing: 'Finished — Util updated.' });
     const withSummary = derive({ ...brief, summary: summaryFor(brief) });
     expect(withSummary).toMatchObject({ standing: 'Headline from summary', standingSource: 'summary', standingAt: 123 });
   });
@@ -138,13 +145,13 @@ describe('deriveAttention — spec §6.2 rows', () => {
 
   it('row 7: quiet uses summary standing, else last label', async () => {
     const brief = await briefOf('plain');
-    expect(derive(brief)).toMatchObject({ attention: 'quiet', standingSource: 'label', standing: 'Update the util to match' });
+    expect(derive(brief)).toMatchObject({ attention: 'quiet', standingSource: 'label', standing: 'Util updated.' });
     expect(derive({ ...brief, summary: summaryFor(brief) }).standing).toBe('Standing from summary');
   });
 
   it('a recap older than the last station is not used', () => {
     const b = transcript().human('one').say('a').awaySummary('Old recap.').human('two').say('b');
-    expect(derive(briefFrom(b))).toMatchObject({ standingSource: 'label', standing: 'two' });
+    expect(derive(briefFrom(b))).toMatchObject({ standingSource: 'label', standing: 'b' });
   });
 
   it('interrupted, all seen → quiet; empty brief → quiet with a fallback', async () => {
@@ -152,6 +159,50 @@ describe('deriveAttention — spec §6.2 rows', () => {
     const empty = derive(briefFrom(transcript()));
     expect(empty.attention).toBe('quiet');
     expect(empty.standing.length).toBeGreaterThan(0);
+  });
+});
+
+describe('fix round 3: fallback standing is what Claude last said', () => {
+  it('first sentence of the reply, after at least 20 characters', () => {
+    const b = transcript().human('can give snapshot?')
+      .say('Ok. The snapshot is written to disk now. It has three parts.');
+    expect(derive(briefFrom(b))).toMatchObject({
+      attention: 'quiet', standingSource: 'label', standing: 'Ok. The snapshot is written to disk now.',
+    });
+    expect(derive(briefFrom(b, { originAtrium: true }))).toMatchObject({
+      attention: 'ready', standing: 'Finished — Ok. The snapshot is written to disk now.',
+    });
+  });
+
+  it('markdown markers removed; a newline-free long reply is capped at 140', () => {
+    const b = transcript().human('go').say(`**Done**: ${'word '.repeat(60)}end`);
+    const out = derive(briefFrom(b));
+    expect(out.standing.startsWith('Done: word')).toBe(true);
+    expect(out.standing.length).toBeLessThanOrEqual(140);
+  });
+
+  it('newlines in the reply end the first sentence', () => {
+    const b = transcript().human('go').say('Here is the current snapshot:\n- parser done\n- tests green');
+    expect(derive(briefFrom(b)).standing).toBe('Here is the current snapshot:');
+  });
+
+  it('a long reply ending in a question takes the first sentence from its beginning', () => {
+    const b = transcript().human('go')
+      .say(`The migration plan is ready. ${'More context follows here. '.repeat(40)}Shall I apply it?`);
+    const brief = briefFrom(b);
+    expect(brief.stations[0]?.replyExcerpt.endsWith('Shall I apply it?')).toBe(true);
+    expect(derive(brief)).toMatchObject({ attention: 'quiet', standing: 'The migration plan is ready.' });
+    const one = transcript().human('go').say(`${'word '.repeat(150)}and then shall I apply it?`);
+    const asked = derive(briefFrom(one, { originAtrium: true }));
+    expect(asked.standingSource).toBe('inferred');
+    expect(asked.standing).not.toContain(' … ');
+    expect(asked.standing.startsWith('Asked: word')).toBe(true);
+    expect(asked.standing.length).toBeLessThanOrEqual(140);
+  });
+
+  it('no reply text (command station) → the station label', async () => {
+    const b = transcript().human('hello').say('Hi there, all good.').command('help', '', 'out');
+    expect(derive(briefFrom(b))).toMatchObject({ standingSource: 'label', standing: '/help' });
   });
 });
 

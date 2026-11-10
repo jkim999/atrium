@@ -5,6 +5,7 @@
 import type { Attention, Brief, Station, StandingSource } from '../../shared/schema';
 import { collapseWhitespace, truncateWords } from '../../shared/text';
 import { displayText } from './ansi';
+import { EXCERPT_JOIN } from './digest';
 
 export type AttentionInput = {
   brief: Brief;
@@ -53,17 +54,42 @@ const isBusy = (c: Ctx): boolean => c.live !== 'none' && c.busy;
 const lastUnseen = (c: Ctx): boolean => c.last !== undefined && !c.last.seen;
 const lastLabel = (c: Ctx): string => c.last?.label || c.brief.goal || 'No prompts yet';
 
+const SENTENCE_MIN = 20;
+// A sentence ends at `. `, `? ` or `! `, or before a list marker / heading that a
+// newline preceded before the excerpt was whitespace-collapsed (`- `, `* `, `• `, `1. `, `## `).
+const BOUNDARY_RE = /[.?!](?=\s)|\s(?=(?:[-*•]|\d+[.)]|#{1,6})\s)/g;
+
+/** Opening sentence of a reply excerpt: up to the first boundary after ≥ 20 chars, else all of it. */
+export function firstSentence(excerptText: string): string {
+  const join = excerptText.indexOf(EXCERPT_JOIN);
+  const head = (join >= 0 ? excerptText.slice(0, join) : excerptText).trim();
+  for (const m of head.matchAll(BOUNDARY_RE)) {
+    const end = m[0].trim() === '' ? m.index : m.index + 1;
+    if (end >= SENTENCE_MIN) return head.slice(0, end).trim();
+  }
+  return head;
+}
+
+/** What Claude last said in the last station, else that station's label. */
+const lastSaid = (c: Ctx): string => {
+  const said = cleanSentence(firstSentence(c.last?.replyExcerpt ?? ''));
+  return said === '' ? lastLabel(c) : said;
+};
+
 /** The last sentence of the last station's reply, when that reply ends in a question. */
 export function inferredQuestion(c: Pick<Ctx, 'last'>): string | null {
-  const text = (c.last?.replyExcerpt ?? '').trim();
-  if (!text.endsWith('?')) return null;
+  const full = (c.last?.replyExcerpt ?? '').trim();
+  if (!full.endsWith('?')) return null;
+  const join = full.lastIndexOf(EXCERPT_JOIN);
+  const text = join >= 0 ? full.slice(join + EXCERPT_JOIN.length) : full;
   const sentences = text.split(/(?<=[.!?])\s+/);
   const sentence = (sentences.at(-1) ?? '').replace(/^…\s*/, '').trim();
   return sentence === '' ? null : sentence;
 }
 
+/** Live in a terminal, not reported busy, and a trailing tool call unanswered for over 30 s. */
 function pendingToolHint(c: Ctx): boolean {
-  if (c.live !== 'external' || c.lastToolPendingSince === undefined || c.lastToolName === ASK_TOOL) return false;
+  if (c.live !== 'external' || c.busy || c.lastToolPendingSince === undefined || c.lastToolName === ASK_TOOL) return false;
   return c.now - c.lastToolPendingSince > PERMISSION_HINT_MS;
 }
 
@@ -106,7 +132,7 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
   {
     attention: 'working', row: 'Live and busy',
     when: isBusy,
-    standing: (c) => (pendingToolHint(c) ? hintStanding(c) : {
+    standing: (c) => ({
       standing: `Working — ${c.lastToolSummary ?? c.lastToolName ?? lastLabel(c)}`, standingSource: 'activity',
     }),
   },
@@ -116,7 +142,7 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
     standing: (c) => ({ standing: `Asked: ${c.brief.pending?.text ?? ''}`, standingSource: 'question' }),
   },
   {
-    attention: 'working', row: 'Live terminal session with a trailing tool call unanswered for over 30 s (hint)',
+    attention: 'working', row: 'Live terminal session, not busy, trailing tool call unanswered for over 30 s (hint)',
     when: pendingToolHint,
     standing: hintStanding,
   },
@@ -128,12 +154,12 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
   {
     attention: 'ready', row: 'Not busy, last station unseen',
     when: (c) => !isBusy(c) && lastUnseen(c),
-    standing: (c) => fallback(c, (s) => s.headline, `Finished — ${lastLabel(c)}`),
+    standing: (c) => fallback(c, (s) => s.headline, `Finished — ${lastSaid(c)}`),
   },
   {
     attention: 'quiet', row: 'Otherwise',
     when: () => true,
-    standing: (c) => fallback(c, (s) => s.standing, lastLabel(c)),
+    standing: (c) => fallback(c, (s) => s.standing, lastSaid(c)),
   },
 ];
 

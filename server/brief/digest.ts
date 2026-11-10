@@ -47,10 +47,30 @@ export function tailWords(s: string, max: number): string {
   return `… ${trimmed}`;
 }
 
-/** Head-truncated excerpt, except that a long text ending in a question keeps its end. */
+/** Joins the head and tail of a long question-ending excerpt. */
+export const EXCERPT_JOIN = ' … ';
+const EXCERPT_HEAD = 200;
+
+/** `s` cut to at most `max` characters at a word boundary, no ellipsis. */
+function headWords(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const head = s.slice(0, max + 1);
+  const space = head.lastIndexOf(' ');
+  return (space > 0 ? head.slice(0, space) : head.slice(0, max)).trimEnd();
+}
+
+/**
+ * Head-truncated excerpt. A long text ending in a question keeps both its beginning
+ * (≤ 200 chars) and its end, joined by EXCERPT_JOIN, so the opening sentence and the
+ * closing question both survive.
+ */
 export function excerpt(text: string, max: number): string {
   const c = clean(text);
-  return c.endsWith('?') ? tailWords(c, max) : truncateWords(c, max);
+  if (c.length <= max) return c;
+  if (!c.endsWith('?')) return truncateWords(c, max);
+  const head = headWords(c, EXCERPT_HEAD);
+  const tail = tailWords(c, max - head.length - EXCERPT_JOIN.length + 2).replace(/^… /, '');
+  return `${head}${EXCERPT_JOIN}${tail}`;
 }
 
 function editedPath(tool: ToolUse): string | null {
