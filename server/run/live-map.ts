@@ -5,7 +5,8 @@
  * `${message.id}:t${k}`, thinking -> `${message.id}:h${k}`, notice -> `${uuid}:n`.
  *
  * Stateful by necessity (stream block indexes, ordinals, the current station and the
- * queue of sent messages), but performs no I/O.
+ * queue of sent messages), but performs no I/O. Per-turn state (ordinals, open stream
+ * blocks, unanswered tools) is dropped when the turn ends: message ids never span turns.
  */
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { TimelineItem } from '../../shared/schema';
@@ -46,11 +47,13 @@ export class LiveMapper {
   private station: string | null = null;
   private queue: string[] = [];
   private inTurn = false;
-  private readonly ordinals = new Map<string, number>();
-  private readonly streamOrdinals = new Map<string, number>();
+  private ordinals = new Map<string, number>();
+  private streamOrdinals = new Map<string, number>();
   private streamMsgId: string | null = null;
   private blockIds = new Map<number, string>();
-  private readonly tools = new Map<string, ToolItem>();
+  /** Streamed text items no complete assistant message has finalised yet, with their text so far. */
+  private open = new Map<string, Extract<TimelineItem, { type: 'assistant_text' }>>();
+  private tools = new Map<string, ToolItem>();
 
   setStation(uuid: string): void {
     this.station = uuid;
@@ -83,30 +86,56 @@ export class LiveMapper {
     return true;
   }
 
+  /**
+   * Sent uuids this frame says the turn has consumed: every member of a batch
+   * (`user_message_uuids`, in order) and the one it answers (`user_message_uuid`, the last).
+   */
+  private consumed(m: Obj): string[] {
+    const batch = Array.isArray(m.user_message_uuids) ? m.user_message_uuids.filter((u): u is string => typeof u === 'string') : [];
+    const hint = typeof m.user_message_uuid === 'string' ? [m.user_message_uuid] : [];
+    return [...new Set([...batch, ...hint])].filter((u) => this.queue.includes(u));
+  }
+
+  /** Take `uuids` off the queue; the last one becomes the station. */
+  private start(uuids: string[]): DriverEvent[] {
+    const taken = uuids.filter((u) => this.takeQueued(u));
+    const last = taken.at(-1);
+    if (last !== undefined) this.station = last;
+    return taken.map((uuid): DriverEvent => ({ type: 'turn_started', uuid }));
+  }
+
   private begin(m: Obj): DriverEvent[] {
-    if (this.inTurn) return [];
+    // Mid-turn, a frame naming queued uuids means they were folded into this turn.
+    if (this.inTurn) return this.start(this.consumed(m));
     this.inTurn = true;
-    const hint = typeof m.user_message_uuid === 'string' ? m.user_message_uuid : null;
-    const picked = hint !== null && this.queue.includes(hint) ? hint : this.queue[0];
-    const started: DriverEvent[] = [];
-    if (picked !== undefined && this.takeQueued(picked)) {
-      this.station = picked;
-      started.push({ type: 'turn_started', uuid: picked });
-    }
-    return [...started, { type: 'state', state: 'running' }];
+    const named = this.consumed(m);
+    const picked = named.length > 0 ? named : this.queue.slice(0, 1);
+    return [...this.start(picked), { type: 'state', state: 'running' }];
   }
 
   private end(): DriverEvent[] {
+    const unfinished = this.closeOpen();
     this.inTurn = false;
     this.streamMsgId = null;
     this.blockIds = new Map();
-    return [{ type: 'state', state: 'idle' }];
+    this.ordinals = new Map();
+    this.streamOrdinals = new Map();
+    this.tools = new Map();
+    return [...unfinished, { type: 'state', state: 'idle' }];
+  }
+
+  /** Streamed items that no assistant message finalised (interrupted or retried): stop their caret. */
+  private closeOpen(): DriverEvent[] {
+    const items = [...this.open.values()].map(({ streaming: _s, ...item }) => item);
+    this.open = new Map();
+    return items.length === 0 ? [] : [{ type: 'items', items }];
   }
 
   private system(m: Obj): DriverEvent[] {
     if (m.subtype === 'init' && typeof m.session_id === 'string') {
       return [{ type: 'init', sessionId: m.session_id, ...(typeof m.model === 'string' && { model: m.model }) }];
     }
+    if (m.subtype === 'local_command_output') return this.localOutput(m);
     if (m.subtype !== 'session_state_changed') return [];
     if (m.state === 'running') return this.begin(m);
     if (m.state !== 'idle') return [];
@@ -116,9 +145,19 @@ export class LiveMapper {
     return [...folded, ...this.end()];
   }
 
+  /** `/cost` and other local commands: an info notice, as the transcript's echo renders. */
+  private localOutput(m: Obj): DriverEvent[] {
+    const text = typeof m.content === 'string' ? displayText(m.content).trim() : '';
+    if (text === '' || typeof m.uuid !== 'string') return [];
+    const notice: TimelineItem = { type: 'notice', id: `${m.uuid}:n`, stationUuid: this.station ?? '', at: atOf(m), level: 'info', text: capResult(text).result };
+    return [{ type: 'items', items: [notice] }];
+  }
+
+  /** A result always ends a turn, even one that sent no other frame (a local command). */
   private result(m: Obj): DriverEvent[] {
     const failed = m.subtype !== 'success' || m.is_error === true;
-    return [...(failed ? [{ type: 'error', message: resultErrorMessage(m) } as const] : []), ...this.end()];
+    const started = this.inTurn ? [] : this.begin(m);
+    return [...started, ...(failed ? [{ type: 'error', message: resultErrorMessage(m) } as const] : []), ...this.end()];
   }
 
   private nextOrdinal(map: Map<string, number>, key: string): number {
@@ -130,16 +169,20 @@ export class LiveMapper {
   private streamEvent(m: Obj): DriverEvent[] {
     const event = isObj(m.event) ? m.event : {};
     if (event.type === 'message_start' && isObj(event.message) && typeof event.message.id === 'string') {
+      const unfinished = this.closeOpen();
       this.streamMsgId = event.message.id;
       this.blockIds = new Map();
-      return [];
+      return unfinished;
     }
     if (event.type === 'content_block_start' && typeof event.index === 'number') return this.blockStart(event, atOf(m));
     if (event.type === 'content_block_delta' && typeof event.index === 'number' && isObj(event.delta)) {
       const id = this.blockIds.get(event.index);
       const d = event.delta;
       if (id === undefined || d.type !== 'text_delta' || typeof d.text !== 'string' || d.text === '') return [];
-      return [{ type: 'delta', itemId: id, text: displayText(d.text) }];
+      const text = displayText(d.text);
+      const open = this.open.get(id);
+      if (open !== undefined) this.open.set(id, { ...open, text: open.text + text });
+      return [{ type: 'delta', itemId: id, text }];
     }
     return [];
   }
@@ -150,22 +193,29 @@ export class LiveMapper {
     if (block.type !== 'text' || msgId === null) return [];
     const id = `${msgId}:t${this.nextOrdinal(this.streamOrdinals, msgId)}`;
     this.blockIds.set(event.index as number, id);
-    const item: TimelineItem = { type: 'assistant_text', id, stationUuid: this.station ?? '', at, text: '', streaming: true };
+    const item = { type: 'assistant_text', id, stationUuid: this.station ?? '', at, text: '', streaming: true } as const;
+    this.open.set(id, item);
     return [{ type: 'items', items: [item] }];
   }
 
+  /**
+   * An API error (`error` set) is an error notice keyed like the transcript's `${uuid}:n`.
+   * Other synthetic messages (the /context and /usage reports) are ordinary assistant text,
+   * as the transcript renders them.
+   */
   private assistant(m: Obj): DriverEvent[] {
     const message = isObj(m.message) ? m.message : {};
     const station = this.station ?? '';
     const at = atOf(m);
-    if (m.error !== undefined || message.model === '<synthetic>') {
+    if (m.error !== undefined && m.error !== null) {
       const text = blocksOf(message).filter((b) => b.type === 'text').map((b) => String(b.text ?? '')).join('\n');
       const id = `${typeof m.uuid === 'string' ? m.uuid : 'error'}:n`;
-      const notice: TimelineItem = { type: 'notice', id, stationUuid: station, at, level: 'error', text: capResult(text || String(m.error ?? 'API error')).result };
+      const notice: TimelineItem = { type: 'notice', id, stationUuid: station, at, level: 'error', text: capResult(text || String(m.error)).result };
       return [{ type: 'items', items: [notice] }];
     }
     const msgId = typeof message.id === 'string' ? message.id : String(m.uuid ?? 'unknown');
     const items = blocksOf(message).flatMap((b) => this.blockItem(b, msgId, station, at));
+    for (const i of items) this.open.delete(i.id);
     return items.length === 0 ? [] : [{ type: 'items', items }];
   }
 
@@ -194,15 +244,15 @@ export class LiveMapper {
     const items = results.flatMap((r): TimelineItem[] => {
       const item = this.tools.get(r.tool_use_id as string);
       if (item === undefined) return [];
-      const next: ToolItem = { ...item, ...capResult(r.content), status: r.is_error === true ? 'error' : 'ok' };
-      this.tools.set(item.id, next);
-      return [next];
+      // Answered: the mapper no longer needs it (its input can be large).
+      this.tools.delete(item.id);
+      return [{ ...item, ...capResult(r.content), status: r.is_error === true ? 'error' : 'ok' }];
     });
     return [...this.begin(m), ...(items.length === 0 ? [] : [{ type: 'items', items } as const])];
   }
 
   private beginWith(uuid: string): DriverEvent[] {
     if (!this.inTurn) return this.begin({ user_message_uuid: uuid });
-    return this.takeQueued(uuid) ? [{ type: 'turn_started', uuid }] : [];
+    return this.start([uuid]);
   }
 }

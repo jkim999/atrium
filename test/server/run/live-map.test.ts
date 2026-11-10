@@ -127,7 +127,7 @@ describe('LiveMapper', () => {
     m.map(assistant('m2', [{ type: 'text', text: 'y' }]));
     expect(m.map(msg({ type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['boom'], session_id: SID })))
       .toEqual([{ type: 'error', message: 'boom' }, { type: 'state', state: 'idle' }]);
-    expect(m.map(msg({ type: 'result', subtype: 'error_max_turns', is_error: true, errors: [], session_id: SID }))[0])
+    expect(m.map(msg({ type: 'result', subtype: 'error_max_turns', is_error: true, errors: [], session_id: SID })).find((e) => e.type === 'error'))
       .toEqual({ type: 'error', message: 'The turn ended with an error (error_max_turns).' });
   });
 
@@ -143,5 +143,92 @@ describe('LiveMapper', () => {
   it('unknown message types -> []', () => {
     expect(new LiveMapper().map(msg({ type: 'rate_limit_event', session_id: SID }))).toEqual([]);
     expect(new LiveMapper().map(msg({ type: 'system', subtype: 'hook_started', session_id: SID }))).toEqual([]);
+  });
+});
+
+describe('LiveMapper: review fixes', () => {
+  const itemsOf = (events: ReturnType<LiveMapper['map']>) => events.flatMap((e) => (e.type === 'items' ? e.items : []));
+
+  it('a synthetic non-error assistant message (/context) is assistant text, keyed like the transcript', () => {
+    const m = mapper();
+    const events = m.map(msg({
+      type: 'assistant', uuid: 'syn-1', session_id: SID, parent_tool_use_id: null,
+      message: { id: 'msg_syn', role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: '| Context | 12% |' }] },
+    }));
+    expect(itemsOf(events)).toEqual([expect.objectContaining({ type: 'assistant_text', id: 'msg_syn:t0', text: '| Context | 12% |' })]);
+  });
+
+  it('an API error assistant message is an error notice keyed `${uuid}:n`', () => {
+    const m = mapper();
+    const events = m.map(msg({
+      type: 'assistant', uuid: 'err-1', session_id: SID, parent_tool_use_id: null, error: 'rate_limit',
+      message: { id: 'msg_e', role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: 'API Error: rate limited' }] },
+    }));
+    expect(itemsOf(events)).toEqual([expect.objectContaining({ type: 'notice', id: 'err-1:n', level: 'error', text: 'API Error: rate limited' })]);
+  });
+
+  it('system/local_command_output -> an info notice', () => {
+    const m = mapper();
+    const events = m.map(msg({ type: 'system', subtype: 'local_command_output', content: 'Total cost: $0.01', uuid: 'loc-1', session_id: SID }));
+    expect(itemsOf(events)).toEqual([expect.objectContaining({ type: 'notice', id: 'loc-1:n', level: 'info', text: 'Total cost: $0.01' })]);
+  });
+
+  it('a batch of sends run as one turn takes every member off the queue; the last is the station', () => {
+    const m = new LiveMapper();
+    m.queued('u-1');
+    m.queued('u-2');
+    const events = m.map(msg({ ...stream({ type: 'message_start', message: { id: 'm' } }), user_message_uuid: 'u-2', user_message_uuids: ['u-1', 'u-2'] }));
+    expect(events).toEqual([{ type: 'turn_started', uuid: 'u-1' }, { type: 'turn_started', uuid: 'u-2' }, { type: 'state', state: 'running' }]);
+    const text = itemsOf(m.map(assistant('m', [{ type: 'text', text: 'hi' }])));
+    expect(text[0]?.stationUuid).toBe('u-2');
+    const idle = m.map(msg({ type: 'system', subtype: 'session_state_changed', state: 'idle', session_id: SID }));
+    expect(idle.filter((e) => e.type === 'turn_started')).toEqual([]);
+  });
+
+  it('a message folded in mid-turn becomes the station from the frame that names it', () => {
+    const m = new LiveMapper();
+    m.queued('u-1');
+    m.map(stream({ type: 'message_start', message: { id: 'm1' } }));
+    m.queued('u-2');
+    const folded = m.map(assistant('m2', [{ type: 'text', text: 'also' }], { user_message_uuid: 'u-2' }));
+    expect(folded[0]).toEqual({ type: 'turn_started', uuid: 'u-2' });
+    expect(itemsOf(folded)[0]?.stationUuid).toBe('u-2');
+  });
+
+  it('a result with no other frame (a local command) still starts and ends the turn', () => {
+    const m = new LiveMapper();
+    m.queued('u-1');
+    expect(m.map(msg({ type: 'result', subtype: 'success', is_error: false, result: '', session_id: SID })))
+      .toEqual([{ type: 'turn_started', uuid: 'u-1' }, { type: 'state', state: 'running' }, { type: 'state', state: 'idle' }]);
+  });
+
+  it('a stream cut off by a retry or the turn end is finalised with its text so far', () => {
+    const m = mapper();
+    m.map(stream({ type: 'message_start', message: { id: 'msg_a' } }));
+    m.map(stream({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }));
+    m.map(stream({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Partial' } }));
+    const retry = itemsOf(m.map(stream({ type: 'message_start', message: { id: 'msg_b' } })));
+    expect(retry).toEqual([expect.objectContaining({ id: 'msg_a:t0', text: 'Partial' })]);
+    expect(retry[0]).not.toHaveProperty('streaming');
+    m.map(stream({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }));
+    const ended = itemsOf(m.map(msg({ type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['x'], session_id: SID })));
+    expect(ended).toEqual([expect.objectContaining({ id: 'msg_b:t0', text: '' })]);
+  });
+
+  it('a finalised stream item is not closed again at the turn end', () => {
+    const m = mapper();
+    m.map(stream({ type: 'message_start', message: { id: 'msg_c' } }));
+    m.map(stream({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }));
+    m.map(assistant('msg_c', [{ type: 'text', text: 'Full' }]));
+    const ended = m.map(msg({ type: 'result', subtype: 'success', is_error: false, result: 'Full', session_id: SID }));
+    expect(itemsOf(ended)).toEqual([]);
+  });
+
+  it('a tool answered once is not answered again (the mapper forgets it)', () => {
+    const m = mapper();
+    m.map(assistant('m', [{ type: 'tool_use', id: 'toolu_9', name: 'Write', input: { file_path: '/a', content: 'x'.repeat(10) } }]));
+    const result = msg({ type: 'user', uuid: 'r', session_id: SID, parent_tool_use_id: null, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_9', content: 'ok' }] } });
+    expect(itemsOf(m.map(result))).toHaveLength(1);
+    expect(itemsOf(m.map(result))).toHaveLength(0);
   });
 });
