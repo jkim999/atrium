@@ -40,12 +40,38 @@ function isAlive(pid: number): boolean {
   }
 }
 
-/** Process start time in ms via `ps`, or null when `ps` is unavailable or says nothing. */
-async function startTimeOf(pid: number): Promise<number | null> {
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const LSTART_RE = /^\s*[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{2}):(\d{2}):(\d{2})\s+(\d{4})\s*$/;
+
+/** Parse `ps -o lstart` style text ("Tue Nov 10 05:20:10 2026") as UTC ms; null if unparseable. */
+function parseLstartUtc(text: string): number | null {
+  const m = LSTART_RE.exec(text);
+  if (m === null) return null;
+  const month = MONTHS.indexOf(m[1] as string);
+  if (month === -1) return null;
+  const [day, hh, mm, ss, year] = [m[2], m[3], m[4], m[5], m[6]].map(Number) as [number, number, number, number, number];
+  return Date.UTC(year, month, day, hh, mm, ss);
+}
+
+/**
+ * Do the registry's `procStart` and `ps`'s lstart (both read as UTC) name the same
+ * start time, within 2 s? null = cannot check (unparseable input).
+ */
+export function sameStart(procStart: string, psLstart: string): boolean | null {
+  const a = parseLstartUtc(procStart);
+  const b = parseLstartUtc(psLstart);
+  if (a === null || b === null) return null;
+  return Math.abs(a - b) <= START_TOLERANCE_MS;
+}
+
+/** Raw `ps` lstart text (printed in UTC), or null when `ps` is unavailable or says nothing. */
+async function psLstart(pid: number): Promise<string | null> {
   try {
-    const { stdout } = await exec('ps', ['-o', 'lstart=', '-p', String(pid)], { timeout: 3000 });
-    const ms = Date.parse(stdout.trim());
-    return Number.isNaN(ms) ? null : ms;
+    const { stdout } = await exec('ps', ['-o', 'lstart=', '-p', String(pid)], {
+      timeout: 3000,
+      env: { ...process.env, TZ: 'UTC', LC_ALL: 'C' },
+    });
+    return stdout.trim() === '' ? null : stdout.trim();
   } catch {
     return null;
   }
@@ -53,11 +79,9 @@ async function startTimeOf(pid: number): Promise<number | null> {
 
 async function startMatches(file: RegistryFile): Promise<boolean> {
   if (file.procStart === undefined) return true;
-  const claimed = Date.parse(file.procStart);
-  if (Number.isNaN(claimed)) return true;
-  const actual = await startTimeOf(file.pid);
+  const actual = await psLstart(file.pid);
   if (actual === null) return true;
-  return Math.abs(actual - claimed) <= START_TOLERANCE_MS;
+  return sameStart(file.procStart, actual) ?? true;
 }
 
 async function readOne(path: string): Promise<LiveProc | null> {

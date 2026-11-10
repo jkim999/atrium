@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { findTranscript } from '../../../server/claude/paths';
-import { readRegistry } from '../../../server/claude/registry';
+import { readRegistry, sameStart } from '../../../server/claude/registry';
 import { loadConfig } from '../../../server/config';
 import { STANDARD_IDS, makeHomes, standardHome, writeRegistryEntry, type Homes } from '../../fixtures/homes';
 
@@ -33,18 +33,44 @@ describe('readRegistry', () => {
     expect(await readRegistry(homes)).toEqual([]);
   });
 
-  it('keeps an entry whose procStart matches and drops one that differs', async () => {
+  it('keeps an entry whose procStart matches ps (UTC) and drops one an hour off', async () => {
     const { execFileSync } = await import('node:child_process');
-    const real = execFileSync('ps', ['-o', 'lstart=', '-p', String(process.pid)]).toString().trim();
+    const real = execFileSync('ps', ['-o', 'lstart=', '-p', String(process.pid)], {
+      env: { ...process.env, TZ: 'UTC', LC_ALL: 'C' },
+    }).toString().trim();
     writeRegistryEntry(homes.claudeHome, { pid: process.pid, sessionId: SID, procStart: real });
     expect(await readRegistry(homes)).toHaveLength(1);
-    writeRegistryEntry(homes.claudeHome, { pid: process.pid, sessionId: SID, procStart: 'Mon Jan  1 00:00:00 2024' });
+    const d = new Date(Date.parse(`${real} UTC`) + 3600_000);
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const p2 = (n: number) => String(n).padStart(2, '0');
+    const shifted = `${days[d.getUTCDay()]} ${months[d.getUTCMonth()]} ${d.getUTCDate()} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())} ${d.getUTCFullYear()}`;
+    writeRegistryEntry(homes.claudeHome, { pid: process.pid, sessionId: SID, procStart: shifted });
     expect(await readRegistry(homes)).toEqual([]);
   });
 
   it('keeps an entry with an unparseable procStart', async () => {
     writeRegistryEntry(homes.claudeHome, { pid: process.pid, sessionId: SID, procStart: 'garbage' });
     expect(await readRegistry(homes)).toHaveLength(1);
+  });
+});
+
+describe('sameStart', () => {
+  it('treats equal UTC strings as the same', () => {
+    expect(sameStart('Tue Nov 10 05:20:10 2026', 'Tue Nov 10 05:20:10 2026')).toBe(true);
+    expect(sameStart('Tue Nov 10 05:20:10 2026', 'Tue Nov 10 05:20:11 2026')).toBe(true);
+  });
+  it('rejects a 5 second difference and an hour', () => {
+    expect(sameStart('Tue Nov 10 05:20:10 2026', 'Tue Nov 10 05:20:15 2026')).toBe(false);
+    expect(sameStart('Tue Nov 10 05:20:10 2026', 'Tue Nov 10 00:20:10 2026')).toBe(false);
+  });
+  it('handles a single-digit day with a double space', () => {
+    expect(sameStart('Mon Oct  5 12:25:13 2026', 'Mon Oct  5 12:25:13 2026')).toBe(true);
+    expect(sameStart('Mon Oct  5 12:25:13 2026', 'Mon Oct 5 12:25:13 2026')).toBe(true);
+  });
+  it('returns null for garbage', () => {
+    expect(sameStart('garbage', 'Tue Nov 10 05:20:10 2026')).toBeNull();
+    expect(sameStart('Tue Nov 10 05:20:10 2026', '')).toBeNull();
   });
 });
 
