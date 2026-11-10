@@ -1,0 +1,206 @@
+/**
+ * The Brief (spec §5.3, §6.1, §6.3): stations with activity and outcome, files,
+ * tasks, recap, and the seen/delta state — all derived from the active chain.
+ */
+import type { Activity, Brief, Outcome, Station, Summary } from '../../shared/schema';
+import { collapseWhitespace, stripControl, truncateWords } from '../../shared/text';
+import type { RawEntry } from '../claude/transcript';
+import {
+  atOf, cutStations, textOf, toolResultsOf, toolUsesOf, trailingToolCall, type StationCut, type ToolUse,
+} from './stations';
+
+export type BriefInput = {
+  sessionId: string;
+  chain: RawEntry[];
+  unreadable: number;
+  seenUuid: string | null;
+  live: { busy: boolean } | null;
+  pending: Brief['pending'];
+  summary: Summary | null;
+  originAtrium: boolean;
+  /** Every entry of the file (not only the chain); lets a rewound-away seen mark be placed. */
+  entries?: RawEntry[];
+};
+
+export const LABEL_MAX = 60;
+export const GOAL_MAX = 400;
+export const EXCERPT_MAX = 600;
+
+const EDIT_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit', 'MultiEdit']);
+const FAMILY: Record<string, keyof Omit<Activity, 'errors'>> = {
+  Edit: 'edits', Write: 'edits', NotebookEdit: 'edits', MultiEdit: 'edits',
+  Read: 'reads', Bash: 'commands',
+  Grep: 'searches', Glob: 'searches', WebSearch: 'searches', WebFetch: 'searches',
+  Agent: 'agents', Task: 'agents',
+};
+
+/** Control characters removed and whitespace collapsed. */
+export const clean = (s: string): string => collapseWhitespace(stripControl(s));
+
+/** Keep the end of `s` within `max`, cutting on a word boundary, prefixed by an ellipsis. */
+export function tailWords(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const tail = s.slice(s.length - (max - 2));
+  const space = tail.indexOf(' ');
+  const trimmed = space >= 0 && space < tail.length - 1 ? tail.slice(space + 1) : tail;
+  return `… ${trimmed}`;
+}
+
+/** Head-truncated excerpt, except that a long text ending in a question keeps its end. */
+export function excerpt(text: string, max: number): string {
+  const c = clean(text);
+  return c.endsWith('?') ? tailWords(c, max) : truncateWords(c, max);
+}
+
+function editedPath(tool: ToolUse): string | null {
+  if (!EDIT_TOOLS.has(tool.name) || typeof tool.input !== 'object' || tool.input === null) return null;
+  const input = tool.input as Record<string, unknown>;
+  const path = input.file_path ?? input.notebook_path;
+  return typeof path === 'string' && path !== '' ? path : null;
+}
+
+type CutFacts = { activity: Activity; toolCalls: number; edits: string[]; lastText: string; endedAt?: number };
+
+function factsOf(cut: StationCut): CutFacts {
+  const tools = cut.entries.flatMap(toolUsesOf);
+  const errors = cut.entries.flatMap(toolResultsOf).filter((r) => r.isError).length;
+  const zero: Activity = { edits: 0, reads: 0, commands: 0, searches: 0, agents: 0, errors };
+  const activity = tools.reduce<Activity>((acc, t) => {
+    const family = FAMILY[t.name];
+    return family === undefined ? acc : { ...acc, [family]: acc[family] + 1 };
+  }, zero);
+  const texts = cut.entries.filter((e) => e.type === 'assistant').map(textOf).filter((t) => t.trim() !== '');
+  const times = cut.entries.map(atOf).filter((t): t is number => t !== null);
+  const edits = tools.map(editedPath).filter((p): p is string => p !== null);
+  return { activity, toolCalls: tools.length, edits, lastText: texts.at(-1) ?? '', endedAt: times.at(-1) };
+}
+
+type OutcomeCtx = { isLast: boolean; live: BriefInput['live']; pending: Brief['pending']; asking: boolean };
+
+/** Spec §6.1 outcome, first match. */
+function outcomeOf(cut: StationCut, ctx: OutcomeCtx): Outcome {
+  if (cut.interrupted) return 'interrupted';
+  if (cut.apiError !== undefined) return 'error';
+  if (ctx.isLast && (ctx.pending !== null || ctx.asking)) return 'waiting';
+  if (ctx.isLast && ctx.live?.busy === true) return 'running';
+  return 'done';
+}
+
+function toStation(cut: StationCut, index: number, ctx: OutcomeCtx, summary: Summary | null): Station {
+  const facts = factsOf(cut);
+  const outcome = outcomeOf(cut, ctx);
+  const label = summary?.stationLabels[cut.uuid] ?? truncateWords(clean(cut.prompt), LABEL_MAX);
+  return {
+    uuid: cut.uuid, index, outcome, seen: false, kind: cut.kind, at: cut.at,
+    ...(outcome !== 'running' && facts.endedAt !== undefined && { endedAt: facts.endedAt }),
+    prompt: cut.prompt, label, activity: facts.activity, toolCalls: facts.toolCalls,
+    files: [...new Set(facts.edits)], replyExcerpt: excerpt(facts.lastText, EXCERPT_MAX),
+  };
+}
+
+function firstQuestion(input: unknown): string | null {
+  if (typeof input !== 'object' || input === null) return null;
+  const questions = (input as { questions?: unknown }).questions;
+  const first: unknown = Array.isArray(questions) ? questions[0] : undefined;
+  const text = typeof first === 'object' && first !== null ? (first as { question?: unknown }).question : undefined;
+  return typeof text === 'string' && text.trim() !== '' ? clean(text) : null;
+}
+
+/** A question the chain ends on (unanswered AskUserQuestion), as a Brief pending. */
+function chainQuestion(chain: RawEntry[]): Brief['pending'] {
+  const tool = trailingToolCall(chain);
+  if (tool?.name !== 'AskUserQuestion') return null;
+  return { kind: 'question', text: firstQuestion(tool.input) ?? 'a question' };
+}
+
+function fileTable(stations: Station[], cuts: StationCut[]): Brief['files'] {
+  const table = new Map<string, { path: string; edits: number; lastStation: number }>();
+  cuts.forEach((cut, i) => {
+    for (const path of factsOf(cut).edits) {
+      const prev = table.get(path);
+      table.set(path, { path, edits: (prev?.edits ?? 0) + 1, lastStation: stations[i]?.index ?? i });
+    }
+  });
+  return [...table.values()];
+}
+
+const STATUSES = new Set(['pending', 'in_progress', 'completed']);
+
+function tasksOf(chain: RawEntry[]): Brief['tasks'] {
+  const call = chain.flatMap(toolUsesOf).filter((t) => t.name === 'TodoWrite').at(-1);
+  const todos = (call?.input as { todos?: unknown } | undefined)?.todos;
+  if (!Array.isArray(todos)) return [];
+  return todos.flatMap((t: unknown) => {
+    const { content, status } = (typeof t === 'object' && t !== null ? t : {}) as Record<string, unknown>;
+    if (typeof content !== 'string' || typeof status !== 'string' || !STATUSES.has(status)) return [];
+    return [{ text: clean(content), status: status as Brief['tasks'][number]['status'] }];
+  });
+}
+
+function recapOf(chain: RawEntry[]): Brief['recap'] {
+  const entry = chain.filter((e) => e.type === 'system' && e.subtype === 'away_summary').at(-1);
+  if (entry === undefined) return null;
+  const text = clean(textOf(entry));
+  return text === '' ? null : { text, at: atOf(entry) ?? 0 };
+}
+
+/**
+ * Index of the last station the stored mark covers, or -1. A mark that is not on the
+ * chain (rewound away) resolves to the station holding its nearest on-chain ancestor
+ * when `entries` are given; otherwise nothing counts as seen.
+ */
+function markIndex(seenUuid: string | null, cuts: StationCut[], entries: RawEntry[] | undefined): number {
+  if (seenUuid === null) return -1;
+  const holder = new Map<string, number>();
+  cuts.forEach((cut, i) => cut.entries.forEach((e) => e.uuid !== undefined && holder.set(e.uuid, i)));
+  const direct = holder.get(seenUuid);
+  if (direct !== undefined) return direct;
+  const byUuid = new Map((entries ?? []).filter((e) => e.uuid !== undefined).map((e) => [e.uuid as string, e]));
+  const visited = new Set<string>();
+  let cursor = byUuid.get(seenUuid);
+  while (cursor?.uuid !== undefined && !visited.has(cursor.uuid)) {
+    visited.add(cursor.uuid);
+    const at = holder.get(cursor.uuid);
+    if (at !== undefined && cursor.uuid !== seenUuid) return at;
+    const parent = cursor.parentUuid ?? cursor.logicalParentUuid;
+    cursor = parent ? byUuid.get(parent) : undefined;
+  }
+  return -1;
+}
+
+/** Effective seen index: the mark, or for non-Atrium sessions the later of it and the last typed station. */
+function seenIndex(input: BriefInput, cuts: StationCut[]): number {
+  const mark = markIndex(input.seenUuid, cuts, input.entries);
+  if (input.originAtrium) return mark;
+  const lastTyped = cuts.reduce((acc, c, i) => (c.kind === 'canvas' ? acc : i), -1);
+  return Math.max(mark, lastTyped);
+}
+
+function deltaOf(stations: Station[], from: number): Brief['delta'] {
+  const unseen = stations.filter((s) => !s.seen);
+  if (unseen.length === 0) return null;
+  const errors = unseen.reduce((n, s) => n + s.activity.errors + (s.outcome === 'error' ? 1 : 0), 0);
+  return { fromStation: from, stations: unseen.length, files: [...new Set(unseen.flatMap((s) => s.files))], errors };
+}
+
+export function buildBrief(input: BriefInput): Brief {
+  const cuts = cutStations(input.chain);
+  const derived = input.pending ?? chainQuestion(input.chain);
+  const asking = input.pending === null && derived !== null;
+  const ctx = (i: number): OutcomeCtx => ({ isLast: i === cuts.length - 1, live: input.live, pending: input.pending, asking });
+  const seen = seenIndex(input, cuts);
+  const stations = cuts.map((cut, i) => ({ ...toStation(cut, i, ctx(i), input.summary), seen: i <= seen }));
+  const goalCut = cuts.find((c) => c.kind !== 'command') ?? cuts[0];
+  return {
+    sessionId: input.sessionId,
+    goal: goalCut === undefined ? '' : truncateWords(clean(goalCut.prompt), GOAL_MAX),
+    stations,
+    files: fileTable(stations, cuts),
+    tasks: tasksOf(input.chain),
+    pending: derived,
+    delta: deltaOf(stations, seen + 1),
+    recap: recapOf(input.chain),
+    summary: input.summary,
+    unreadableLines: input.unreadable,
+  };
+}
