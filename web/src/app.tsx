@@ -10,6 +10,7 @@ import { Banner } from './ui/Banner';
 
 /* Registered in development only; the import is dropped from production builds. */
 const DevKit: ComponentType | null = import.meta.env.DEV ? lazy(() => import('./dev/Kit')) : null;
+const DevCanvasKinds: ComponentType | null = import.meta.env.DEV ? lazy(() => import('./dev/CanvasKinds')) : null;
 
 /** A short run of line ending in the amber ring: the diagram's sign for "you are needed here". */
 function LineMark() {
@@ -91,6 +92,7 @@ export function App() {
         <Routes>
           {/* The kit needs no server and no token, so it sits outside the shell. */}
           {DevKit && <Route path="/dev/kit" element={<DevKit />} />}
+          {DevCanvasKinds && <Route path="/dev/canvas-kinds" element={<DevCanvasKinds />} />}
           <Route path="*" element={app} />
         </Routes>
       </Suspense>

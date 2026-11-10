@@ -264,8 +264,7 @@ describe('CanvasPanel', () => {
     const sequence = makeVisual('v_seq', { kind: 'sequence', spec: { participants: [{ id: 'a', label: 'Client' }], steps: [] } }, { title: 'Login' });
     const { user } = show({ visuals: [sequence], unreadable: [{ id: 'v_bad', raw: '{"kind":"diagram","spec":' }] });
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Sequence: Login', 'Unreadable']);
-    expect(screen.getByText('This kind arrives in a later build')).toBeInTheDocument();
-    expect(screen.getByText(/"label": "Client"/)).toBeInTheDocument();
+    expect(screen.getByText('Client')).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Unreadable' }));
     expect(screen.getByText('{"kind":"diagram","spec":')).toBeInTheDocument();
   });

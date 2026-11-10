@@ -1,0 +1,147 @@
+/*
+ * A table as hairline rows. The header sticks to the top, the first column to
+ * the left; amber marks selection and what changed.
+ */
+.tbl {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.tbl__filter {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-4);
+  border-bottom: 1px solid var(--rule);
+  color: var(--text-3);
+}
+.tbl__filter .canvas-input {
+  max-width: 280px;
+}
+.tbl__count {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.tbl__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.tbl__table {
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--fs-md);
+}
+.tbl__head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--rule-strong);
+  background: var(--ground);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tbl__head[data-change] {
+  box-shadow: inset 0 -2px 0 var(--amber);
+}
+.tbl__cell {
+  min-width: 140px;
+  max-width: 320px;
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--rule);
+  background: var(--ground);
+  font-weight: var(--fw);
+  text-align: left;
+  vertical-align: top;
+}
+.tbl__cell--first {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.tbl__head.tbl__cell--first {
+  z-index: 3;
+}
+/* Beside a scrolled table, the sticky column gets a hairline edge. */
+.tbl__cell--first {
+  border-right: 1px solid var(--rule);
+}
+.tbl__cell--first[scope='row'] {
+  font-weight: var(--fw-medium);
+}
+.tbl__row[data-interactive] {
+  cursor: pointer;
+  outline: none;
+}
+.tbl__row[data-interactive]:hover > .tbl__cell {
+  background: var(--ground-2);
+}
+.tbl__row[data-interactive]:focus-visible > .tbl__cell {
+  background: var(--ground-2);
+  box-shadow: inset 0 2px 0 var(--focus), inset 0 -2px 0 var(--focus);
+}
+.tbl__row[data-interactive]:focus-visible > .tbl__cell--first {
+  box-shadow: inset 0 2px 0 var(--focus), inset 0 -2px 0 var(--focus), inset 2px 0 0 var(--focus);
+}
+.tbl__cell > .tbl__dot {
+  display: none;
+}
+.tbl__row[data-change='changed'] > .tbl__cell--first {
+  position: sticky;
+}
+.tbl__row[data-change='changed'] .tbl__dot {
+  position: absolute;
+  top: 12px;
+  left: 4px;
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+.tbl__row[data-change='added'] > .tbl__cell {
+  box-shadow: inset 0 1px 0 var(--amber), inset 0 -1px 0 var(--amber);
+}
+.tbl__row[data-change='added'] > .tbl__cell--first {
+  box-shadow: inset 0 1px 0 var(--amber), inset 0 -1px 0 var(--amber), inset 1px 0 0 var(--amber);
+}
+.tbl .tbl__row[data-selected] > .tbl__cell {
+  box-shadow: inset 0 2px 0 var(--amber), inset 0 -2px 0 var(--amber);
+}
+.tbl .tbl__row[data-selected] > .tbl__cell--first {
+  box-shadow: inset 0 2px 0 var(--amber), inset 0 -2px 0 var(--amber), inset 2px 0 0 var(--amber);
+}
+.tbl .tbl__row[data-selected] > .tbl__cell:last-child {
+  box-shadow: inset 0 2px 0 var(--amber), inset 0 -2px 0 var(--amber), inset -2px 0 0 var(--amber);
+}
+
+.cell__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  line-height: var(--lh);
+  overflow-wrap: anywhere;
+}
+.cell__text[data-code] {
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+}
+.cell__empty {
+  color: var(--text-3);
+}
+.tbl__empty {
+  margin: 0;
+  padding: var(--s-4);
+  color: var(--text-2);
+}

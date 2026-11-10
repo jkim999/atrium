@@ -1,0 +1,159 @@
+/*
+ * A sequence: plates across a sticky header, dashed lifelines, one arrow per
+ * step. Lines keep the app's constant weight; amber is selection and change only.
+ */
+.seq {
+  height: 100%;
+  overflow: auto;
+}
+.seq__inner {
+  position: relative;
+  min-width: 100%;
+}
+.seq__head-row {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  margin: 0;
+  padding-block: var(--s-3);
+  list-style: none;
+  background: var(--ground);
+  border-bottom: 1px solid var(--rule);
+}
+.seq__plate {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding-inline: var(--s-2);
+}
+.seq__plate-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 200px;
+  min-height: 36px;
+  padding: var(--s-1) var(--s-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--ground-2);
+}
+.seq__plate-label {
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.seq__plate[data-change='added'] .seq__plate-box::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 1px solid var(--amber);
+  border-radius: calc(var(--radius) + 4px);
+  pointer-events: none;
+}
+.seq__plate-dot {
+  display: none;
+}
+.seq__plate[data-change='changed'] .seq__plate-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 0 2px var(--ground);
+}
+
+.seq__svg {
+  display: block;
+  overflow: visible;
+}
+.seq__life {
+  stroke: var(--rule-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+}
+.seq__hit {
+  fill: transparent;
+}
+.seq__mark {
+  fill: none;
+  stroke: none;
+  pointer-events: none;
+}
+.seq__step[data-interactive] {
+  cursor: pointer;
+  outline: none;
+}
+.seq__step[data-interactive]:hover .seq__hit {
+  fill: var(--ground-2);
+  opacity: 0.6;
+}
+.seq__step[data-interactive]:focus-visible .seq__mark {
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+.seq__step[data-selected] .seq__mark {
+  stroke: var(--amber);
+  stroke-width: 2;
+}
+.seq__step[data-change='added'] .seq__mark {
+  stroke: var(--amber);
+  stroke-width: 1;
+}
+.seq__step[data-change='added'][data-selected] .seq__mark {
+  stroke-width: 2;
+}
+.seq__dot {
+  fill: var(--amber);
+}
+
+.seq__line {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: var(--line-w);
+}
+.seq__step[data-kind='reply'] .seq__line {
+  stroke-dasharray: 6 5;
+}
+.seq__head {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: var(--line-w);
+  stroke-linejoin: miter;
+}
+.seq__head--solid {
+  fill: var(--text-2);
+}
+.seq__num,
+.seq__label,
+.seq__note {
+  paint-order: stroke;
+  stroke: var(--ground);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.seq__num {
+  fill: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.seq__label {
+  fill: var(--text);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+.seq__note {
+  fill: var(--text-2);
+  font-family: var(--font);
+  font-size: var(--fs-xs);
+}
+.seq__empty {
+  margin: 0;
+  padding: var(--s-4);
+  color: var(--text-2);
+}

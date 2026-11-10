@@ -5,6 +5,8 @@ import type { ChangeMarks } from './change';
 import { DiagramView } from './diagram/DiagramView';
 import { OptionsView } from './OptionsView';
 import { PlanView } from './PlanView';
+import { SequenceView } from './SequenceView';
+import { TableView } from './TableView';
 import { Unreadable } from './Unreadable';
 
 /** What a renderer hands over when the owner selects one of its elements. */
@@ -44,6 +46,8 @@ const RENDERERS: { [K in VisualKind]?: ComponentType<RendererProps<K>> } = {
   diagram: DiagramView,
   plan: PlanView,
   options: OptionsView,
+  sequence: SequenceView,
+  table: TableView,
 };
 
 export function isSelected(selected: CanvasTarget | null, kind: CanvasTarget['kind'], id: string): boolean {
