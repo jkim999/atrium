@@ -138,4 +138,39 @@ describe('Rail', () => {
     await user.click(screen.getByRole('link', { name: 'Network' }));
     expect(where()).toBe('/');
   });
+
+  it('is one stop in the tab order: Tab passes the list, the arrow keys move within it', async () => {
+    const user = userEvent.setup();
+    mount(working.id);
+    expect(marks().filter((link) => link.tabIndex === 0).map((link) => link.getAttribute('aria-label'))).toEqual(['Working one — Working']);
+    expect(marks().filter((link) => link.tabIndex === -1)).toHaveLength(5);
+
+    await user.tab(); // home
+    await user.tab(); // search
+    await user.tab(); // the list: the open session's mark
+    expect(document.activeElement).toBe(marks()[3]);
+    await user.tab(); // out of the rail in one step
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message' }));
+
+    marks()[3]!.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(marks()[4]);
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    expect(document.activeElement).toBe(marks()[2]);
+    await user.keyboard('{Home}');
+    expect(document.activeElement).toBe(marks()[0]);
+    await user.keyboard('{ArrowUp}');
+    expect(document.activeElement).toBe(marks()[0]);
+    await user.keyboard('{End}');
+    expect(document.activeElement).toBe(marks()[5]);
+    // Moving focus does not switch session; Enter does.
+    expect(where()).toBe(`/s/${working.id}`);
+    await user.keyboard('{Enter}');
+    expect(where()).toBe(`/s/${quiet.id}`);
+  });
+
+  it('a session that has no mark leaves the first mark as the tab stop', () => {
+    mount(batch.id);
+    expect(marks().findIndex((link) => link.tabIndex === 0)).toBe(0);
+  });
 });

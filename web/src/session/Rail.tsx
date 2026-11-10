@@ -1,10 +1,11 @@
 /**
  * The session rail: every other session as a state mark down the far left of
  * the Session view, in the Network's order, one click away. The open session
- * is ringed. `⌥↑` / `⌥↓` step through the same list.
+ * is ringed. `⌥↑` / `⌥↓` step through the same list. The list is one stop in
+ * the tab order (the open session's mark); the arrow keys move within it.
  */
 import type { SessionEntry } from '@shared/schema';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { type SessionFilters, groupEntries, useSessions } from '../state/sessions';
@@ -91,11 +92,13 @@ function RailTip({ id, entry, anchor }: TipProps) {
 type MarkProps = {
   entry: SessionEntry;
   current: boolean;
+  /** The one mark that is in the tab order; the arrow keys reach the rest. */
+  tabStop: boolean;
   tipId: string | undefined;
   onTip: (entry: SessionEntry | null, element?: HTMLElement) => void;
 };
 
-function RailMark({ entry, current, tipId, onTip }: MarkProps) {
+function RailMark({ entry, current, tabStop, tipId, onTip }: MarkProps) {
   const ref = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     if (current) ref.current?.scrollIntoView?.({ block: 'nearest' });
@@ -112,6 +115,7 @@ function RailMark({ entry, current, tipId, onTip }: MarkProps) {
       aria-label={`${entry.title} — ${attentionLabel(entry.attention)}`}
       aria-current={current ? 'page' : undefined}
       aria-describedby={tipId}
+      tabIndex={tabStop ? 0 : -1}
       onMouseEnter={show}
       onMouseLeave={hide}
       onFocus={show}
@@ -148,6 +152,22 @@ export function Rail() {
     setTip({ id: entry.id, anchor: { left, top, width, height } });
   };
   const tipped = tip ? items.find((item) => item.entry.id === tip.id)?.entry : undefined;
+  // One tab stop for the whole list: the open session's mark, or the first when it has none.
+  const tabStop = items.some((item) => item.entry.id === currentId) ? currentId : items[0]?.entry.id;
+
+  /** Up, Down, Home and End move focus between marks; Enter is the link's own. */
+  const onListKeyDown = (event: ReactKeyboardEvent<HTMLUListElement>) => {
+    if (event.altKey || event.metaKey || event.ctrlKey) return; // ⌥↑ / ⌥↓ switch session, handled above
+    const marks = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-rail-mark]')];
+    const at = marks.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) return;
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: marks.length - 1 }[event.key];
+    const next = to === undefined ? undefined : marks[Math.max(0, Math.min(marks.length - 1, to))];
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+    next.scrollIntoView?.({ block: 'nearest' });
+  };
 
   return (
     <nav className="ses-rail" aria-label="Sessions">
@@ -157,12 +177,13 @@ export function Rail() {
         </Link>
         <PaletteTrigger compact />
       </div>
-      <ul className="ses-rail__list" onScroll={() => setTip(null)}>
+      <ul className="ses-rail__list" onScroll={() => setTip(null)} onKeyDown={onListKeyDown}>
         {items.map(({ entry, startsGroup }) => (
           <li key={entry.id} className="ses-rail__item" data-group-start={startsGroup ? 'true' : undefined}>
             <RailMark
               entry={entry}
               current={entry.id === currentId}
+              tabStop={entry.id === tabStop}
               tipId={tip?.id === entry.id ? tipId : undefined}
               onTip={onTip}
             />
