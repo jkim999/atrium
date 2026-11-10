@@ -118,6 +118,8 @@
 }
 .plate__label {
   min-width: 0;
+  /* Zoomed out, the type grows inside the plate so it never shows below a readable size. */
+  font-size: calc(var(--fs-md) * var(--label-scale, 1));
   color: var(--text);
   font-weight: var(--fw-medium);
   line-height: var(--lh-tight);
@@ -226,10 +228,10 @@
   padding: 0 var(--s-2);
   background: var(--ground);
   color: var(--text-3);
-  font-size: var(--fs-xs);
+  font-size: calc(var(--fs-xs) * var(--label-scale, 1));
   font-weight: var(--fw-medium);
   letter-spacing: 0.04em;
-  line-height: 16px;
+  line-height: calc(16px * var(--label-scale, 1));
   text-transform: uppercase;
   transform: translateY(-50%);
 }
@@ -291,13 +293,17 @@
   background: var(--ground);
   color: var(--text-2);
   font-family: var(--mono);
-  font-size: var(--fs-xs);
-  line-height: 16px;
+  font-size: calc(var(--fs-xs) * var(--label-scale, 1));
+  line-height: calc(16px * var(--label-scale, 1));
   white-space: nowrap;
   pointer-events: none;
 }
 .orth-edge__label[data-active] {
   color: var(--text);
+}
+/* Too far out to read: edge labels wait until their line is hovered or selected. */
+.diagram[data-far] .orth-edge__label:not([data-active], [data-hover]) {
+  visibility: hidden;
 }
 
 /* Zoom and fit. */

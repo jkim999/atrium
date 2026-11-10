@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { DiagramSpec } from '@shared/schema';
-import { type Box, FIT_MIN_ZOOM, FIT_PADDING, NODE_H, NODE_W, type Point, boundsOf, fitViewport } from './geometry';
+import {
+  type Box, type DiagramLayout, FIT_MIN_ZOOM, FIT_PADDING, NODE_H, NODE_W, type Point, boundsOf, fitViewport, fitZoom,
+  labelScale, matchDirection, pickDirection, structureKey,
+} from './geometry';
 import { CLEARANCE, labelPoint, pathCrosses, routeAround, simplify } from './router';
 import { routesFor } from './routes';
 
@@ -107,6 +110,7 @@ describe('fitViewport', () => {
   it('shrinks to fit down to the readable floor', () => {
     const wide = boundsOf([box('a', 0, 0), box('b', 1000, 0)])!;
     const v = fitViewport(wide, { width: 1050, height: 600 })!;
+    expect(FIT_MIN_ZOOM).toBe(0.5);
     expect(v.zoom).toBeGreaterThanOrEqual(FIT_MIN_ZOOM);
     expect(v.zoom).toBeLessThan(1);
     expect(v.x + wide.x * v.zoom).toBeCloseTo(FIT_PADDING);
@@ -125,5 +129,53 @@ describe('fitViewport', () => {
     const offset = fitViewport({ ...eleven, x: -200, y: 40 }, { width: 420, height: 700 })!;
     expect(offset.x + -200 * offset.zoom).toBe(FIT_PADDING);
     expect(offset.y + 40 * offset.zoom).toBe(FIT_PADDING);
+  });
+});
+
+describe('direction', () => {
+  const layout = (boxes: Box[]): DiagramLayout => ({ nodes: boxes, groups: [], edges: [] });
+  // Five plates in a row when drawn left to right, in a column when drawn top to bottom.
+  const row = layout([0, 1, 2, 3, 4].map((i) => box(`n${i}`, i * 248, 0)));
+  const column = layout([0, 1, 2, 3, 4].map((i) => box(`n${i}`, 0, i * 128)));
+  const both = { LR: row, TB: column };
+
+  it('fitZoom is how large the layout could be drawn, never above full size', () => {
+    expect(fitZoom(row, { width: 4000, height: 2000 })).toBe(1);
+    expect(fitZoom(row, { width: 748, height: 700 })).toBeCloseTo((748 - 48) / 1168);
+    expect(fitZoom(row, { width: 0, height: 0 })).toBe(0);
+  });
+
+  it('draws the way that fits the stage larger', () => {
+    expect(pickDirection(both, { width: 748, height: 720 }, 'LR')).toBe('TB'); // a tall narrow panel
+    expect(pickDirection(both, { width: 1300, height: 300 }, 'TB')).toBe('LR'); // a wide shallow one
+  });
+
+  it("keeps the spec's direction when the two fit within 10% of each other", () => {
+    expect(pickDirection(both, { width: 4000, height: 4000 }, 'LR')).toBe('LR'); // both at full size
+    expect(pickDirection(both, { width: 4000, height: 4000 }, 'TB')).toBe('TB');
+    const nearlySquare = { LR: layout([box('a', 0, 0), box('b', 600, 500)]), TB: layout([box('a', 0, 0), box('b', 560, 540)]) };
+    expect(pickDirection(nearlySquare, { width: 500, height: 500 }, 'LR')).toBe('LR');
+  });
+
+  it('matchDirection finds the layout stored positions were made in', () => {
+    const moved = { n0: { x: 0, y: 0 }, n1: { x: 0, y: 128 }, n2: { x: 900, y: 900 } }; // two still where TB put them
+    expect(matchDirection(both, moved, 'LR')).toBe('TB');
+    expect(matchDirection(both, { n2: { x: 900, y: 900 } }, 'LR')).toBe('LR'); // nothing to tell by: the spec's
+  });
+
+  it('structureKey ignores direction, labels of nodes and positions', () => {
+    const spec: DiagramSpec = { direction: 'LR', nodes: [{ id: 'a', label: 'A', kind: 'service' }], edges: [], groups: [] };
+    expect(structureKey({ ...spec, direction: 'TB' })).toBe(structureKey(spec));
+    expect(structureKey({ ...spec, nodes: [{ id: 'a', label: 'Renamed', kind: 'store' }] })).toBe(structureKey(spec));
+    expect(structureKey({ ...spec, nodes: [...spec.nodes, { id: 'b', label: 'B', kind: 'service' }] })).not.toBe(structureKey(spec));
+  });
+});
+
+describe('labelScale', () => {
+  it('is 1 at normal zoom and grows so type never shows below 10.5px', () => {
+    expect(labelScale(1)).toBe(1);
+    expect(labelScale(0.75)).toBe(1);
+    expect(labelScale(0.5)).toBe(1.5);
+    for (const zoom of [0.69, 0.6, 0.5, 0.3]) expect(14 * labelScale(zoom) * zoom).toBeGreaterThanOrEqual(10.4);
   });
 });

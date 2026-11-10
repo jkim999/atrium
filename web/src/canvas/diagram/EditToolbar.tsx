@@ -7,7 +7,7 @@ import { NODE_KIND } from '../kinds';
 import type { Editing } from './useEditing';
 import './edit.css';
 
-export type EditToolbarProps = { spec: DiagramSpec; editing: Editing };
+export type EditToolbarProps = { spec: DiagramSpec; direction: DiagramSpec['direction']; editing: Editing };
 
 /** The label asked for right after two plates are connected. Enter keeps it, Escape or leaving skips it. */
 function EdgeLabelField({ name, onDone }: { name: string; onDone: (label: string | null) => void }) {
@@ -30,12 +30,12 @@ function EdgeLabelField({ name, onDone }: { name: string; onDone: (label: string
  * delete what is picked, undo. A refused edit (a schema limit, a duplicate
  * connection) is said here in words instead of being sent and failing.
  */
-export function EditToolbar({ spec, editing }: EditToolbarProps) {
+export function EditToolbar({ spec, direction, editing }: EditToolbarProps) {
   const { picked } = editing;
   const node = picked?.kind === 'node' ? spec.nodes.find((n) => n.id === picked.id) : undefined;
   const edge = editing.labelling ? spec.edges.find((e) => e.id === editing.labelling) : undefined;
   const name = (id: string): string => spec.nodes.find((n) => n.id === id)?.label ?? id;
-  const downstream = spec.direction === 'TB' ? 'bottom' : 'right';
+  const downstream = direction === 'TB' ? 'bottom' : 'right';
   return (
     <Panel position="top-left" className="diagram-edit">
       <div className="diagram-edit__row" role="toolbar" aria-label="Edit diagram">

@@ -1,4 +1,5 @@
 import { type Edge, EdgeLabelRenderer, type EdgeProps, Position, getSmoothStepPath } from '@xyflow/react';
+import { useState } from 'react';
 import type { EdgeKind } from '@shared/schema';
 import type { ChangeKind } from '../change';
 import { type Point, type Route, roundedPath } from './geometry';
@@ -84,11 +85,14 @@ export function OrthEdge(props: EdgeProps<OrthEdgeType>) {
   const stop = isCall ? HEAD_LENGTH / 2 : 0;
   const { path, labelX, labelY, tip, dir } = (data?.route && alongRoute(data.route, stop)) || betweenHandles(props, stop);
   const active = selected || data?.active || undefined;
+  // Zoomed far out, labels hide until their line is pointed at or selected.
+  const [hover, setHover] = useState(false);
   return (
     <>
       <g
         className="orth-edge" data-edge-id={id} data-kind={kind} data-change={data?.change}
         data-active={active} data-selected={selected || undefined}
+        onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       >
         <path className="orth-edge__hit" d={path} />
         {data?.change === 'added' && <path className="orth-edge__casing" d={path} />}
@@ -101,7 +105,7 @@ export function OrthEdge(props: EdgeProps<OrthEdgeType>) {
       {data?.label && (
         <EdgeLabelRenderer>
           <div
-            className="orth-edge__label" data-active={active}
+            className="orth-edge__label" data-active={active} data-hover={hover || undefined}
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
           >
             {data.label}

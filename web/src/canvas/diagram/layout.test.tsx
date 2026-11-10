@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DiagramSpec } from '@shared/schema';
 import { NODE_H, NODE_W, type Box, roundedPath, topologyKey } from './geometry';
-import { layoutDiagram } from './layout';
+import { layoutBoth, layoutDiagram } from './layout';
 
 const spec: DiagramSpec = {
   direction: 'LR',
@@ -63,6 +63,20 @@ describe('layoutDiagram', () => {
     expect(pinned.edges!.some((r) => r.id === 'a->b')).toBe(true);
     expect(pinned.nodes.find((n) => n.id === 'd')).toMatchObject({ x: 900, y: 420 });
     expect(pinned.nodes.find((n) => n.id === 'a')).toMatchObject({ x: at('a').x, y: at('a').y });
+  }, 20_000);
+
+  it('layoutBoth lays the same graph out left to right and top to bottom', async () => {
+    const both = await layoutBoth(spec);
+    const span = (boxes: Box[]) => ({
+      width: Math.max(...boxes.map((b) => b.x + b.width)) - Math.min(...boxes.map((b) => b.x)),
+      height: Math.max(...boxes.map((b) => b.y + b.height)) - Math.min(...boxes.map((b) => b.y)),
+    });
+    const [lr, tb] = [span(both.LR.nodes), span(both.TB.nodes)];
+    expect(lr.width).toBeGreaterThan(lr.height);
+    expect(tb.height).toBeGreaterThan(tb.width);
+    expect(both.TB.edges!.map((r) => r.id).sort()).toEqual(spec.edges.map((e) => e.id).sort());
+    const down = both.TB.edges!.find((r) => r.id === 'a->b')!;
+    expect(down.points.at(-1)!.y).toBeGreaterThan(down.points[0]!.y); // TB lines run downwards
   }, 20_000);
 
   it('topologyKey ignores labels and follows structure', () => {

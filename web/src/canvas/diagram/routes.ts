@@ -10,6 +10,7 @@ import { labelPoint, pathCrosses, routeAround } from './router';
  */
 export function routesFor(
   spec: DiagramSpec, routes: readonly Route[], laidOut: readonly Box[], shown: readonly Box[],
+  horizontal: boolean = spec.direction !== 'TB',
 ): Map<string, Route> {
   const laid = new Map(laidOut.map((b) => [b.id, b]));
   const at = new Map(shown.map((b) => [b.id, b]));
@@ -18,7 +19,6 @@ export function routesFor(
     return !a || !b || a.x !== b.x || a.y !== b.y;
   };
   const fromLayout = new Map(routes.map((r) => [r.id, r]));
-  const horizontal = spec.direction !== 'TB';
   const out = new Map<string, Route>();
   for (const edge of spec.edges) {
     const kept = fromLayout.get(edge.id);

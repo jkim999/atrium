@@ -13,12 +13,17 @@ import {
 } from './edits';
 
 vi.mock('../../state/live', () => ({ onServerEvent: () => () => {} }));
-vi.mock('./layout', () => ({
-  layoutDiagram: async (spec: DiagramSpec) => ({
-    nodes: spec.nodes.map((n, i) => ({ id: n.id, x: (i % 3) * 240, y: Math.floor(i / 3) * 120, width: 176, height: 56 })),
-    groups: [],
-  }),
-}));
+vi.mock('./layout', () => {
+  // A grid either way: three across when drawn left to right, three down when drawn top to bottom.
+  const grid = (spec: DiagramSpec, across: boolean) => ({
+    nodes: spec.nodes.map((n, i) => {
+      const [col, row] = [i % 3, Math.floor(i / 3)];
+      return { id: n.id, x: (across ? col : row) * 240, y: (across ? row : col) * 120, width: 176, height: 56 };
+    }),
+    groups: [], edges: [],
+  });
+  return { layoutBoth: async (spec: DiagramSpec) => ({ LR: grid(spec, true), TB: grid(spec, false) }) };
+});
 
 const plate = (id: string) => document.querySelector<HTMLElement>(`[data-node-id="${id}"]`);
 const putPath = `/sessions/${SESSION_ID}/visuals/v_diagram`;

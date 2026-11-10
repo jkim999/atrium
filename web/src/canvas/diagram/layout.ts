@@ -83,6 +83,27 @@ function routeOf(edge: ElkExtendedEdge): Route[] {
   }];
 }
 
+type Direction = DiagramSpec['direction'];
+
+/** ELK's own answer for the graph drawn in `direction`: plate boxes, group regions and a route per edge. */
+async function layoutRaw(spec: DiagramSpec, direction: Direction): Promise<DiagramLayout> {
+  if (spec.nodes.length === 0) return { nodes: [], groups: [], edges: [] };
+  // ELK is large and needs no DOM; it loads the first time a diagram is shown and runs on the main thread.
+  const { default: ELK } = await import('elkjs/lib/elk.bundled.js');
+  const laid = await new ELK().layout(elkGraph({ ...spec, direction }));
+  const nodes = absoluteLeaves(laid, 0, 0);
+  return { nodes, groups: groupBoxes(spec, nodes), edges: allEdges(laid).flatMap(routeOf) };
+}
+
+/**
+ * The graph laid out both ways. The spec's direction is a preference; the
+ * view draws whichever of the two fits its stage better.
+ */
+export async function layoutBoth(spec: DiagramSpec): Promise<Record<Direction, DiagramLayout>> {
+  const [LR, TB] = await Promise.all([layoutRaw(spec, 'LR'), layoutRaw(spec, 'TB')]);
+  return { LR, TB };
+}
+
 /**
  * Lays a diagram out with ELK's layered algorithm (orthogonal routing, the
  * spec's direction). Stored `positions` win over ELK's for those nodes, and a
@@ -90,15 +111,12 @@ function routeOf(edge: ElkExtendedEdge): Route[] {
  * ELK's orthogonal route for each edge, valid while both its ends stay put.
  */
 export async function layoutDiagram(spec: DiagramSpec, positions?: Positions): Promise<DiagramLayout> {
-  if (spec.nodes.length === 0) return { nodes: [], groups: [] };
-  // ELK is large and needs no DOM; it loads the first time a diagram is shown and runs on the main thread.
-  const { default: ELK } = await import('elkjs/lib/elk.bundled.js');
-  const laid = await new ELK().layout(elkGraph(spec));
-  const nodes = withPositions(absoluteLeaves(laid, 0, 0), positions);
+  const raw = await layoutRaw(spec, spec.direction);
+  const nodes = withPositions(raw.nodes, positions);
   // A route is only true to the picture while both of its ends sit where ELK put them.
   const pinned = new Set(Object.keys(positions ?? {}));
   const ends = new Map(spec.edges.map((e) => [e.id, e]));
-  const edges = allEdges(laid).flatMap(routeOf).filter((route) => {
+  const edges = (raw.edges ?? []).filter((route) => {
     const edge = ends.get(route.id);
     return edge !== undefined && !pinned.has(edge.from) && !pinned.has(edge.to);
   });

@@ -20,10 +20,12 @@ export type StationOptions = {
   renamingId: string | null;
   /** Edit mode: plates show the handle a connection is dragged from. */
   connectable: boolean;
+  /** Drawn left to right (else top to bottom): which sides lines leave and enter a plate. */
+  horizontal: boolean;
   onRename: (id: string, label: string | null) => void;
 };
 
-export function stationNodes({ spec, boxes, marks, selected, renamingId, connectable, onRename }: StationOptions): StationNodeType[] {
+export function stationNodes({ spec, boxes, marks, selected, renamingId, connectable, horizontal, onRename }: StationOptions): StationNodeType[] {
   const byId = new Map(boxes.map((b) => [b.id, b]));
   return spec.nodes.flatMap((node) => {
     const box = byId.get(node.id);
@@ -33,7 +35,7 @@ export function stationNodes({ spec, boxes, marks, selected, renamingId, connect
       selected: isSelected(selected, 'node', node.id),
       ariaLabel: `${NODE_KIND[node.kind].label}: ${node.label}`,
       data: {
-        node, change: markFor(marks, node.id), horizontal: spec.direction !== 'TB', connectable,
+        node, change: markFor(marks, node.id), horizontal, connectable,
         renaming: renamingId === node.id, onRename: (label: string | null) => onRename(node.id, label),
       },
     }];

@@ -12,9 +12,11 @@ import { DiagramControls } from './DiagramControls';
 import { setLabel } from './edits';
 import { EditToolbar } from './EditToolbar';
 import { orthEdges, regionNodes, stationNodes } from './elements';
-import { NODE_H, NODE_W, type Point, boxesFor, groupBoxes } from './geometry';
+import { type Box, NODE_H, NODE_W, type Point, type Size, boxesFor, groupBoxes } from './geometry';
 import { GroupNode } from './GroupNode';
-import { useDiagramLayout, useDraggedPositions, useFit } from './hooks';
+import {
+  useDiagramLayouts, useDirection, useDraggedPositions, useFit, useStageSize, useZoomLegibility,
+} from './hooks';
 import { OrthEdge } from './OrthEdge';
 import { routesFor } from './routes';
 import { StationNode } from './StationNode';
@@ -104,21 +106,31 @@ function useStageCentre(rootRef: RefObject<HTMLDivElement | null>): () => Point 
   }, [flow, rootRef]);
 }
 
-/** Where everything is: the layout, the plates as drawn (stored and dragged positions applied), and each edge's line. */
-function useGeometry(visual: RendererProps<'diagram'>['visual'], onEdit: RendererProps<'diagram'>['onEdit']) {
+/**
+ * Where everything is: the two layouts, the direction drawn, the plates as
+ * drawn (stored and dragged positions applied), and each edge's line.
+ */
+function useGeometry(visual: RendererProps<'diagram'>['visual'], onEdit: RendererProps<'diagram'>['onEdit'], size: Size, busy: boolean) {
   const { spec } = visual;
-  const layout = useDiagramLayout(spec, visual.positions);
-  const { drag, measured, onNodesChange, onNodeDragStop } = useDraggedPositions(visual, onEdit);
+  const layout = useDiagramLayouts(visual.id, spec);
+  const shown = useRef<readonly Box[]>([]);
+  const { drag, measured, onNodesChange, onNodeDragStop } = useDraggedPositions(visual, onEdit, shown);
+  const direction = useDirection({
+    both: layout.current ? layout.both : null, preferred: spec.direction, size, positions: visual.positions,
+    busy: busy || Object.keys(drag).length > 0,
+  });
+  const laid = layout.both?.[direction];
   const boxes = useMemo(
-    () => boxesFor(spec, layout.boxes, { ...visual.positions, ...drag }),
-    [spec, layout.boxes, visual.positions, drag],
+    () => boxesFor(spec, laid?.nodes ?? [], { ...visual.positions, ...drag }),
+    [spec, laid, visual.positions, drag],
   );
+  shown.current = boxes;
   const routes = useMemo(
-    () => routesFor(spec, layout.current ? layout.routes : [], layout.boxes, boxes),
-    [spec, layout.current, layout.routes, layout.boxes, boxes],
+    () => routesFor(spec, layout.current ? laid?.edges ?? [] : [], laid?.nodes ?? [], boxes, direction === 'LR'),
+    [spec, layout.current, laid, boxes, direction],
   );
   const extent = useMemo(() => [...boxes, ...groupBoxes(spec, boxes)], [spec, boxes]);
-  return { layout, boxes, routes, extent, measured, onNodesChange, onNodeDragStop };
+  return { layout, direction, boxes, routes, extent, measured, onNodesChange, onNodeDragStop };
 }
 
 function Flow({ visual, readOnly, editing = false, marks, selected, onAsk, closeAsk, onEdit }: RendererProps<'diagram'>) {
@@ -126,7 +138,9 @@ function Flow({ visual, readOnly, editing = false, marks, selected, onAsk, close
   const rootRef = useRef<HTMLDivElement>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
-  const { layout, boxes, routes, extent, measured, onNodesChange, onNodeDragStop } = useGeometry(visual, onEdit);
+  const busy = editing || connecting || renamingId !== null || selected !== null;
+  const geometry = useGeometry(visual, onEdit, useStageSize(rootRef), busy);
+  const { layout, direction, boxes, routes, extent, measured, onNodesChange, onNodeDragStop } = geometry;
   const edit = useEditing({ visual, editing, boxes, onEdit, centre: useStageCentre(rootRef), startRename: setRenamingId });
   useEditKeys(rootRef, editing, edit);
 
@@ -139,35 +153,46 @@ function Flow({ visual, readOnly, editing = false, marks, selected, onAsk, close
   const shownAs = editing ? edit.picked : selected;
   const nodes: Node[] = [
     ...regionNodes(spec, boxes),
-    ...stationNodes({ spec, boxes, marks, selected: shownAs, renamingId, connectable: editing, onRename }),
+    ...stationNodes({ spec, boxes, marks, selected: shownAs, renamingId, connectable: editing, horizontal: direction === 'LR', onRename }),
   ].map((node: Node) => (measured[node.id] ? { ...node, measured: measured[node.id] } : node));
   const edges: Edge[] = orthEdges(spec, marks, shownAs, routes);
-  const view = useFit(layout.current, visual, extent, editing ? TOOLBAR_ROOM : 0);
+  const view = useFit(layout.current, visual, extent, editing ? TOOLBAR_ROOM : 0, direction);
   const ask = diagramAsk({ spec, readOnly, onAsk, closeAsk, setRenamingId, pick: editing ? edit.pick : undefined });
 
   const state = stageState(spec.nodes.length, boxes.length, layout.status, editing);
-  if (state === 'empty') return <p className="diagram__message">This diagram has no nodes yet.</p>;
-  if (state === 'failed') {
-    return (
-      <div className="diagram__message" role="alert">
-        <p>The diagram couldn't be laid out.</p>
-        <Button size="sm" onClick={layout.retry}>Try again</Button>
-      </div>
-    );
-  }
-  if (state === 'loading') return <StageSkeleton />;
   return (
     <div
-      ref={rootRef} className="diagram" data-readonly={readOnly || undefined}
+      ref={rootRef} className="diagram" data-readonly={readOnly || undefined} data-direction={direction}
       data-editing={editing || undefined} data-connecting={connecting || undefined} onKeyDown={ask.onKeyDown}
     >
-      <FlowStage
-        title={visual.title} readOnly={readOnly} nodes={nodes} edges={edges} ask={ask} closeAsk={closeAsk}
-        onNodesChange={onNodesChange} onNodeDragStop={onNodeDragStop} view={view}
-        edit={editing ? edit : null} setConnecting={setConnecting}
-      >
-        {editing && <EditToolbar spec={spec} editing={edit} />}
-      </FlowStage>
+      <ZoomLegibility target={rootRef} />
+      {state === 'ready' ? (
+        <FlowStage
+          title={visual.title} readOnly={readOnly} nodes={nodes} edges={edges} ask={ask} closeAsk={closeAsk}
+          onNodesChange={onNodesChange} onNodeDragStop={onNodeDragStop} view={view}
+          edit={editing ? edit : null} setConnecting={setConnecting}
+        >
+          {editing && <EditToolbar spec={spec} direction={direction} editing={edit} />}
+        </FlowStage>
+      ) : <Placeholder state={state} retry={layout.retry} />}
+    </div>
+  );
+}
+
+/** Subscribes to the zoom on its own, so a zoom step does not re-render the whole diagram. */
+function ZoomLegibility({ target }: { target: RefObject<HTMLElement | null> }) {
+  useZoomLegibility(target);
+  return null;
+}
+
+/** What stands in for the picture: loading, an empty diagram, or a layout that failed. */
+function Placeholder({ state, retry }: { state: 'empty' | 'failed' | 'loading'; retry: () => void }) {
+  if (state === 'empty') return <p className="diagram__message">This diagram has no nodes yet.</p>;
+  if (state === 'loading') return <StageSkeleton />;
+  return (
+    <div className="diagram__message" role="alert">
+      <p>The diagram couldn't be laid out.</p>
+      <Button size="sm" onClick={retry}>Try again</Button>
     </div>
   );
 }

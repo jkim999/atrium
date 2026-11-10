@@ -53,6 +53,15 @@ export function groupBoxes(spec: DiagramSpec, nodes: readonly Box[]): Box[] {
   });
 }
 
+/** The graph's shape without its direction: what a layout in either direction depends on. */
+export function structureKey(spec: DiagramSpec): string {
+  return JSON.stringify([
+    spec.nodes.map((n) => [n.id, n.group ?? '']),
+    spec.edges.map((e) => [e.id, e.from, e.to, e.label ? e.label.length : 0]),
+    spec.groups.map((g) => g.id),
+  ]);
+}
+
 /** Changes only when the graph's shape does; a rename must not trigger a new layout. */
 export function topologyKey(spec: DiagramSpec): string {
   return JSON.stringify([
@@ -63,9 +72,9 @@ export function topologyKey(spec: DiagramSpec): string {
   ]);
 }
 
-/** Fit never enlarges past 1 and never shrinks labels below a readable size; past that, pan. */
+/** Fit never enlarges past 1. Seeing the whole picture comes first, so it shrinks as far as 0.5; past that, pan. */
 export const FIT_MAX_ZOOM = 1;
-export const FIT_MIN_ZOOM = 0.75;
+export const FIT_MIN_ZOOM = 0.5;
 export const FIT_PADDING = 24;
 
 export type Size = { width: number; height: number };
@@ -127,3 +136,56 @@ export function roundedPath(points: readonly Point[], radius: number): string {
   return parts.join(' ');
 }
 
+
+export type Direction = DiagramSpec['direction'];
+export type Layouts = Record<Direction, DiagramLayout>;
+
+/** How large the diagram could be drawn in a stage of `size`, up to full size (not held to the floor). */
+export function fitZoom(layout: DiagramLayout, size: Size, top = 0): number {
+  const bounds = boundsOf([...layout.nodes, ...layout.groups]);
+  const room = { width: size.width - FIT_PADDING * 2, height: size.height - top - FIT_PADDING * 2 };
+  if (!bounds || room.width <= 0 || room.height <= 0) return 0;
+  return Math.min(FIT_MAX_ZOOM, room.width / bounds.width, room.height / bounds.height);
+}
+
+/** Two fits closer than this are a tie, and the spec's own direction wins it. */
+export const DIRECTION_TIE = 1.1;
+
+/**
+ * Which way to draw the graph in a stage of `size`: the direction that fits
+ * larger, or the spec's when the two are within 10% of each other.
+ */
+export function pickDirection(layouts: Layouts, size: Size, preferred: Direction, top = 0): Direction {
+  const other: Direction = preferred === 'LR' ? 'TB' : 'LR';
+  const [mine, theirs] = [fitZoom(layouts[preferred], size, top), fitZoom(layouts[other], size, top)];
+  return theirs > mine * DIRECTION_TIE ? other : preferred;
+}
+
+/**
+ * The direction stored positions were made in: the layout more of them still
+ * agree with (plates the owner did not move sit exactly where that layout put
+ * them). The spec's direction on a tie.
+ */
+export function matchDirection(layouts: Layouts, positions: Positions, preferred: Direction): Direction {
+  const agree = (layout: DiagramLayout): number =>
+    layout.nodes.filter((b) => positions[b.id]?.x === b.x && positions[b.id]?.y === b.y).length;
+  const other: Direction = preferred === 'LR' ? 'TB' : 'LR';
+  return agree(layouts[other]) > agree(layouts[preferred]) ? other : preferred;
+}
+
+/** Plate type is drawn at this size (the body size, in px)... */
+const LABEL_PX = 14;
+/** ...and must never show smaller than this on screen. */
+export const LABEL_MIN_SCREEN_PX = 10.5;
+/** Edge labels are too small to read below this zoom; they hide until their edge is hovered or selected. */
+export const EDGE_LABEL_MIN_ZOOM = 0.6;
+
+/**
+ * How much to enlarge label type inside a plate so it stays legible when the
+ * view is zoomed out: 1 at normal zoom, growing as the zoom falls. The plate
+ * keeps its size; only the type grows.
+ */
+export function labelScale(zoom: number): number {
+  if (zoom <= 0 || LABEL_PX * zoom >= LABEL_MIN_SCREEN_PX) return 1;
+  return Math.round((LABEL_MIN_SCREEN_PX / (LABEL_PX * zoom)) * 100) / 100;
+}
