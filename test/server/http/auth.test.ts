@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, statSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -16,6 +16,14 @@ describe('ensureToken', () => {
     expect(a).toMatch(/^[0-9a-f]{64}$/);
     expect(statSync(join(dir, 'home', 'token')).mode & 0o777).toBe(0o600);
     expect(await ensureToken(join(dir, 'home'))).toBe(a);
+  });
+
+  it('keeps the Atrium home owner-only (0700), also when it already existed wider', async () => {
+    await ensureToken(join(dir, 'fresh'));
+    expect(statSync(join(dir, 'fresh')).mode & 0o777).toBe(0o700);
+    mkdirSync(join(dir, 'wide'), { mode: 0o755 });
+    await ensureToken(join(dir, 'wide'));
+    expect(statSync(join(dir, 'wide')).mode & 0o777).toBe(0o700);
   });
 
   it('replaces a malformed token file and tightens its mode', async () => {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isDevMode } from '../../../server/http/auth';
-import { CSP } from '../../../server/http/security';
+import { cspFor } from '../../../server/http/security';
 import { startTestServer, type TestServer } from './helpers';
 
 let s: TestServer;
@@ -91,7 +91,10 @@ describe('headers and errors', () => {
     s = await startTestServer({ webRoot: s0Root() });
     const html = await s.raw('/some/route');
     expect(html.status).toBe(200);
-    expect(html.headers['content-security-policy']).toBe(CSP);
+    expect(html.headers['content-security-policy']).toBe(cspFor(s.port));
+    expect(html.headers['content-security-policy']).toContain(`connect-src 'self' ws://127.0.0.1:${s.port} ws://localhost:${s.port};`);
+    expect(html.headers['content-security-policy']).not.toContain(':*');
+    expect(html.headers['content-security-policy']).toContain("form-action 'none'; object-src 'none'");
     expect(html.headers['x-content-type-options']).toBe('nosniff');
     expect(html.headers['cache-control']).not.toBe('no-store');
     const json = await s.api('/api/sessions');

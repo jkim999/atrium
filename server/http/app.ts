@@ -65,6 +65,7 @@ function registerOptionalRoutes(app: Hono, deps: AppDeps, sockets: Sockets): voi
     canvas: canvasStore,
     hub: { has: (id) => runner.has(id), send: (id, text) => hubCall(() => runner.send(id, text)) },
     sockets,
+    known: (id) => deps.index.get(id) !== null,
   });
 }
 

@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { findTranscript } from '../../../server/claude/paths';
@@ -84,6 +84,16 @@ describe('findTranscript', () => {
   it('returns null when projects/ is missing', async () => {
     mkdirSync(join(homes.claudeHome, 'x'));
     expect(await findTranscript(homes, SID)).toBeNull();
+  });
+  it('never follows a symlinked transcript', async () => {
+    standardHome(homes.claudeHome);
+    mkdirSync(homes.atriumHome, { recursive: true });
+    const dirs = readdirSync(join(homes.claudeHome, 'projects'));
+    const outside = join(homes.atriumHome, 'elsewhere.jsonl');
+    writeFileSync(outside, '{}\n');
+    const id = 'abcdefab-abcd-4bcd-8bcd-abcdefabcdef';
+    symlinkSync(outside, join(homes.claudeHome, 'projects', dirs[0]!, `${id}.jsonl`));
+    expect(await findTranscript(homes, id)).toBeNull();
   });
 });
 

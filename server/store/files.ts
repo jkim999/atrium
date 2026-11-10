@@ -33,7 +33,7 @@ const queues = new Map<string, Promise<void>>();
 let tempCounter = 0;
 
 async function writeOnce(path: string, text: string): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   tempCounter += 1;
   const temp = `${path}.${process.pid}.${tempCounter}.tmp`;
   await writeFile(temp, text, { mode: 0o600 });

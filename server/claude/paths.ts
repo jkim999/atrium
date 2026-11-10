@@ -1,4 +1,4 @@
-import { readdir, stat } from 'node:fs/promises';
+import { lstat, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SESSION_ID_RE } from '../../shared/text';
 import type { Config } from '../config';
@@ -8,9 +8,10 @@ export const registryDir = (c: Pick<Config, 'claudeHome'>): string => join(c.cla
 
 const cache = new Map<string, string>();
 
+/** A regular file; a symlink is never followed (nor appended to by a rename). */
 async function exists(path: string): Promise<boolean> {
   try {
-    return (await stat(path)).isFile();
+    return (await lstat(path)).isFile();
   } catch {
     return false;
   }

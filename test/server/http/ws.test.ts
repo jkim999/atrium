@@ -92,6 +92,16 @@ describe('websocket handshake', () => {
   });
 });
 
+describe('socket caps', () => {
+  it('refuses sockets beyond the unauthenticated cap with 1013', async () => {
+    s = await startTestServer();
+    const idle = await Promise.all(Array.from({ length: 8 }, () => s.connect()));
+    const extra = await s.connect();
+    expect(await closeCode(extra)).toBe(1013);
+    for (const w of idle) w.close();
+  });
+});
+
 describe('websocket events', () => {
   it('pushes sessions.changed with the new counts after POST seen', async () => {
     s = await startTestServer();

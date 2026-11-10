@@ -10,11 +10,15 @@ export const AUTH_TIMEOUT_MS = 5000;
 export const MAX_SUBSCRIPTIONS = 20;
 export const MAX_BUFFERED_BYTES = 8 * 1024 * 1024;
 export const MAX_CLIENT_MESSAGE_BYTES = 16 * 1024;
+/** Open sockets in all, and sockets still waiting to authenticate (each lives 5 s at most). */
+export const MAX_SOCKETS = 64;
+export const MAX_UNAUTHED_SOCKETS = 8;
 
 export const WS_CLOSE = {
   invalidMessage: 4400,
   unauthorized: 4401,
   tooManySubscriptions: 4429,
+  tryAgainLater: 1013,
 } as const;
 
 export type SocketsOptions = {
@@ -22,6 +26,8 @@ export type SocketsOptions = {
   authTimeoutMs?: number;
   maxSubscriptions?: number;
   maxBufferedBytes?: number;
+  maxSockets?: number;
+  maxUnauthedSockets?: number;
   onSubscribe?: (sessionId: string) => void;
   onUnsubscribe?: (sessionId: string) => void;
   log?: (message: string, err?: unknown) => void;
@@ -40,6 +46,8 @@ export class Sockets {
       authTimeoutMs: AUTH_TIMEOUT_MS,
       maxSubscriptions: MAX_SUBSCRIPTIONS,
       maxBufferedBytes: MAX_BUFFERED_BYTES,
+      maxSockets: MAX_SOCKETS,
+      maxUnauthedSockets: MAX_UNAUTHED_SOCKETS,
       onSubscribe: () => {},
       onUnsubscribe: () => {},
       ...options,
@@ -112,6 +120,10 @@ export class Sockets {
   }
 
   private adopt(ws: WebSocket): void {
+    const unauthed = this.clients.size - this.authedCount;
+    if (this.clients.size >= this.opts.maxSockets || unauthed >= this.opts.maxUnauthedSockets) {
+      return void ws.close(WS_CLOSE.tryAgainLater, 'too many sockets');
+    }
     const client: Client = {
       ws,
       authed: false,

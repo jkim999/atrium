@@ -3,21 +3,23 @@ import { bodyLimit } from 'hono/body-limit';
 import { bearerToken, checkRequest, tokenMatches } from './auth';
 import { fail } from './envelope';
 
-export const CSP =
+/** The page's CSP: WebSocket connections only to this server's own port. */
+export const cspFor = (port: number): string =>
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
-  "font-src 'self' data:; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; frame-ancestors 'none'; base-uri 'none'";
+  `font-src 'self' data:; connect-src 'self' ws://127.0.0.1:${port} ws://localhost:${port}; ` +
+  "frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
 
 export const MAX_BODY_BYTES = 1024 * 1024;
 
 const isApi = (path: string): boolean => path === '/api' || path.startsWith('/api/');
 
 /** Headers on every response (also error responses). */
-export const securityHeaders: MiddlewareHandler = async (c, next) => {
+export const securityHeaders = (port: number): MiddlewareHandler => async (c, next) => {
   await next();
   c.header('X-Content-Type-Options', 'nosniff');
   c.header('Referrer-Policy', 'no-referrer');
   if (isApi(c.req.path)) c.header('Cache-Control', 'no-store');
-  if ((c.res.headers.get('content-type') ?? '').startsWith('text/html')) c.header('Content-Security-Policy', CSP);
+  if ((c.res.headers.get('content-type') ?? '').startsWith('text/html')) c.header('Content-Security-Policy', cspFor(port));
 };
 
 /** Host and Origin checks: everything, including static files. */
@@ -46,7 +48,7 @@ export function tokenGuard(token: string): MiddlewareHandler {
 }
 
 export function installGuards(app: Hono, opts: { port: number; dev: boolean; token: string }): void {
-  app.use('*', securityHeaders);
+  app.use('*', securityHeaders(opts.port));
   app.use('*', hostGuard(opts.port, opts.dev));
   app.use('/api/*', tokenGuard(opts.token));
   app.use(

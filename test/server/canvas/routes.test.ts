@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { ZodError } from 'zod';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CanvasStore } from '../../../server/canvas/store';
 import { HttpError, fail } from '../../../server/http/envelope';
 import { registerCanvasRoutes, visualsForDetail } from '../../../server/http/routes-canvas';
@@ -28,7 +28,7 @@ const ospec: OptionsSpec = {
 
 type SendImpl = (id: string, text: string) => { uuid: string } | Promise<{ uuid: string }>;
 
-function build(running = true, sendImpl?: SendImpl) {
+function build(running = true, sendImpl?: SendImpl, known?: (id: string) => boolean) {
   ctx = tempStore();
   const sent: string[] = [];
   const pushed: ServerEvent[] = [];
@@ -42,6 +42,7 @@ function build(running = true, sendImpl?: SendImpl) {
     canvas: ctx.store,
     hub: { has: () => running, send: (id, text) => { sent.push(text); return sendImpl?.(id, text) ?? { uuid: 'u1' }; } },
     sockets: { toSession: (_id, e) => pushed.push(e) },
+    ...(known !== undefined && { known }),
   });
   const call = async (method: string, path: string, body?: unknown) => {
     const res = await app.request(path, {
@@ -197,5 +198,13 @@ describe('canvas routes', () => {
     t.pushed.length = 0;
     await t.call('DELETE', url(a.id));
     expect(t.pushed).toEqual([{ type: 'visual.removed', sessionId: SID, visualId: a.id }]);
+  });
+
+  it('an id the index does not know is 404 and never touches the canvas store', async () => {
+    const t = build(true, undefined, () => false);
+    const get = vi.spyOn(t.store, 'get');
+    expect((await t.call('DELETE', url('v_x'))).status).toBe(404);
+    expect((await t.call('PUT', url('v_x'), { spec: dspec, baseRevision: 1 })).status).toBe(404);
+    expect(get).not.toHaveBeenCalled();
   });
 });

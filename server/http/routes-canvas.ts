@@ -19,6 +19,8 @@ export type CanvasRouteDeps = {
   canvas: CanvasStore;
   hub: CanvasHub;
   sockets: { toSession(sessionId: string, e: ServerEvent): void };
+  /** Whether the index knows the session; an unknown id never reaches the canvas store. */
+  known?: (sessionId: string) => boolean;
 };
 
 /** Visuals for the session-detail route. */
@@ -90,6 +92,11 @@ async function applyAction(store: CanvasStore, sessionId: string, v: Visual, act
 
 export function registerCanvasRoutes(app: Hono, deps: CanvasRouteDeps): void {
   const { canvas, hub, sockets } = deps;
+  const sessionOf = (raw: string): string => {
+    const id = sessionIdParam(raw);
+    if (deps.known !== undefined && !deps.known(id)) throw new HttpError(404, 'not_found', 'Session not found.');
+    return id;
+  };
 
   canvas.on('changed', ({ sessionId, visual }: VisualChange) => {
     sockets.toSession(sessionId, { type: 'visual.changed', sessionId, visual });
@@ -99,7 +106,7 @@ export function registerCanvasRoutes(app: Hono, deps: CanvasRouteDeps): void {
   });
 
   app.put('/api/sessions/:id/visuals/:visualId', async (c) => {
-    const sessionId = sessionIdParam(c.req.param('id'));
+    const sessionId = sessionOf(c.req.param('id'));
     const body = await parseBody(c, PutBody);
     const current = await canvas.get(sessionId, c.req.param('visualId'));
     if (!current) throw noVisual();
@@ -110,13 +117,13 @@ export function registerCanvasRoutes(app: Hono, deps: CanvasRouteDeps): void {
   });
 
   app.delete('/api/sessions/:id/visuals/:visualId', async (c) => {
-    const sessionId = sessionIdParam(c.req.param('id'));
+    const sessionId = sessionOf(c.req.param('id'));
     if (!(await canvas.get(sessionId, c.req.param('visualId')))) throw noVisual();
     return ok(c, await canvas.remove(sessionId, c.req.param('visualId')));
   });
 
   app.post('/api/sessions/:id/canvas/feedback', async (c) => {
-    const sessionId = sessionIdParam(c.req.param('id'));
+    const sessionId = sessionOf(c.req.param('id'));
     const body = await parseBody(c, FeedbackBody);
     const found = await canvas.get(sessionId, body.visualId);
     if (!found) throw noVisual();

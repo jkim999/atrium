@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 const TOKEN_RE = /^[0-9a-f]{64}$/;
 
@@ -18,7 +18,9 @@ export async function ensureToken(atriumHome: string): Promise<string> {
   const path = join(atriumHome, 'token');
   const existing = await readValid(path);
   if (existing !== null) return existing;
-  await mkdir(dirname(path), { recursive: true });
+  await mkdir(atriumHome, { recursive: true, mode: 0o700 });
+  // Owner-only: other local users must not list session ids or activity times.
+  await chmod(atriumHome, 0o700);
   const token = randomBytes(32).toString('hex');
   try {
     await writeFile(path, `${token}\n`, { mode: 0o600, flag: 'wx' });
