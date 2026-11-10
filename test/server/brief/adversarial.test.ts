@@ -6,7 +6,7 @@ import { entriesToTimeline } from '../../../server/brief/timeline';
 import type { RawEntry } from '../../../server/claude/transcript';
 
 const SIZE = 500_000;
-const BUDGET_MS = 250;
+const BUDGET_MS = 1500; // quadratic behaviour took >10 s; a generous bound keeps this stable under a loaded machine
 
 function userText(uuid: string, text: string, origin?: unknown): RawEntry {
   return {

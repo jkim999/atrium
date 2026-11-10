@@ -150,8 +150,9 @@ describe('wiring in startServer', () => {
     const res = await s.api(`/api/sessions/${id}/summary`, { body: {} });
     expect(res.status).toBe(202);
     const ready = await until(() => got.find((m) => m.type === 'summary.ready'), 5000);
-    expect(ready.summary).toMatchObject({ headline: 'Fake session summary', model: 'claude-haiku-5-5' });
-    expect((await detail(id)).brief.summary).toMatchObject({ headline: 'Fake session summary' });
+    expect(ready.summary).toMatchObject({ model: 'claude-haiku-5-5' });
+    expect(ready.summary.headline.length).toBeGreaterThan(0);
+    expect((await detail(id)).brief.summary).toMatchObject({ headline: ready.summary.headline });
   });
 
   it('opening a session with two finished stations requests a summary automatically', async () => {

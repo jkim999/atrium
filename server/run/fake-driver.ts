@@ -140,9 +140,19 @@ class FakeSession implements DriverSession {
   }
 }
 
-function sampleSummary(model: string): Summary {
+/** The fake's headline echoes the session's goal so demo rows stay distinguishable. */
+function headlineFrom(prompt: string): string {
+  const marker = 'Goal of the session:\n';
+  const at = prompt.indexOf(marker);
+  if (at < 0) return 'Fake session summary';
+  const line = (prompt.slice(at + marker.length).split('\n')[0] ?? '').trim();
+  if (line.length === 0) return 'Fake session summary';
+  return line.length > 60 ? `${line.slice(0, 59).trimEnd()}…` : line;
+}
+
+function sampleSummary(model: string, prompt: string): Summary {
   return {
-    headline: 'Fake session summary',
+    headline: headlineFrom(prompt),
     standing: 'The fake driver finished its scripted work.',
     next: 'Send another prompt.',
     decisions: ['Use the fake driver for tests'],
@@ -169,6 +179,6 @@ export class FakeDriver implements AgentDriver {
     if (o.signal?.aborted) throw new Error('aborted');
     await new Promise((r) => setTimeout(r, this.t.stepMs));
     if (o.prompt.includes('BADJSON')) return 'This is not JSON {';
-    return JSON.stringify(sampleSummary(o.model));
+    return JSON.stringify(sampleSummary(o.model, o.prompt));
   }
 }
