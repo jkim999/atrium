@@ -21,6 +21,19 @@ async function seed(): Promise<Visual> {
 }
 
 describe('CanvasStore', () => {
+  it('copyTo gives a fork the source\'s visuals with their ids, and leaves a canvas that has any alone', async () => {
+    const v = await seed();
+    const FORK = '22222222-2222-4222-8222-222222222222';
+    await ctx.store.copyTo(SID, FORK);
+    expect(await ctx.store.list(FORK)).toEqual([v]);
+    expect(await new CanvasStore(ctx.home).list(FORK)).toEqual([v]);
+    await ctx.store.updateFromAgent(SID, v.id, spec('Renamed'), 'Renamed');
+    await ctx.store.copyTo(SID, FORK);
+    expect((await ctx.store.list(FORK))[0]?.title).toBe('Auth');
+    await ctx.store.copyTo('33333333-3333-4333-8333-333333333333', '44444444-4444-4444-8444-444444444444');
+    expect(await ctx.store.list('44444444-4444-4444-8444-444444444444')).toEqual([]);
+  });
+
   it('creates at revision 1 with a v_ id, persists, and emits changed', async () => {
     ctx = tempStore();
     const events: unknown[] = [];

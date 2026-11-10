@@ -78,6 +78,20 @@ const lastSaid = (c: Ctx): string => {
   return said === '' ? lastLabel(c) : said;
 };
 
+/** A command or tool line as a code span, so its `*` and `_` stay literal and it is set as code. */
+const asCode = (s: string): string => `\`${s.replaceAll('`', "'")}\``;
+
+/**
+ * What a busy session is on: what Claude last said in this turn, which says what the work is for;
+ * before it has said anything, the tool call it is on.
+ */
+function workingOn(c: Ctx): string {
+  const said = c.last?.outcome === 'running' ? cleanSentence(firstSentence(c.last.replyExcerpt)) : '';
+  if (said !== '') return said;
+  const tool = c.lastToolSummary ?? c.lastToolName;
+  return tool === undefined ? lastLabel(c) : asCode(tool);
+}
+
 /** The last sentence of the last station's reply, when that reply ends in a question. */
 export function inferredQuestion(c: Pick<Ctx, 'last'>): string | null {
   const full = (c.last?.replyExcerpt ?? '').trim();
@@ -117,7 +131,7 @@ function fallback(c: Ctx, fromSummary: (s: NonNullable<Brief['summary']>) => str
 function cutShort(c: Ctx): string | null {
   if (c.last?.outcome !== 'interrupted') return null;
   const waitingOn = c.live === 'none' && c.lastToolName !== undefined && c.lastToolName !== ASK_TOOL;
-  if (waitingOn) return `Cut off while waiting to run ${c.lastToolSummary ?? c.lastToolName ?? 'a tool'}`;
+  if (waitingOn) return `Cut off while waiting to run ${asCode(c.lastToolSummary ?? c.lastToolName ?? 'a tool')}`;
   return `Interrupted — ${lastSaid(c)}`;
 }
 
@@ -161,9 +175,7 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
   {
     attention: 'working', row: 'Live and busy',
     when: isBusy,
-    standing: (c) => ({
-      standing: `Working — ${c.lastToolSummary ?? c.lastToolName ?? lastLabel(c)}`, standingSource: 'activity',
-    }),
+    standing: (c) => ({ standing: `Working — ${workingOn(c)}`, standingSource: 'activity' }),
   },
   {
     attention: 'needs_you', row: 'Terminal session whose chain ends on an unanswered AskUserQuestion call',

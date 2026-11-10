@@ -98,6 +98,7 @@ export async function startServer(
   const runner = new RunnerHub({
     toolsFor: (sessionIdRef) => canvasTools(canvas, sessionIdRef),
     systemAppend: CANVAS_GUIDE,
+    onFork: (sourceId, forkId) => canvas.copyTo(sourceId, forkId),
     ...options.run,
     driver,
     index,

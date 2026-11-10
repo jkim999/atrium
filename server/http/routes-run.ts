@@ -2,7 +2,7 @@ import { stat } from 'node:fs/promises';
 import { isAbsolute, resolve } from 'node:path';
 import type { Hono } from 'hono';
 import {
-  CreateSessionBodySchema, PermissionDecisionSchema, SendMessageBodySchema, type ServerEvent, type SessionEntry,
+  CreateSessionBodySchema, ForkBodySchema, PermissionDecisionSchema, SendMessageBodySchema, type ServerEvent, type SessionEntry,
 } from '../../shared/schema';
 import { SESSION_ID_RE } from '../../shared/text';
 import type { SessionIndex } from '../index/session-index';
@@ -89,7 +89,8 @@ export function registerRunRoutes(app: Hono, deps: AppDeps): void {
 
   app.post('/api/sessions/:id/fork', async (c) => {
     const id = sessionIdParam(c.req.param('id'));
-    const forkId = await hubCall(() => runnerOf(deps).fork(id));
+    const body = await parseBody(c, ForkBodySchema);
+    const forkId = await hubCall(() => runnerOf(deps).fork(id, body.text));
     return ok(c, await seenByOwner(deps, await indexedEntry(index, forkId)));
   });
 

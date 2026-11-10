@@ -1,6 +1,6 @@
 import type { SessionEntry } from '@shared/schema';
 import { CircleAlert, Copy, GitFork } from 'lucide-react';
-import { type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { errorMessage } from '../api/client';
 import { Button } from '../ui/Button';
 import { Kbd } from '../ui/Kbd';
@@ -16,7 +16,11 @@ export type ComposerProps = {
   onSend: (text: string) => Promise<void>;
   onInterrupt: () => Promise<void>;
   onContinue: () => Promise<void>;
-  onFork: () => Promise<void>;
+  /** Start a fork with its first message (a fork exists only once it has a turn). */
+  onFork: (text: string) => Promise<void>;
+  /** True while the owner is writing the fork's first message. */
+  forking: boolean;
+  onForking: (open: boolean) => void;
   /** A permission, question or plan card is waiting above; the hint names the key that reaches it. */
   cardWaiting?: boolean;
 };
@@ -46,8 +50,51 @@ function CopyResume({ id }: { id: string }) {
   );
 }
 
+/** The first message of a fork: the fork is created when it is sent. */
+function ForkField({ onFork, onCancel }: { onFork: ComposerProps['onFork']; onCancel: () => void }) {
+  const [draft, setDraft] = useState('');
+  const { busy, error, run } = useAction();
+  const ref = useAutosize(draft);
+  useEffect(() => ref.current?.focus(), [ref]);
+  const start = () => {
+    const text = draft.trim();
+    if (text !== '') run('fork', () => onFork(text));
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      start();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      onCancel();
+    }
+  };
+  return (
+    <div className="ses-composer">
+      <p className="ses-composer__note">A fork copies this conversation and leaves the original as it is. It starts with your next message.</p>
+      <div className="ses-composer__field">
+        <textarea
+          ref={ref}
+          className="ses-composer__input"
+          rows={1}
+          aria-label="First message of the fork"
+          placeholder="Message the fork"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        <Button disabled={busy !== null} onClick={onCancel}>Cancel</Button>
+        <Button variant="primary" loading={busy === 'fork'} disabled={draft.trim() === ''} onClick={start}>Start fork</Button>
+      </div>
+      {error && <p className="ses-composer__error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+type NoteProps = Pick<ComposerProps, 'entry' | 'onContinue' | 'onForking'>;
+
 /** Shown instead of the field when Atrium is not the one running the session. */
-function ComposerNote({ entry, onContinue, onFork }: Pick<ComposerProps, 'entry' | 'onContinue' | 'onFork'>) {
+function ComposerNote({ entry, onContinue, onForking }: NoteProps) {
   const { busy, error, run } = useAction();
   const external = entry.live === 'external';
   const pid = entry.externalPid === undefined ? '' : ` (pid ${entry.externalPid})`;
@@ -60,16 +107,11 @@ function ComposerNote({ entry, onContinue, onFork }: Pick<ComposerProps, 'entry'
       </p>
       <div className="ses-composer__actions">
         {!external && (
-          <Button variant="primary" loading={busy === 'continue'} disabled={busy === 'fork'} onClick={() => run('continue', onContinue)}>
+          <Button variant="primary" loading={busy === 'continue'} onClick={() => run('continue', onContinue)}>
             Continue here
           </Button>
         )}
-        <Button
-          icon={<GitFork size={14} aria-hidden="true" />}
-          loading={busy === 'fork'}
-          disabled={busy === 'continue'}
-          onClick={() => run('fork', onFork)}
-        >
+        <Button icon={<GitFork size={14} aria-hidden="true" />} disabled={busy === 'continue'} onClick={() => onForking(true)}>
           Continue as a fork
         </Button>
         <CopyResume id={entry.id} />
@@ -174,8 +216,12 @@ function ComposerField({ entry, onSend, onInterrupt, cardWaiting }: Pick<Compose
 }
 
 /** The bottom of the conversation: the last failure (if any), then the field or the note that replaces it. */
-export function Composer({ entry, failure, retryPrompt, onSend, onInterrupt, onContinue, onFork, cardWaiting }: ComposerProps) {
+export function Composer(props: ComposerProps) {
+  const { entry, failure, retryPrompt, onSend, onInterrupt, onContinue, onFork, forking, onForking, cardWaiting } = props;
   const canType = entry.live === 'atrium';
+  const note = forking
+    ? <ForkField onFork={onFork} onCancel={() => onForking(false)} />
+    : <ComposerNote entry={entry} onContinue={onContinue} onForking={onForking} />;
   return (
     <div className="ses-composer-dock">
       {entry.attention === 'failed' && failure !== null && (
@@ -183,7 +229,7 @@ export function Composer({ entry, failure, retryPrompt, onSend, onInterrupt, onC
       )}
       {canType
         ? <ComposerField entry={entry} onSend={onSend} onInterrupt={onInterrupt} cardWaiting={cardWaiting} />
-        : <ComposerNote entry={entry} onContinue={onContinue} onFork={onFork} />}
+        : note}
     </div>
   );
 }

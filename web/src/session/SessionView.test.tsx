@@ -210,8 +210,14 @@ describe('SessionView', () => {
     expect(screen.queryByRole('textbox', { name: 'Message Claude' })).toBeNull();
     expect(screen.getByText('Running in a terminal (pid 4242). Atrium is observing.')).toBeTruthy();
     post.mockResolvedValueOnce({ ...detail.entry, id: 'forked-id', title: 'Upload worker' });
+    // A fork is created by its first message, so the button opens a field and sends nothing yet.
     await user.click(screen.getByRole('button', { name: 'Continue as a fork' }));
-    expect(post).toHaveBeenCalledWith(`/sessions/${id()}/fork`, undefined);
+    expect(post).not.toHaveBeenCalledWith(`/sessions/${id()}/fork`, expect.anything());
+    const first = screen.getByRole('textbox', { name: 'First message of the fork' });
+    expect(first).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Start fork' })).toBeDisabled();
+    await user.type(first, 'try it another way{Enter}');
+    expect(post).toHaveBeenCalledWith(`/sessions/${id()}/fork`, { text: 'try it another way' });
   });
 
   it('offers Continue here when the session is not live, and disables the composer when also open in a terminal', async () => {

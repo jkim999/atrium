@@ -90,3 +90,16 @@ test('(i) a full pass through Network, Session and Canvas logs no console errors
   expect(problems.csp).toEqual([]);
   expect(problems.console).toEqual([]);
 });
+
+test('(q) a fork starts with its first message, keeps the canvas, and leaves the original alone', async ({ page, open, api }) => {
+  await open('/');
+  const source = await startSession(page, 'draw a diagram');
+  await expect(canvas(page).getByText('Token service', { exact: true })).toBeVisible();
+  const turns = (await api<{ brief: { stations: unknown[] } }>('GET', `/sessions/${source}`)).brief.stations.length;
+  const forked = await api<{ id: string }>('POST', `/sessions/${source}/fork`, { text: 'hello from the fork' });
+  await page.goto(`/s/${forked.id}`);
+  await expect(conversation(page).getByText('Done: hello from the fork')).toBeVisible();
+  await panelTab(page, 'Canvas').click();
+  await expect(canvas(page).getByText('Token service', { exact: true })).toBeVisible();
+  expect((await api<{ brief: { stations: unknown[] } }>('GET', `/sessions/${source}`)).brief.stations.length).toBe(turns);
+});

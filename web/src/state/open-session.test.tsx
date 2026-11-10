@@ -208,8 +208,8 @@ describe('open-session store', () => {
     expect(post).toHaveBeenCalledWith(`/sessions/${id()}/continue`, undefined);
     expect(store().detail?.entry.title).toBe('Continued');
     post.mockResolvedValueOnce({ ...detail.entry, id: 'forked' });
-    const forked = await store().fork();
-    expect(post).toHaveBeenCalledWith(`/sessions/${id()}/fork`, undefined);
+    const forked = await store().fork('try it another way');
+    expect(post).toHaveBeenCalledWith(`/sessions/${id()}/fork`, { text: 'try it another way' });
     expect(forked.id).toBe('forked');
   });
 });

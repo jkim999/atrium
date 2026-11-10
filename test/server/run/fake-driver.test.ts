@@ -237,7 +237,7 @@ describe('FakeDriver', () => {
     await expect(run.done).rejects.toThrow(/exited/);
   });
 
-  it('resume appends to the existing transcript; fork copies it under a new id', async () => {
+  it('resume appends to the existing transcript; fork copies it under a new id at its first turn', async () => {
     const ids = standardHome(homes.claudeHome);
     const original = transcriptPath(ids.plain, '/work/alpha');
     const before = fileTimeline(original).length;
@@ -254,8 +254,11 @@ describe('FakeDriver', () => {
     const f = start({ resume: ids.plain, fork: true, sessionId: forkId, cwd: '/work/alpha' });
     const frun = consume(f);
     expect(await initOf(frun)).toBe(forkId);
-    expect(existsSync(transcriptPath(forkId, '/work/alpha'))).toBe(true);
-    expect(fileTimeline(transcriptPath(forkId, '/work/alpha')).length).toBe(after.length);
+    // Like the real CLI: no file for the fork until its first turn.
+    expect(existsSync(transcriptPath(forkId, '/work/alpha'))).toBe(false);
+    await turn(f, frun, 'branch off');
+    expect(fileTimeline(transcriptPath(forkId, '/work/alpha')).length).toBe(after.length + 2);
+    expect(fileTimeline(original).length).toBe(after.length);
     f.close();
   });
 

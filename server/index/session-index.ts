@@ -3,6 +3,7 @@ import type { Stats } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { watch, type FSWatcher } from 'chokidar';
 import type { Attention, Brief, SessionEntry } from '../../shared/schema';
+import { agentEdits } from '../brief/agent-edits';
 import { activeChain } from '../claude/chain';
 import { findTranscript, projectsDir, registryDir } from '../claude/paths';
 import { readRegistry, type LiveProc } from '../claude/registry';
@@ -417,6 +418,9 @@ export class SessionIndex extends EventEmitter {
   private async rebuild(file: TranscriptFile, slot: Slot, st: Stats, live: LiveInfo): Promise<SessionEntry | null> {
     const read = await this.readerFor(file.id, file.path, st.size).read();
     if (read.missing) return this.drop(file.id, slot);
+    const kept = this.isRetained(file.id);
+    // Only a kept brief shows files, so only then are the subagent transcripts read.
+    const edits = kept ? await agentEdits(file.path, file.id) : undefined;
     const built = buildSession({
       id: file.id,
       slug: file.slug,
@@ -433,8 +437,8 @@ export class SessionIndex extends EventEmitter {
       pinned: this.state.isPinned(file.id),
       archived: this.state.isArchived(file.id),
       now: this.now(),
+      ...(edits !== undefined && { agentEdits: edits }),
     });
-    const kept = this.isRetained(file.id);
     const held = this.retained.get(file.id);
     if (held !== undefined) this.retained.set(file.id, { ...held, entries: read.entries.length });
     if (built === null) return this.drop(file.id, slot);

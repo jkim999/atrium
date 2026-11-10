@@ -14,14 +14,14 @@ import type { DriverEvent, DriverSession, StartOptions } from './driver';
 import { RunError } from './errors';
 import type { HubFailure } from './hub-failure';
 import {
-  CRASH_MESSAGE, FORK_INIT_WAIT_MS, IDLE_CLOSE_MS, INIT_TIMEOUT_MS, MAX_RUNNING, SHUTDOWN_MESSAGE, deferred, ownerMessage, sleep,
+  CRASH_MESSAGE, IDLE_CLOSE_MS, INIT_TIMEOUT_MS, MAX_RUNNING, SHUTDOWN_MESSAGE, deferred, ownerMessage, sleep,
   type CreateInput, type Held, type HubOptions, type Init,
 } from './hub-held';
 import { descendantPids } from './own-pids';
 import { PermissionBroker, pendingOf, type ResolvedEvent } from './permissions';
 
 export {
-  CRASH_MESSAGE, DIAGNOSTIC_MESSAGE, FORK_INIT_WAIT_MS, IDLE_CLOSE_MS, INIT_TIMEOUT_MS, MAX_RUNNING, SHUTDOWN_MESSAGE, ownerMessage,
+  CRASH_MESSAGE, DIAGNOSTIC_MESSAGE, IDLE_CLOSE_MS, INIT_TIMEOUT_MS, MAX_RUNNING, SHUTDOWN_MESSAGE, ownerMessage,
 } from './hub-held';
 export type { CreateInput, HubIndex, HubOptions, HubState, HubTrack } from './hub-held';
 
@@ -116,14 +116,20 @@ export class RunnerHub extends EventEmitter {
     this.open(id, { cwd: entry.cwd, resume: id, permissionMode: 'default' });
   }
 
-  async fork(id: string): Promise<string> {
+  /**
+   * Branch a copy of `id` and send it its first message. The message is not optional: the real
+   * CLI writes nothing for a fork until it has a turn, so a fork without one cannot be shown.
+   */
+  async fork(id: string, text: string): Promise<string> {
     const entry = this.entryOf(id);
     this.checkCap();
     const forkId = randomUUID();
     await this.o.state.addAtriumSession(forkId);
+    await this.o.onFork?.(id, forkId);
     this.checkCap();
     const init = this.open(forkId, { cwd: entry.cwd, resume: id, fork: true, sessionId: forkId, permissionMode: 'default' });
-    await this.awaitInit(forkId, init, this.o.forkInitWaitMs ?? FORK_INIT_WAIT_MS, false);
+    this.sendNow(forkId, text);
+    await this.awaitInit(forkId, init, this.o.initTimeoutMs ?? INIT_TIMEOUT_MS, true);
     return forkId;
   }
 

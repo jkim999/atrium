@@ -103,7 +103,7 @@ describe('RunnerHub', () => {
     await h.send(ids.plain, 'go slow');
     expect(await code(h.continue(ids.command))).toBe('too_many_running');
     expect(await code(h.create({ cwd: homes.atriumHome, prompt: 'x' }))).toBe('too_many_running');
-    expect(await code(h.fork(ids.plain))).toBe('too_many_running');
+    expect(await code(h.fork(ids.plain, 'go'))).toBe('too_many_running');
   });
 
   it('closes an idle driver after idleMs; it can be continued again', async () => {
@@ -145,7 +145,7 @@ describe('RunnerHub', () => {
     expect(await code(h.create({ cwd: homes.atriumHome, prompt: 'x' }))).toBe('start_timeout');
     expect(h.size).toBe(0);
     const h2 = makeHub({ driver: new FakeDriver({ claudeHome: homes.claudeHome, stepMs: 1 }) });
-    expect(await code(h2.fork('abababab-abab-4bab-8bab-abababababab'))).toBe('not_found');
+    expect(await code(h2.fork('abababab-abab-4bab-8bab-abababababab', 'go'))).toBe('not_found');
     h2.shutdown();
   });
 

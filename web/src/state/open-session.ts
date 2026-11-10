@@ -58,7 +58,7 @@ type Actions = {
   setFlags(flags: Pick<PatchSessionBody, 'pinned' | 'archived'>): Promise<void>;
   continueHere(): Promise<void>;
   /** Resolves with the new session's entry; the caller navigates to it. */
-  fork(): Promise<SessionEntry>;
+  fork(text: string): Promise<SessionEntry>;
 };
 
 export type OpenSessionState = Data & Actions;
@@ -363,10 +363,10 @@ export const useOpenSession = create<OpenSessionState>((set, get) => {
       if (get().id === id && entry?.id === id) set((s) => ({ detail: withEntry(s.detail, entry) }));
     },
 
-    async fork() {
+    async fork(text) {
       const id = get().id;
       if (!id) throw new Error('No session is open.');
-      return api.post<SessionEntry>(sessionPath(id, '/fork'));
+      return api.post<SessionEntry>(sessionPath(id, '/fork'), { text });
     },
   };
 });

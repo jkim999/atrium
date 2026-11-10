@@ -32,6 +32,44 @@ describe('activeChain', () => {
     expect(humanUuids(activeChain(lines))).not.toContain(abandoned);
   });
 
+  // Shapes copied from a real parallel batch: each tool_use is its own assistant entry, and each
+  // result hangs off its own tool_use, so every result but the last is a sibling of the chain.
+  const use = (uuid: string, parentUuid: string, id: string): RawEntry => ({
+    type: 'assistant', uuid, parentUuid, message: { id: 'msg_1', content: [{ type: 'tool_use', id, name: 'Bash', input: {} }] },
+  });
+  const result = (uuid: string, parentUuid: string, id: string): RawEntry => ({
+    type: 'user', uuid, parentUuid, message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] },
+  });
+  const human = (uuid: string, parentUuid: string | null, text: string): RawEntry => ({
+    type: 'user', uuid, parentUuid, message: { content: text },
+  });
+
+  it('keeps every result of a parallel tool batch, after the batch', () => {
+    const entries = [
+      human('h1', null, 'go'),
+      use('a1', 'h1', 't1'),
+      use('a2', 'a1', 't2'),
+      use('a3', 'a2', 't3'),
+      result('r1', 'a1', 't1'),
+      result('r2', 'a2', 't2'),
+      result('r3', 'a3', 't3'),
+      { type: 'assistant', uuid: 'a4', parentUuid: 'r3', message: { id: 'msg_2', content: [{ type: 'text', text: 'done' }] } },
+    ];
+    expect(activeChain(entries).map((e) => e.uuid)).toEqual(['h1', 'a1', 'a2', 'a3', 'r1', 'r2', 'r3', 'a4']);
+  });
+
+  it('does not adopt an abandoned prompt or a second result for the same call', () => {
+    const entries = [
+      human('h1', null, 'go'),
+      use('a1', 'h1', 't1'),
+      result('old', 'a1', 't1'),
+      human('gone', 'a1', 'abandoned'),
+      result('r1', 'a1', 't1'),
+      { type: 'assistant', uuid: 'a2', parentUuid: 'r1', message: { id: 'msg_2', content: [{ type: 'text', text: 'done' }] } },
+    ];
+    expect(activeChain(entries).map((e) => e.uuid)).toEqual(['h1', 'a1', 'r1', 'a2']);
+  });
+
   it('walks through attachment entries (chain does not stop at them)', async () => {
     const b = transcript();
     b.human('a').attachment().say('r').human('b').attachment().say('r').human('c').say('r');

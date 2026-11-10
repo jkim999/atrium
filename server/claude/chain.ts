@@ -27,7 +27,58 @@ export function activeChain(entries: RawEntry[]): RawEntry[] {
     const next: string | null | undefined = cursor.parentUuid ?? cursor.logicalParentUuid;
     cursor = next ? byUuid.get(next) : undefined;
   }
-  return reversed.reverse().filter((e) => CHAIN_TYPES.has(e.type));
+  const chain = reversed.reverse().filter((e) => CHAIN_TYPES.has(e.type));
+  return withParallelResults(chain, entries, seen);
+}
+
+type Block = { type?: string; id?: string; tool_use_id?: string };
+
+function blocksOf(e: RawEntry): Block[] {
+  const content = (e.message as { content?: unknown } | undefined)?.content;
+  return Array.isArray(content) ? (content as Block[]) : [];
+}
+
+const messageId = (e: RawEntry): unknown => (e.message as { id?: unknown } | undefined)?.id;
+
+/** The tool_use ids an off-chain entry answers, or null when it is anything but pure tool results. */
+function resultIds(e: RawEntry): string[] | null {
+  if (e.type !== 'user') return null;
+  const blocks = blocksOf(e);
+  if (blocks.length === 0 || blocks.some((b) => b.type !== 'tool_result' || typeof b.tool_use_id !== 'string')) return null;
+  return blocks.map((b) => b.tool_use_id as string);
+}
+
+/**
+ * A parallel tool batch is written as one assistant entry per tool_use, chained, with each result
+ * parented to its own tool_use. Only the last result is on the parent walk; the others are
+ * siblings. Adopt those: an off-chain entry of pure tool results whose parent is on the chain and
+ * whose calls have no result on the chain yet. They go after the batch (the run of assistant
+ * entries of the same message), in file order.
+ */
+function withParallelResults(chain: RawEntry[], entries: RawEntry[], onChain: ReadonlySet<string>): RawEntry[] {
+  const answered = new Set(chain.flatMap((e) => (e.type === 'user' ? blocksOf(e).map((b) => b.tool_use_id) : [])));
+  const adopted = new Map<string, RawEntry[]>();
+  for (const e of entries) {
+    if (e.uuid === undefined || onChain.has(e.uuid) || e.isSidechain === true || !e.parentUuid) continue;
+    const ids = resultIds(e);
+    if (ids === null || !onChain.has(e.parentUuid) || ids.some((id) => answered.has(id))) continue;
+    for (const id of ids) answered.add(id);
+    adopted.set(e.parentUuid, [...(adopted.get(e.parentUuid) ?? []), e]);
+  }
+  if (adopted.size === 0) return chain;
+  const out: RawEntry[] = [];
+  let held: RawEntry[] = [];
+  chain.forEach((e, i) => {
+    out.push(e);
+    held = [...held, ...(adopted.get(e.uuid as string) ?? [])];
+    const next = chain[i + 1];
+    const batchContinues = next?.type === 'assistant' && e.type === 'assistant' && messageId(next) === messageId(e);
+    if (held.length > 0 && !batchContinues) {
+      out.push(...held);
+      held = [];
+    }
+  });
+  return out;
 }
 
 export type TranscriptMeta = {

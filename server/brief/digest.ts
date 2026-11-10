@@ -5,6 +5,7 @@
 import type { Activity, Brief, Outcome, Station, Summary } from '../../shared/schema';
 import { collapseWhitespace, truncateWords } from '../../shared/text';
 import type { RawEntry } from '../claude/transcript';
+import type { AgentEdits } from './agent-edits';
 import { displayText } from './ansi';
 import {
   atOf, cutStations, textOf, toolResultsOf, toolUsesOf, trailingToolCall, type StationCut, type ToolUse,
@@ -21,6 +22,8 @@ export type BriefInput = {
   originAtrium: boolean;
   /** Every entry of the file (not only the chain); lets a rewound-away seen mark be placed. */
   entries?: RawEntry[];
+  /** Files edited by subagents, keyed by the Agent call that started each one. */
+  agentEdits?: AgentEdits;
 };
 
 export const LABEL_MAX = 60;
@@ -82,7 +85,7 @@ function editedPath(tool: ToolUse): string | null {
 
 type CutFacts = { activity: Activity; toolCalls: number; edits: string[]; lastText: string; endedAt?: number };
 
-function factsOf(cut: StationCut): CutFacts {
+function factsOf(cut: StationCut, agentEdits?: AgentEdits): CutFacts {
   const tools = cut.entries.flatMap(toolUsesOf);
   const errors = cut.entries.flatMap(toolResultsOf).filter((r) => r.isError).length;
   const zero: Activity = { edits: 0, reads: 0, commands: 0, searches: 0, agents: 0, errors };
@@ -92,7 +95,11 @@ function factsOf(cut: StationCut): CutFacts {
   }, zero);
   const texts = cut.entries.filter((e) => e.type === 'assistant').map(textOf).filter((t) => t.trim() !== '');
   const times = cut.entries.map(atOf).filter((t): t is number => t !== null);
-  const edits = tools.map(editedPath).filter((p): p is string => p !== null);
+  // A subagent's edits belong to the station whose Agent call started it.
+  const edits = tools.flatMap((t) => {
+    const own = editedPath(t);
+    return own !== null ? [own] : [...(agentEdits?.get(t.id) ?? [])];
+  });
   return { activity, toolCalls: tools.length, edits, lastText: texts.at(-1) ?? '', endedAt: times.at(-1) };
 }
 
@@ -112,8 +119,8 @@ function outcomeOf(cut: StationCut, ctx: OutcomeCtx): Outcome {
   return 'done';
 }
 
-function toStation(cut: StationCut, index: number, ctx: OutcomeCtx, summary: Summary | null): Station {
-  const facts = factsOf(cut);
+function toStation(cut: StationCut, index: number, ctx: OutcomeCtx, summary: Summary | null, agentEdits?: AgentEdits): Station {
+  const facts = factsOf(cut, agentEdits);
   const outcome = outcomeOf(cut, ctx);
   const label = summary?.stationLabels[cut.uuid] ?? truncateWords(clean(cut.prompt), LABEL_MAX);
   return {
@@ -139,10 +146,10 @@ function chainQuestion(chain: RawEntry[]): Brief['pending'] {
   return { kind: 'question', text: firstQuestion(tool.input) ?? 'a question' };
 }
 
-function fileTable(stations: Station[], cuts: StationCut[]): Brief['files'] {
+function fileTable(stations: Station[], cuts: StationCut[], agentEdits?: AgentEdits): Brief['files'] {
   const table = new Map<string, { path: string; edits: number; lastStation: number }>();
   cuts.forEach((cut, i) => {
-    for (const path of factsOf(cut).edits) {
+    for (const path of factsOf(cut, agentEdits).edits) {
       const prev = table.get(path);
       table.set(path, { path, edits: (prev?.edits ?? 0) + 1, lastStation: stations[i]?.index ?? i });
     }
@@ -163,10 +170,13 @@ function tasksOf(chain: RawEntry[]): Brief['tasks'] {
   });
 }
 
+/** Claude Code ends some recaps with a settings hint; it is not part of the recap. */
+const RECAP_HINT_RE = /\s*\(disable recaps in \/config\)\s*$/;
+
 function recapOf(chain: RawEntry[]): Brief['recap'] {
   const entry = chain.filter((e) => e.type === 'system' && e.subtype === 'away_summary').at(-1);
   if (entry === undefined) return null;
-  const text = clean(textOf(entry));
+  const text = clean(textOf(entry)).replace(RECAP_HINT_RE, '');
   return text === '' ? null : { text, at: atOf(entry) ?? 0 };
 }
 
@@ -219,13 +229,13 @@ export function buildBrief(input: BriefInput): Brief {
     isLast: i === cuts.length - 1, live: input.live, pending: input.pending, asking, cutOff,
   });
   const seen = seenIndex(input, cuts);
-  const stations = cuts.map((cut, i) => ({ ...toStation(cut, i, ctx(i), input.summary), seen: i <= seen }));
+  const stations = cuts.map((cut, i) => ({ ...toStation(cut, i, ctx(i), input.summary, input.agentEdits), seen: i <= seen }));
   const goalCut = cuts.find((c) => c.kind !== 'command') ?? cuts[0];
   return {
     sessionId: input.sessionId,
     goal: goalCut === undefined ? '' : truncateWords(clean(goalCut.prompt), GOAL_MAX),
     stations,
-    files: fileTable(stations, cuts),
+    files: fileTable(stations, cuts, input.agentEdits),
     tasks: tasksOf(input.chain),
     pending: derived,
     delta: deltaOf(stations, seen + 1),

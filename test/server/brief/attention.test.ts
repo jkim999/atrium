@@ -64,11 +64,19 @@ describe('deriveAttention — spec §6.2 rows', () => {
     expect(out.standing).toContain('rate_limit');
   });
 
-  it('row 3: live+busy → working with the last tool summary', async () => {
+  it('row 3: live+busy → working with what Claude last said in the turn', async () => {
     const brief = await briefOf('plain', { live: { busy: true } });
     const out = derive(brief, { live: 'external', busy: true, lastToolSummary: 'npm test' });
-    expect(out).toMatchObject({ attention: 'working', standingSource: 'activity', standing: 'Working — npm test' });
+    expect(out).toMatchObject({ attention: 'working', standingSource: 'activity', standing: 'Working — Util updated.' });
     expect(derive(brief, { live: 'atrium', busy: true }).standing).toMatch(/^Working — /);
+  });
+
+  it('row 3: before Claude has said anything, the tool call it is on, as code with its * kept', () => {
+    const b = transcript();
+    b.human('find the tests').tool('Bash', { command: "find . -name '*.test.*'" });
+    const brief = briefFrom(b, { live: { busy: true } });
+    const out = derive(brief, { live: 'external', busy: true, lastToolSummary: "find . -name '*.test.*'" });
+    expect(out.standing).toBe("Working — `find . -name '*.test.*'`");
   });
 
   it('busy without being live does not count as working', async () => {
@@ -98,7 +106,7 @@ describe('deriveAttention — spec §6.2 rows', () => {
     const out = derive(brief, {
       live: 'external', busy: true, lastToolPendingSince: NOW - 120_000, lastToolName: 'Bash', lastToolSummary: 'make all',
     });
-    expect(out).toMatchObject({ attention: 'working', standingSource: 'activity', standing: 'Working — make all' });
+    expect(out).toMatchObject({ attention: 'working', standingSource: 'activity', standing: 'Working — `make all`' });
   });
 
   it('hint does not fire at 30 s, when not live, or for AskUserQuestion', async () => {
@@ -275,9 +283,9 @@ describe('a turn that was cut short reads as cut short', () => {
     const brief = briefFrom(b);
     expect(brief.stations.at(-1)?.outcome).toBe('interrupted');
     const out = derive(brief, { lastToolPendingSince: NOW - 60_000, lastToolName: 'Bash', lastToolSummary: 'npm test' });
-    expect(out).toEqual({ attention: 'quiet', standing: 'Cut off while waiting to run npm test', standingSource: 'label' });
+    expect(out).toEqual({ attention: 'quiet', standing: 'Cut off while waiting to run `npm test`', standingSource: 'label' });
     expect(derive(briefFrom(b, { originAtrium: true }), { lastToolName: 'Bash', lastToolSummary: 'npm test' }))
-      .toMatchObject({ attention: 'ready', standing: 'Cut off while waiting to run npm test' });
+      .toMatchObject({ attention: 'ready', standing: 'Cut off while waiting to run `npm test`' });
   });
 
   it('a live session with the same trailing call is not cut off', () => {

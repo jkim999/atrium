@@ -93,7 +93,8 @@ type SessionSideProps = {
   /** What the session waits on the owner for, shown at the top of the Brief. */
   waiting: ReactNode;
   onSend: (text: string) => Promise<void>;
-  onFork: () => Promise<void>;
+  /** Opens the field for the fork's first message. */
+  onFork: () => void;
   onStation: (uuid: string) => void;
   onVisual: (visual: MissedVisual) => void;
 };
@@ -130,7 +131,7 @@ function SessionSide({ detail, panel, unviewed, waiting, onSend, onFork, onStati
           visuals={detail.visuals}
           unreadableVisuals={detail.unreadableVisuals}
           onSend={(text) => void onSend(text).catch(logged('sending from the canvas'))}
-          onFork={() => void onFork().catch(logged('forking from the canvas'))}
+          onFork={onFork}
         />
       )}
     />
@@ -179,8 +180,12 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
   });
   useFocusAfterSettle(Object.keys(resolutions).length);
 
-  const fork = async () => {
-    const forked = await store.fork();
+  // A fork needs a first message, so "Continue as a fork" opens the field for it.
+  const [forking, setForking] = useState(false);
+  useEffect(() => setForking(false), [entry.id]);
+  const fork = async (text: string) => {
+    const forked = await store.fork(text);
+    setForking(false);
     navigate(`/s/${forked.id}`);
   };
   const send = async (text: string) => {
@@ -224,6 +229,8 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
           onInterrupt={store.interrupt}
           onContinue={store.continueHere}
           onFork={fork}
+          forking={forking}
+          onForking={setForking}
           cardWaiting={open.length > 0}
         />
         <CardAnnouncer open={open} />
@@ -234,7 +241,7 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
         unviewed={unviewed}
         waiting={waiting}
         onSend={send}
-        onFork={fork}
+        onFork={() => setForking(true)}
         onStation={(uuid) => {
           // Where the panel stands in for the conversation, step aside so the turn can be seen.
           if (window.matchMedia?.(NARROW_QUERY).matches) panel.setCollapsed(true);

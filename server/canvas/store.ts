@@ -157,6 +157,18 @@ export class CanvasStore extends EventEmitter {
     return this.enqueue(sessionId, async () => (await this.load(sessionId)).visuals.find((v) => v.id === id));
   }
 
+  /**
+   * Give a fork the visuals of the session it branched from, ids kept, so what its copied
+   * conversation refers to is still on its canvas. Does nothing when the fork already has any.
+   */
+  async copyTo(fromId: string, toId: string): Promise<void> {
+    const source = await this.list(fromId);
+    if (source.length === 0) return;
+    await this.enqueue(toId, async () => {
+      if ((await this.load(toId)).visuals.length === 0) await this.commit(toId, source);
+    });
+  }
+
   /** `spec` must already be validated for `kind`. Throws `CanvasError('limit')` at 40 visuals. */
   createFromAgent(sessionId: string, kind: VisualKind, title: string, spec: VisualSpec): Promise<Visual> {
     return this.enqueue(sessionId, async () => {

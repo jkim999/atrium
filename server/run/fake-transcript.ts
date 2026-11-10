@@ -1,11 +1,13 @@
 /**
  * The fake CLI's transcript file: `<claudeHome>/projects/<slug-of-cwd>/<sessionId>.jsonl`,
  * appended one line per entry as events happen, like the real CLI. Resume appends to the
- * existing file (parenting to the active chain's leaf); fork copies its lines first.
+ * existing file (parenting to the active chain's leaf). A fork copies the source's lines under the
+ * new id, but only when its first entry is written: the real CLI leaves no file for a fork that
+ * never had a turn.
  */
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, mkdirSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { activeChain, metaOf } from '../claude/chain';
 import { findTranscript, projectsDir } from '../claude/paths';
@@ -49,6 +51,8 @@ export class FakeTranscript {
     readonly path: string,
     private readonly ctx: EntryContext,
     private leaf: string | null,
+    /** A fork's copied lines, written with its first entry. */
+    private unwritten: string | null = null,
   ) {}
 
   static async open(o: OpenOptions): Promise<FakeTranscript> {
@@ -65,8 +69,7 @@ export class FakeTranscript {
     const leaf = activeChain(entries).at(-1)?.uuid ?? null;
     if (o.fork !== true) return new FakeTranscript(source, FakeTranscript.context(o.resume, cwd), leaf);
     const path = join(dirname(source), `${o.sessionId}.jsonl`);
-    await writeFile(path, rewriteSession(text, o.sessionId));
-    return new FakeTranscript(path, FakeTranscript.context(o.sessionId, cwd), leaf);
+    return new FakeTranscript(path, FakeTranscript.context(o.sessionId, cwd), leaf, rewriteSession(text, o.sessionId));
   }
 
   private static context(sessionId: string, cwd: string): EntryContext {
@@ -86,6 +89,10 @@ export class FakeTranscript {
   append(build: (ctx: EntryContext, link: Link) => Entry, uuid: string = randomUUID()): string {
     if (this.closed) return uuid;
     const entry = build(this.ctx, { uuid, parentUuid: this.leaf, at: Date.now() });
+    if (this.unwritten !== null) {
+      writeFileSync(this.path, this.unwritten);
+      this.unwritten = null;
+    }
     appendFileSync(this.path, `${JSON.stringify(entry)}\n`);
     this.leaf = uuid;
     return uuid;

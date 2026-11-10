@@ -81,6 +81,31 @@ describe('buildBrief on standard sessions', () => {
     expect(typeof b.recap?.at).toBe('number');
   });
 
+  it('recap → Claude Code\'s settings hint is not part of the recap', () => {
+    const b = transcript();
+    b.human('go').say('done').awaySummary('The plan is ready. Next: approve it. (disable recaps in /config)');
+    expect(buildBrief(input(fromBuilder(b))).recap?.text).toBe('The plan is ready. Next: approve it.');
+  });
+
+  it('files edited by a subagent count for the station whose Agent call started it', () => {
+    const b = transcript();
+    b.human('build it').tool('Agent', { prompt: 'do the work' }, 'ok').tool('Edit', { file_path: 'own.ts' }, 'ok').say('done');
+    b.human('next').say('ok');
+    const loaded = fromBuilder(b);
+    const agentCall = loaded.chain
+      .flatMap((e) => ((e.message as { content?: unknown })?.content as Array<{ type: string; name?: string; id?: string }> | undefined) ?? [])
+      .find((blk) => blk.type === 'tool_use' && blk.name === 'Agent');
+    const agentEdits = new Map([[agentCall?.id ?? '', ['sub/a.ts', 'sub/b.ts', 'sub/a.ts']]]);
+    const out = buildBrief(input(loaded, { agentEdits }));
+    expect(out.stations[0]?.files).toEqual(['sub/a.ts', 'sub/b.ts', 'own.ts']);
+    expect(out.stations[1]?.files).toEqual([]);
+    expect(out.files).toEqual([
+      { path: 'sub/a.ts', edits: 2, lastStation: 0 },
+      { path: 'sub/b.ts', edits: 1, lastStation: 0 },
+      { path: 'own.ts', edits: 1, lastStation: 0 },
+    ]);
+  });
+
   it('sidechain → tasks from the latest TodoWrite and agents counted', async () => {
     const b = await brief('sidechain');
     expect(b.tasks).toEqual([

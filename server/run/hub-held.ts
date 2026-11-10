@@ -6,7 +6,6 @@ import type { AgentDriver, CanvasToolDef, DriverSession } from './driver';
 export const IDLE_CLOSE_MS = 30 * 60_000;
 export const MAX_RUNNING = 12;
 export const INIT_TIMEOUT_MS = 30_000;
-export const FORK_INIT_WAIT_MS = 5_000;
 export const SHUTDOWN_MESSAGE = 'Atrium is shutting down.';
 export const CRASH_MESSAGE = 'Claude Code stopped unexpectedly.';
 export const DIAGNOSTIC_MESSAGE = 'The turn ended unexpectedly.';
@@ -32,9 +31,10 @@ export type HubOptions = {
   idleMs?: number;
   maxRunning?: number;
   initTimeoutMs?: number;
-  forkInitWaitMs?: number;
   registry?: () => Promise<LiveProc[]>;
   childPids?: () => Promise<Set<number>>;
+  /** Runs before a fork starts: carry over what Atrium keeps per session (its canvas). */
+  onFork?: (sourceId: string, forkId: string) => Promise<void>;
 };
 
 export type CreateInput = { cwd: string; prompt: string; model?: string; permissionMode?: PermissionMode };

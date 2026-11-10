@@ -1,6 +1,7 @@
 import { basename } from 'node:path';
 import { MAX_TAIL, type Brief, type SessionEntry, type Summary } from '../../shared/schema';
 import { collapseWhitespace, truncateWords } from '../../shared/text';
+import type { AgentEdits } from '../brief/agent-edits';
 import { buildBrief } from '../brief/digest';
 import { deriveAttention } from '../brief/attention';
 import { toolSummary } from '../brief/timeline';
@@ -35,6 +36,8 @@ export type EntryInput = {
   pinned: boolean;
   archived: boolean;
   now: number;
+  /** Files edited by subagents (only loaded for a session whose brief is being kept). */
+  agentEdits?: AgentEdits;
 };
 
 /** The unanswered trailing tool call of a chain, as the attention hint needs it. */
@@ -98,6 +101,7 @@ export function buildSession(input: EntryInput): Built | null {
     pending: input.pending,
     summary: input.summary,
     originAtrium: input.originAtrium,
+    ...(input.agentEdits !== undefined && { agentEdits: input.agentEdits }),
   });
   if (brief.stations.length === 0) return null;
   const tool = toolHintOf(chain);

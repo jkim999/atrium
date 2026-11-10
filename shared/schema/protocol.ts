@@ -81,6 +81,10 @@ export type CreateSessionBody = z.infer<typeof CreateSessionBodySchema>;
 export const SendMessageBodySchema = z.object({ text: z.string().min(1).max(100000) });
 export type SendMessageBody = z.infer<typeof SendMessageBodySchema>;
 
+/** A fork starts with its first message: Claude Code writes no transcript for a fork until then. */
+export const ForkBodySchema = SendMessageBodySchema;
+export type ForkBody = z.infer<typeof ForkBodySchema>;
+
 export const SeenBodySchema = z.object({ stationUuid: z.string().nullable() });
 export type SeenBody = z.infer<typeof SeenBodySchema>;
 

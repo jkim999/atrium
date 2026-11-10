@@ -75,9 +75,9 @@ describe('idle close covers sessions never sent to', () => {
     expect(closes).toBe(1);
   });
 
-  it('a fork that is never sent a message closes after idleMs', async () => {
+  it('a fork starts with its first message, and closes after idleMs once that turn is done', async () => {
     const h = makeHub({ idleMs: 80 });
-    const forkId = await h.fork(ids.plain);
+    const forkId = await h.fork(ids.plain, 'carry on from here');
     expect(h.has(forkId)).toBe(true);
     await until(() => !h.has(forkId), 3000);
   });

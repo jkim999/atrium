@@ -173,18 +173,25 @@ describe('interrupts, failures, continue and fork', () => {
 
   it('fork returns a different id that becomes a session of its own', async () => {
     s = await startRunServer();
-    const res = await s.api(`/api/sessions/${s.ids.plain}/fork`, { body: {} });
+    const before = (await entryOf(s.ids.plain)).stationCount as number;
+    const res = await s.api(`/api/sessions/${s.ids.plain}/fork`, { body: { text: 'try another way' } });
     const forkId = res.body.data.id;
     expect(forkId).not.toBe(s.ids.plain);
-    await until(async () => (await s.api(`/api/sessions/${forkId}`)).status === 200);
-    expect(await entryOf(forkId)).toMatchObject({ origin: 'atrium', live: 'atrium' });
+    // The fork exists from its first message on: the source's turns plus that one.
+    expect(res.body.data).toMatchObject({ origin: 'atrium', live: 'atrium', stationCount: before + 1 });
+    expect((await entryOf(s.ids.plain)).stationCount).toBe(before);
+  });
+
+  it('fork without a first message is refused: a fork has no transcript until it has a turn', async () => {
+    s = await startRunServer();
+    expect((await s.api(`/api/sessions/${s.ids.plain}/fork`, { body: {} })).status).toBe(400);
   });
 
   it('continue/fork of an unknown session -> 404; bad id -> 400', async () => {
     s = await startRunServer({ standard: false });
     const unknown = '99999999-9999-4999-8999-999999999999';
     expect((await s.api(`/api/sessions/${unknown}/continue`, { body: {} })).status).toBe(404);
-    expect((await s.api(`/api/sessions/${unknown}/fork`, { body: {} })).status).toBe(404);
+    expect((await s.api(`/api/sessions/${unknown}/fork`, { body: { text: 'go' } })).status).toBe(404);
     expect((await s.api('/api/sessions/nope/interrupt', { body: {} })).body.error.code).toBe('bad_id');
   });
 });

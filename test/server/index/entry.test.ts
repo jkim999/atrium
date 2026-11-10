@@ -54,7 +54,7 @@ describe('a turn cut off with a request unanswered', () => {
     expect(brief.stations.at(-1)?.outcome).toBe('interrupted');
     expect(entry.tail.at(-1)?.outcome).toBe('interrupted');
     expect(entry.running).toBeUndefined();
-    expect(entry).toMatchObject({ attention: 'quiet', standing: 'Cut off while waiting to run npm test', standingSource: 'label' });
+    expect(entry).toMatchObject({ attention: 'quiet', standing: 'Cut off while waiting to run `npm test`', standingSource: 'label' });
   });
 
   it('held by Atrium and busy: still running', () => {
