@@ -129,4 +129,5 @@ colour scheme.
 Desktop packaging; letting terminal sessions draw on the canvas (a stdio MCP bridge); git
 worktree management and a diff review queue; multi-machine sync; notifications outside the
 browser tab; editing files in Atrium; Codex or other agent backends; free-form drawing on
-the canvas; exporting visuals.
+the canvas; exporting visuals; selecting several nodes or a group on a diagram at once (to
+ask about a pair, or about everything in a region, the owner still names them in words).
