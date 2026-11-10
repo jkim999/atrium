@@ -1,8 +1,10 @@
 import { Plus } from 'lucide-react';
-import { type CSSProperties, useCallback, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { type SessionGroup, useGroupedSessions, useSessions } from '../state/sessions';
 import { Button } from '../ui/Button';
 import { Kbd } from '../ui/Kbd';
+import { PaletteTrigger } from '../ui/PaletteTrigger';
 import { Skeleton } from '../ui/Skeleton';
 import { EmptyNetwork } from './EmptyNetwork';
 import { Filters } from './Filters';
@@ -96,6 +98,11 @@ export function Network() {
   const order = groups.flatMap((group) => group.entries.map((entry) => entry.id));
   const current = activeId !== null && order.includes(activeId) ? activeId : (order[0] ?? null);
   const openNew = useCallback(() => setCreating(true), []);
+  // The command palette's "New session" arrives here as navigation state.
+  const intent = (useLocation().state as { newSession?: number } | null)?.newSession;
+  useEffect(() => {
+    if (intent !== undefined) setCreating(true);
+  }, [intent]);
   const closeNew = useCallback(() => {
     setCreating(false);
     newSlot.current?.querySelector('button')?.focus();
@@ -118,6 +125,9 @@ export function Network() {
         <h1 className="topbar__wordmark">Atrium</h1>
         <Filters projectRef={projectFilter} />
         {stale && <span className="topbar__stale" title="The server is unreachable; this is the last data received.">Stale</span>}
+        <div className="topbar__search">
+          <PaletteTrigger />
+        </div>
         {/* Button takes no ref, so the slot finds it when focus has to come back. */}
         <div className="topbar__new" ref={newSlot}>
           <Button

@@ -6,10 +6,12 @@
     <meta name="color-scheme" content="dark light" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Atrium</title>
+    <!-- Sets data-theme from the stored preference before anything paints. A file, not inline: the CSP is script-src 'self'. -->
+    <script src="/theme.js"></script>
     <!-- Paints the ground before the stylesheet arrives; mirrors --ground in tokens.css. -->
     <style>
       html { background: oklch(0.215 0.022 252); }
-      html[data-theme='light'] { background: oklch(0.975 0.006 85); }
+      html[data-theme='light'] { background: oklch(0.972 0.007 85); }
     </style>
   </head>
   <body>

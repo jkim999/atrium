@@ -40,8 +40,13 @@
   letter-spacing: 0.01em;
 }
 
-.topbar__new {
+.topbar__search {
   margin-left: auto;
+}
+
+.topbar__search .btn .kbd {
+  border-color: var(--rule);
+  color: var(--text-3);
 }
 
 .topbar__stale {

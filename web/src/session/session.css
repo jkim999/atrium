@@ -1,6 +1,6 @@
 /*
  * Session view. Grid areas:
- *   rail   — a 0-width slot on the far left, reserved for the session rail (set --rail-w to open it)
+ *   rail   — the session rail on the far left (Rail.tsx, rail.css); --rail-w is its width
  *   header — title block + this session's full line
  *   main   — conversation and composer
  *   panel  — Brief | Canvas
@@ -8,7 +8,7 @@
  * panel takes the main area and the conversation becomes a 380px column).
  */
 .ses {
-  --rail-w: 0px;
+  --rail-w: 44px;
   --conv-measure: 46rem;
 
   display: grid;

@@ -2,6 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
+import { Rail } from './Rail';
 
 export type SessionPendingProps = {
   /** From the index, when it already knows this session. */
@@ -31,6 +32,7 @@ export function SessionPending({ title, error, onRetry }: SessionPendingProps) {
   const loading = error === null;
   return (
     <div className="ses" data-panel={loading ? 'open' : 'collapsed'}>
+      <Rail />
       <div className="ses-head">
         <Link className="ses-head__home" to="/" aria-label="Back to the Network">
           <ArrowLeft size={16} aria-hidden="true" />

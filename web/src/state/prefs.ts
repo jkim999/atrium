@@ -8,10 +8,10 @@ export type ThemePref = 'dark' | 'light' | 'system';
 export type ResolvedTheme = 'dark' | 'light';
 
 export const PREFS_KEY = 'atrium.prefs';
-/** Dark until the light scheme is tuned (Task 12 flips this to 'system'). */
-export const DEFAULT_THEME: ThemePref = 'dark';
+/** Follow the system setting until the owner picks a scheme. `public/theme.js` mirrors this before first paint. */
+export const DEFAULT_THEME: ThemePref = 'system';
 
-const THEMES: readonly ThemePref[] = ['dark', 'light', 'system'];
+export const THEMES: readonly ThemePref[] = ['light', 'dark', 'system'];
 
 type PrefsState = {
   theme: ThemePref;

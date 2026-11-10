@@ -1,0 +1,117 @@
+/**
+ * What the command palette lists for a query: sessions (by title, project or a
+ * turn label already in memory), then actions. Pure; `Palette.tsx` renders it.
+ */
+import type { SessionEntry } from '@shared/schema';
+import type { ThemePref } from '../state/prefs';
+import type { KnownStations } from '../state/station-index';
+import { TIER, type TextMatch, matchText } from './palette-match';
+
+export type SessionHit = {
+  kind: 'session';
+  key: string;
+  entry: SessionEntry;
+  /** Set when the session was found by one of its turns. */
+  station?: { uuid: string; label: string };
+};
+
+export type ActionId = 'new-session' | 'theme-light' | 'theme-dark' | 'theme-system' | 'batch-runs' | 'network';
+export type ActionHit = { kind: 'action'; key: string; id: ActionId; label: string; current?: boolean };
+export type Hit = SessionHit | ActionHit;
+
+/** With nothing typed: every session that needs the owner, then recents up to this many rows. */
+export const EMPTY_QUERY_ROWS = 7;
+export const MAX_SESSION_ROWS = 12;
+/** A turn-label search asks the server about at most this many sessions, and only from this query length. */
+export const PEEK_LIMIT = 8;
+export const PEEK_MIN_QUERY = 3;
+
+const FIELD = { title: 2, project: 1, station: 0 } as const;
+type Ranked = { hit: SessionHit; match: TextMatch; field: number; order: number };
+
+function best(a: Ranked | null, b: Ranked | null): Ranked | null {
+  if (!a || !b) return a ?? b;
+  return compare(a, b) <= 0 ? a : b;
+}
+
+/** Tier, then where it matched (title, project, turn), then contiguity, then the order given (attention, recency). */
+function compare(a: Ranked, b: Ranked): number {
+  return b.match.tier - a.match.tier
+    || b.field - a.field
+    || (a.match.tier === TIER.subsequence ? b.match.score - a.match.score : 0)
+    || a.order - b.order;
+}
+
+function rankEntry(query: string, entry: SessionEntry, order: number, known?: KnownStations): Ranked | null {
+  const plain: SessionHit = { kind: 'session', key: entry.id, entry };
+  const on = (text: string, field: number, hit: SessionHit): Ranked | null => {
+    const match = matchText(query, text);
+    return match ? { hit, match, field, order } : null;
+  };
+  let found = best(on(entry.title, FIELD.title, plain), on(entry.project, FIELD.project, plain));
+  for (const station of known?.labels ?? []) {
+    found = best(found, on(station.label, FIELD.station, { ...plain, station }));
+  }
+  return found;
+}
+
+/** `ordered` is the index in attention order, most recent first within a group. */
+export function sessionHits(
+  query: string,
+  ordered: readonly SessionEntry[],
+  known: Record<string, KnownStations>,
+): SessionHit[] {
+  if (query.trim() === '') {
+    const needsYou = ordered.filter((entry) => entry.attention === 'needs_you');
+    const recents = ordered
+      .filter((entry) => entry.attention !== 'needs_you')
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, Math.max(0, EMPTY_QUERY_ROWS - needsYou.length));
+    return [...needsYou, ...recents].map((entry) => ({ kind: 'session', key: entry.id, entry }));
+  }
+  return ordered
+    .map((entry, order) => rankEntry(query, entry, order, known[entry.id]))
+    .filter((ranked): ranked is Ranked => ranked !== null)
+    .sort(compare)
+    .slice(0, MAX_SESSION_ROWS)
+    .map((ranked) => ranked.hit);
+}
+
+/**
+ * Which sessions to peek at for turn labels: none while the query is short or
+ * some title already matches; otherwise project matches first, then the top of
+ * the index, `PEEK_LIMIT` in all.
+ */
+export function sessionsToPeek(query: string, ordered: readonly SessionEntry[]): SessionEntry[] {
+  if (query.trim().length < PEEK_MIN_QUERY) return [];
+  if (ordered.some((entry) => matchText(query, entry.title))) return [];
+  const byProject = ordered.filter((entry) => matchText(query, entry.project));
+  const rest = ordered.filter((entry) => !byProject.includes(entry));
+  return [...byProject, ...rest].slice(0, PEEK_LIMIT);
+}
+
+export type ActionContext = { theme: ThemePref; batchRuns: boolean };
+
+function allActions({ theme, batchRuns }: ActionContext): ActionHit[] {
+  const themed = (pref: ThemePref): ActionHit => ({
+    kind: 'action', key: `theme-${pref}`, id: `theme-${pref}`, label: `Theme: ${pref}`, current: theme === pref,
+  });
+  return [
+    { kind: 'action', key: 'new-session', id: 'new-session', label: 'New session' },
+    themed('light'),
+    themed('dark'),
+    themed('system'),
+    { kind: 'action', key: 'batch-runs', id: 'batch-runs', label: batchRuns ? 'Hide batch runs' : 'Show batch runs' },
+    { kind: 'action', key: 'network', id: 'network', label: 'Go to Network' },
+  ];
+}
+
+export function actionHits(query: string, context: ActionContext): ActionHit[] {
+  const actions = allActions(context);
+  if (query.trim() === '') return actions;
+  return actions
+    .map((hit, order) => ({ hit, match: matchText(query, hit.label), order }))
+    .filter((ranked): ranked is { hit: ActionHit; match: TextMatch; order: number } => ranked.match !== null)
+    .sort((a, b) => b.match.tier - a.match.tier || a.order - b.order)
+    .map((ranked) => ranked.hit);
+}

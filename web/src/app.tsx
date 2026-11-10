@@ -7,6 +7,7 @@ import { SessionView } from './session';
 import { retryLive, startLive } from './state/live';
 import { useSessions } from './state/sessions';
 import { Banner } from './ui/Banner';
+import { Palette } from './ui/Palette';
 
 /* Registered in development only; the import is dropped from production builds. */
 const DevKit: ComponentType | null = import.meta.env.DEV ? lazy(() => import('./dev/Kit')) : null;
@@ -80,6 +81,7 @@ export function Shell() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
+      <Palette />
     </div>
   );
 }

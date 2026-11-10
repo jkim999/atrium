@@ -10,6 +10,7 @@ import { Cards } from './Cards';
 import { Composer } from './Composer';
 import { Conversation, type ConversationHandle } from './Conversation';
 import { Header } from './Header';
+import { Rail } from './Rail';
 import { SessionMissing, SessionPending } from './SessionStates';
 import { SidePanel } from './SidePanel';
 import { useCanvasArrivals } from './canvas-arrivals';
@@ -154,6 +155,7 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
 
   return (
     <div className="ses" data-panel={mode} style={{ '--panel-w': `${panel.width}px` } as CSSProperties}>
+      <Rail />
       <Header
         entry={entry}
         brief={brief}
