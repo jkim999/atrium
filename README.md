@@ -104,6 +104,26 @@ result after an interrupt). The hub now handles each and the fake driver models 
 is verified on the fake driver only. The coordinator will update this section after the
 full live check of the integrated product.
 
+### Verified against the real Claude Agent SDK (2026-11-10)
+
+Checked by hand on this machine with real sessions in a scratch directory, in
+addition to the automated suites (which use the fake driver only):
+
+- Starting a session from the browser; resuming one; the sent message's id is the
+  transcript's station id; live item ids equal the ids derived from the transcript.
+- Streaming text; tool calls and results; the session title Claude Code generates.
+- Canvas tools available on the first turn and auto-allowed; a diagram, a plan and
+  an options visual drawn by Claude render; the Canvas opens when a visual arrives.
+- A Bash permission request reaches the card and is answered; an `AskUserQuestion`
+  is shown with its options, answered, and recorded in the conversation.
+- Interrupting a running command; sending another message afterwards.
+- Reading the real `~/.claude`: 290 sessions indexed, live sessions detected,
+  recaps shown; index memory about 195 MB with the start script's Node flag.
+
+Not exercised live: fork, "always allow", editing a diagram and sending the edits
+to a real model, selecting a node and asking about it, long-running sessions over
+hours, and summaries on real sessions.
+
 ## Not yet verified
 
 Against the real SDK, as built (the live check list from the runner task):

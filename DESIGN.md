@@ -1,0 +1,125 @@
+# Design
+
+Recorded from the built interface on 2026-11-10. Product truth is in `PRODUCT.md`;
+this file describes how Atrium looks and moves, and the rules new work must keep.
+
+## The world: a transit diagram
+
+A session is a **line**. Each turn is a **station**. Stations are spaced by order,
+not by clock time. The stretch the owner has not seen is drawn in amber, behind a
+small notch that marks where they left. The same notation carries onto the canvas:
+plates for things, constant-weight lines with right-angle bends for relations.
+
+Mode: Operate. Scene: one person at a desk beside an editor and terminals, glancing
+over to see which session needs them. Dark is the natural ground for that scene;
+light is the same world in daylight and follows the system setting.
+
+## Colour
+
+Strategy: Restrained. Colour is reserved for meaning; chrome is neutral.
+
+| Role | Token | Dark | Light |
+|---|---|---|---|
+| Page ground | `--ground` | `oklch(0.215 0.022 252)` | `oklch(0.972 0.007 85)` |
+| Panels | `--ground-2` | `oklch(0.245 0.022 252)` | `oklch(0.953 0.008 85)` |
+| Hover, raised | `--ground-3` | `oklch(0.285 0.024 252)` | `oklch(0.928 0.009 85)` |
+| Hairline | `--rule` | `oklch(0.33 0.02 252)` | `oklch(0.885 0.01 250)` |
+| Control border | `--rule-strong` | `oklch(0.45 0.022 252)` | `oklch(0.7 0.018 252)` |
+| Text | `--text` / `-2` / `-3` | `0.95` / `0.78` / `0.66` lightness | `0.27` / `0.42` / `0.51` |
+| **Yours** | `--amber` | `oklch(0.82 0.15 80)` | `oklch(0.555 0.13 58)` |
+| Working | `--cobalt` | `oklch(0.7 0.14 255)` | `oklch(0.5 0.17 258)` |
+| Ready, done | `--green` | `oklch(0.76 0.15 152)` | `oklch(0.5 0.13 152)` |
+| Failed | `--scarlet` | `oklch(0.67 0.2 27)` | `oklch(0.53 0.2 27)` |
+| Quiet | `--grey` | `oklch(0.68 0.012 250)` | `oklch(0.53 0.014 250)` |
+| Focus ring | `--focus` | `oklch(0.88 0.07 225)` | `oklch(0.46 0.095 235)` |
+
+Rules:
+
+- **Amber means "yours".** The unseen stretch of a line, a needs-you state, the one
+  primary action on a surface, a selection on the canvas, a change Claude made that
+  the owner has not acknowledged. Never decoration; never two primary buttons side
+  by side.
+- State inks appear only on lines and state marks, and state is never carried by
+  colour alone: every state also has a shape (ring, cross, pulsing disc, disc, tick).
+- No raw colour literals outside `web/src/styles/tokens.css`. Contrast thresholds are
+  asserted in `tokens.test.tsx` for both schemes.
+- No glows, no gradients on chrome, one soft elevation (`--shadow-pop`) for popovers
+  only.
+
+## Type
+
+One family: **Overpass** (variable) for everything, **Overpass Mono** for code,
+paths, ids, counts and times. Fixed rem scale: 11, 12, 14 (body), 16, 20, 24 px.
+Weights 400, 550, 700. Station labels are one fixed size everywhere. Prose is capped
+at 72 characters.
+
+## Layout and chrome
+
+- Hairline rules, not boxed cards. A row is separated from its neighbours by a rule
+  and lifts to `--ground-2` on hover or focus.
+- Radius 4 px (8 px for popovers). Spacing steps 4, 8, 12, 16, 24, 32, 48, 64 px.
+- Controls are 24 or 32 px high and look like standard controls.
+- Every session carries a **title block** (title; project · branch · model · turns;
+  state and standing sentence) and every visual shows its **revision** and who made
+  it. Nothing changes without the revision moving.
+- Density is welcome. Empty states teach the surface; loading uses skeletons.
+
+## The Line
+
+`web/src/network/Line.tsx`. One SVG, stroke `--line-w` (2 px), round caps.
+
+| Glyph | Meaning |
+|---|---|
+| Filled disc | Turn finished |
+| Ring, breathing | Turn running (with elapsed time and tool count beside it) |
+| Large ring with a dot | The owner was or is needed here |
+| Disc with a cross | Turn ended in an error |
+| Half-filled disc | Turn interrupted |
+| Square tick | Slash command |
+| Diamond | Canvas action |
+| Bar cap with `+n` | Older turns not drawn |
+| Vertical notch | Where the owner left; everything after it is amber |
+
+In a row the line shows the last twelve stations and never scrolls. In a session's
+header it shows every station with a label under each and scrolls horizontally.
+
+## Surfaces
+
+- **Network** (home): rows grouped by attention — Needs you, Stopped, Working, Ready
+  for you, Quiet. Title block left, line centre, standing sentence right. Sentences
+  taken from a recap or a model summary are tagged as such with their age.
+- **Session**: header with the full line; conversation with a divider per station;
+  composer; a side panel with **Brief** (since you left, summary or recap, goal,
+  tasks, files) and **Canvas**; a slim rail of every other session as a state mark.
+- **Canvas**: a tab per visual. Diagram plates differ by shape, not colour (store:
+  doubled bottom rule; external: dashed border; actor: pill; queue: notched edge;
+  note: borderless). Edges are orthogonal with labels on ground-coloured chips. The
+  layout turns to whichever direction shows the whole diagram in the space it has.
+  Plan, options, sequence and table are plain DOM in the same rules-and-plates
+  grammar.
+
+## Motion
+
+Motion explains a state change and gets out of the way. Implemented with CSS
+transitions, one-shot keyframes and the Web Animations API; no page-load
+choreography; nothing animates on high-frequency keys; hover is colour only.
+
+| Moment | What happens | Time |
+|---|---|---|
+| Caught up | The notch travels to the end of the line and the amber behind it wipes to the seen colour | 260–380 ms |
+| New station | The segment draws out, then the glyph resolves | 280 ms |
+| Row changes group | Rows glide to their new places; a row entering Needs you gets one amber underline | 260 ms |
+| Claude revises a diagram | Plates glide, new ones fade in, removed ones fade out | 260 ms |
+| Card arrives / is answered | Rises 6 px in; collapses to a one-line record | 220 ms |
+| Popover | Scales from 0.97 at its anchor; closes faster than it opens | 150 / 100 ms |
+| Press | `scale(0.97)` | 100 ms |
+
+Easings: `--ease-out` `cubic-bezier(.23,1,.32,1)` for entrances, `--ease-glide`
+`cubic-bezier(.32,.72,0,1)` for things that travel. Under `prefers-reduced-motion`
+every transition is an opacity change of at most 150 ms or nothing. The command
+palette does not animate.
+
+## Keyboard
+
+Single-key shortcuts never fire while a text field or dialog has focus. A card
+that needs an answer never takes focus from a field the owner is typing in.
