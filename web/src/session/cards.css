@@ -90,7 +90,6 @@
   flex: 1;
   gap: var(--s-2);
   min-width: min(100%, 260px);
-  padding-left: var(--s-3);
 }
 
 .ses-card__deny .ses-field {

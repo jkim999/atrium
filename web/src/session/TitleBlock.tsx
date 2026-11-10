@@ -3,6 +3,7 @@ import { Pencil } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useRef } from 'react';
 import { IconButton } from '../ui/IconButton';
 import { StateMark, attentionLabel } from '../ui/StateMark';
+import { withCode } from '../ui/with-code';
 import { ago, plural } from './format';
 import { withoutRawCanvas } from './items/canvas-message';
 
@@ -94,7 +95,7 @@ export function TitleBlock({ entry, renaming, onRenaming, onRename, error, now }
         <StateMark attention={entry.attention} size="sm" decorative />
         <span className="ses-title-block__state" data-attention={entry.attention}>{attentionLabel(entry.attention)}</span>
         {tag && <span className="ses-title-block__tag">{`${tag}${age}`}</span>}
-        <span className="truncate">{standing}</span>
+        <span className="truncate">{withCode(standing)}</span>
       </p>
     </div>
   );

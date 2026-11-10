@@ -1,7 +1,8 @@
 import type { SessionEntry, StandingSource } from '@shared/schema';
 import { Pin, SquareTerminal } from 'lucide-react';
-import { type ReactNode, memo, useCallback, useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { withCode } from '../ui/with-code';
 import { Line } from './Line';
 import { Age } from './age';
 import { useStationDetails } from './station-details';
@@ -13,11 +14,6 @@ const TAG_TITLES: Record<string, string> = {
   summary: 'From a model-written summary',
   inferred: 'Inferred from the last reply; the session did not ask through a prompt',
 };
-
-/** Standing sentences quote commands in backticks ("Wants to run `…`"); set those as code. */
-export function withCode(text: string): ReactNode[] {
-  return text.split('`').map((part, i) => (i % 2 === 1 && part !== '' ? <code key={i}>{part}</code> : part));
-}
 
 export type SessionRowProps = {
   entry: SessionEntry;

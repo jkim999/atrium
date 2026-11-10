@@ -149,6 +149,13 @@ pre {
   border-radius: var(--radius);
 }
 
+/* A text field already has a frame: the ring replaces its border instead of drawing a second box round it. */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline-offset: -1px;
+}
+
 /* Utilities shared by every surface. */
 .mono {
   font-family: var(--mono);

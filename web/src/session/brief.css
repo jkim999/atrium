@@ -333,6 +333,23 @@
   align-items: flex-start;
 }
 
+/* A request Atrium holds is said as loudly as a question: it is the first thing the owner must read. */
+.ses-brief__request {
+  max-width: 60ch;
+  color: var(--text);
+  font-size: var(--fs-lg);
+}
+
+/* Commands quoted in a standing sentence, set as on the Network. */
+.ses-brief__waiting code,
+.ses-title-block__standing code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--ground-3);
+  color: var(--text);
+  font-size: 0.9286em;
+}
+
 .ses-brief-ask {
   display: flex;
   flex-direction: column;

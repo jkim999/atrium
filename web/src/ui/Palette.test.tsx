@@ -9,6 +9,7 @@ import { resetStationIndexForTests, useStationIndex } from '../state/station-ind
 import { makeEntry } from '../test-fixtures';
 import { Palette } from './Palette';
 import { PaletteTrigger } from './PaletteTrigger';
+import { actionHits } from './palette-items';
 import { usePalette } from './palette-store';
 
 function Where() {
@@ -68,8 +69,14 @@ describe('Palette', () => {
       rate.title, ledger.title, forecast.title, docs.title,
     ]);
     expect(names.slice(4)).toEqual([
-      'New session', 'Theme: light', 'Theme: dark', 'Theme: system, current', 'Show batch runs', 'Go to Network',
+      'New session', 'Theme: light', 'Theme: dark', 'Theme: system, current', 'Show batch runs',
     ]);
+  });
+
+  it('offers the way to the Network only away from it', () => {
+    const labels = (onNetwork: boolean) => actionHits('', { theme: 'system', batchRuns: false, onNetwork }).map((hit) => hit.label);
+    expect(labels(true)).not.toContain('Go to Network');
+    expect(labels(false)).toContain('Go to Network');
   });
 
   it('finds a session from a non-contiguous query and Enter opens it', async () => {

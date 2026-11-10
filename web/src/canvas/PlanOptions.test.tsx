@@ -187,9 +187,9 @@ describe('OptionsView', () => {
     await waitFor(() => expect(option('redis')).toHaveAttribute('data-state', 'chosen'));
   });
 
-  it('only the recommended option carries the primary Choose', () => {
+  it("a recommendation is Claude's, so its Choose is not amber either", () => {
     show(optionsVisual());
-    expect(screen.getByRole('button', { name: 'Choose Redis' })).toHaveAttribute('data-variant', 'primary');
+    expect(screen.getByRole('button', { name: 'Choose Redis' })).toHaveAttribute('data-variant', 'outline');
     expect(screen.getByRole('button', { name: 'Choose Postgres' })).toHaveAttribute('data-variant', 'outline');
   });
 

@@ -9,7 +9,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent,
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { usePrefs } from '../state/prefs';
 import { groupEntries, useSessions } from '../state/sessions';
 import { useStationIndex } from '../state/station-index';
@@ -160,6 +160,7 @@ function useHits(query: string): Hit[] {
   const known = useStationIndex((state) => state.known);
   const theme = usePrefs((state) => state.theme);
   const batchRuns = useSessions((state) => state.filters.programmatic);
+  const onNetwork = useLocation().pathname === '/';
 
   useEffect(() => {
     const wanted = sessionsToPeek(query, ordered);
@@ -169,8 +170,8 @@ function useHits(query: string): Hit[] {
   }, [query, ordered]);
 
   return useMemo(
-    () => [...sessionHits(query, ordered, known), ...actionHits(query, { theme, batchRuns })],
-    [query, ordered, known, theme, batchRuns],
+    () => [...sessionHits(query, ordered, known), ...actionHits(query, { theme, batchRuns, onNetwork })],
+    [query, ordered, known, theme, batchRuns, onNetwork],
   );
 }
 

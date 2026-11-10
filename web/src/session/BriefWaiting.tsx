@@ -1,5 +1,6 @@
 import type { Brief, PermissionDecision, PermissionRequest, SessionEntry, TimelineItem } from '@shared/schema';
 import { Button } from '../ui/Button';
+import { withCode } from '../ui/with-code';
 import { QuestionCard } from './QuestionCard';
 import { type Asked, questionsOf } from './question';
 
@@ -60,13 +61,14 @@ export function BriefWaiting({ entry, brief, asked: call, open, onDecide, onGoTo
   if (open.length > 0) {
     return (
       <div className="ses-brief__waiting ses-brief__waiting--here">
-        <p>{`Waiting on you: ${brief.pending.text}`}</p>
+        <p className="ses-brief-ask__where">Waiting on you</p>
+        <p className="ses-brief__request">{withCode(brief.pending.text)}</p>
         <Button size="sm" onClick={onGoToCard}>Go to the request</Button>
       </div>
     );
   }
   const asked = brief.pending.kind === 'question' ? questionsOf(call?.input) : [];
-  if (asked.length === 0) return <p className="ses-brief__waiting">{`${whereWaiting(entry)}: ${brief.pending.text}`}</p>;
+  if (asked.length === 0) return <p className="ses-brief__waiting">{whereWaiting(entry)}: {withCode(brief.pending.text)}</p>;
   return (
     <section className="ses-brief-ask" aria-label="Claude's question">
       <p className="ses-brief-ask__where">{whereWaiting(entry)}</p>

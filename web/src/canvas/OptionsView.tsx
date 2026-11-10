@@ -62,9 +62,9 @@ function ChooseRow({ option, onChoose }: Pick<OptionColumnProps, 'option' | 'onC
         />
       )}
       <div className="option__buttons">
-        {/* Amber marks the one action that is the owner's to take: the recommended option, or none. */}
+        {/* Never amber: a recommendation is Claude's, and amber is the owner's. The star says it; the chosen option earns the amber. */}
         <Button
-          variant={option.recommended ? 'primary' : 'outline'} size="sm" loading={sending}
+          variant="outline" size="sm" loading={sending}
           onClick={() => void choose()} aria-label={`Choose ${option.title}`}
         >
           Choose

@@ -90,9 +90,9 @@ export function sessionsToPeek(query: string, ordered: readonly SessionEntry[]):
   return [...byProject, ...rest].slice(0, PEEK_LIMIT);
 }
 
-export type ActionContext = { theme: ThemePref; batchRuns: boolean };
+export type ActionContext = { theme: ThemePref; batchRuns: boolean; /** Already on the Network: going there is not offered. */ onNetwork?: boolean };
 
-function allActions({ theme, batchRuns }: ActionContext): ActionHit[] {
+function allActions({ theme, batchRuns, onNetwork }: ActionContext): ActionHit[] {
   const themed = (pref: ThemePref): ActionHit => ({
     kind: 'action', key: `theme-${pref}`, id: `theme-${pref}`, label: `Theme: ${pref}`, current: theme === pref,
   });
@@ -102,7 +102,7 @@ function allActions({ theme, batchRuns }: ActionContext): ActionHit[] {
     themed('dark'),
     themed('system'),
     { kind: 'action', key: 'batch-runs', id: 'batch-runs', label: batchRuns ? 'Hide batch runs' : 'Show batch runs' },
-    { kind: 'action', key: 'network', id: 'network', label: 'Go to Network' },
+    ...(onNetwork ? [] : [{ kind: 'action', key: 'network', id: 'network', label: 'Go to Network' } as const]),
   ];
 }
 

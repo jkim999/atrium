@@ -62,12 +62,15 @@ function Resizer({ panel }: { panel: PanelState }) {
 const GLIDE_ID = 'panel-glide';
 
 /**
- * The panel's edge travels when the panel is shown, takes or returns the main
- * area, or changes width with its tab (the Canvas is wider than the Brief) —
- * for instance when a drawing arrives and the Canvas is brought forward. The
- * grid has already changed; the panel is drawn from where its edge was and
- * glides to where it is, as one transform. Hiding it is immediate, a drag of
- * the resizer is never smoothed, and a shortcut (\, b, c) answers at once.
+ * The panel's edge travels when the panel is shown or grows: it takes the main
+ * area, or widens with its tab (the Canvas is wider than the Brief) — for
+ * instance when a drawing arrives and the Canvas is brought forward. The grid
+ * has already changed; the panel is drawn from where its edge was and glides
+ * to where it is, as one transform. Giving space back is immediate, like
+ * hiding: the panel is already its narrower self, so drawing it from the old
+ * edge would leave it detached from the window's edge with bare ground beside
+ * it. A drag of the resizer is never smoothed, and a shortcut (\, b, c)
+ * answers at once.
  */
 function usePanelGlide(ref: RefObject<HTMLElement | null>, arrangement: string, hidden: boolean): void {
   const last = useRef<{ arrangement: string; left: number | null }>({ arrangement, left: null });
@@ -83,7 +86,7 @@ function usePanelGlide(ref: RefObject<HTMLElement | null>, arrangement: string, 
     if (left === null || keyboardInitiated()) return;
     // From hidden it comes in from the edge of the window by its own width.
     const from = was.left === null ? el.offsetWidth : was.left + carried - left;
-    if (Math.abs(from) < 1) return;
+    if (from < 1) return; // growing or appearing only
     play(el, [{ transform: `translateX(${from}px)` }, { transform: 'none' }], {
       id: GLIDE_ID, duration: DUR.base, easing: EASE_GLIDE,
     });

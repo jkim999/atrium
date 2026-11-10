@@ -32,11 +32,12 @@ type TitleStripProps = {
   edit?: { on: boolean; toggle: () => void };
 };
 
-/** Title, kind, revision and who made the latest revision: nothing changes without the revision moving. */
+/** Kind, revision and who made the latest revision: nothing changes without the revision moving. */
 function TitleStrip({ visual, onAsk, edit }: TitleStripProps) {
   return (
     <header className="title-strip">
-      <h2 className="title-strip__title truncate" title={visual.title}>{visual.title}</h2>
+      {/* The selected tab directly above already shows the title; here it is kept for the outline only. */}
+      <h2 className="visually-hidden">{visual.title}</h2>
       <p className="title-strip__meta">
         <span>{VISUAL_KIND[visual.kind].label}</span>
         <span className="num" data-revision={visual.revision}>revision {visual.revision}</span>

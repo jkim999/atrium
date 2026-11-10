@@ -38,7 +38,7 @@ Rules:
 - **Amber means "yours".** The unseen stretch of a line, a needs-you state, the one
   primary action on a surface, a selection on the canvas, a change Claude made that
   the owner has not acknowledged. Never decoration; never two primary buttons side
-  by side.
+  by side. Claude's recommendation is marked with a star, not with amber.
 - State inks appear only on lines and state marks, and state is never carried by
   colour alone: every state also has a shape (ring, cross, pulsing disc, disc, tick).
 - No raw colour literals outside `web/src/styles/tokens.css`. Contrast thresholds are
@@ -71,7 +71,7 @@ at 72 characters.
 | Glyph | Meaning |
 |---|---|
 | Filled disc | Turn finished |
-| Ring, breathing | Turn running (with elapsed time and tool count beside it) |
+| Ring | Turn running (with elapsed time and tool count beside it) |
 | Large ring with a dot | The owner was or is needed here |
 | Disc with a cross | Turn ended in an error |
 | Half-filled disc | Turn interrupted |
@@ -106,12 +106,13 @@ choreography; nothing animates on high-frequency keys; hover is colour only.
 
 | Moment | What happens | Time |
 |---|---|---|
-| Caught up | The notch travels to the end of the line and the amber behind it wipes to the seen colour | 260–380 ms |
+| Caught up | The notch travels to the end of the line and the amber behind it wipes to the seen colour | 180–300 ms |
 | New station | The segment draws out, then the glyph resolves | 280 ms |
 | Row changes group | Rows glide to their new places; a row entering Needs you gets one amber underline | 260 ms |
 | Claude revises a diagram | Plates glide, new ones fade in, removed ones fade out | 260 ms |
 | Card arrives / is answered | Rises 6 px in; collapses to a one-line record | 220 ms |
 | Popover | Scales from 0.97 at its anchor; closes faster than it opens | 150 / 100 ms |
+| Side panel | Glides from the window's edge when shown or widened; narrowing and hiding are immediate | 220 ms |
 | Press | `scale(0.97)` | 100 ms |
 
 Easings: `--ease-out` `cubic-bezier(.23,1,.32,1)` for entrances, `--ease-glide`

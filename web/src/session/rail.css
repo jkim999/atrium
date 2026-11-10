@@ -100,16 +100,16 @@
   position: absolute;
   top: 1px;
   right: 0;
-  min-width: 14px;
-  height: 14px;
+  min-width: 15px;
+  height: 15px;
   padding: 0 3px;
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--amber);
   box-shadow: 0 0 0 2px var(--ground-2);
   color: var(--amber-ink);
-  font-size: 0.625rem;
+  font-size: var(--fs-xs);
   font-weight: var(--fw-strong);
-  line-height: 14px;
+  line-height: 15px;
   text-align: center;
 }
 
@@ -126,7 +126,7 @@
   max-width: 320px;
   padding: var(--s-2) var(--s-3);
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--ground-2);
   box-shadow: var(--shadow-pop);
   font-size: var(--fs-sm);
