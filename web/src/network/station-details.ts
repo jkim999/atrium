@@ -1,7 +1,8 @@
 /**
  * Station details for a row's hover tip. The index carries only marks, so the
  * label, prompt and activity come from the session's brief, fetched the first
- * time a row's line is pointed at and kept until the session changes.
+ * time a row's line is pointed at and kept until the session changes. Uses
+ * `GET /sessions/:id/stations`, which, unlike the detail, never starts a summary.
  */
 import { type SessionEntry, type Station, StationSchema } from '@shared/schema';
 import { useEffect, useState } from 'react';
@@ -11,14 +12,9 @@ type Cached = { updatedAt: number; stations: Promise<Station[]> };
 
 let cache = new Map<string, Cached>();
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
+/** A peek: unlike opening the session, it does not request a summary or watch the brief. */
 async function fetchStations(id: string): Promise<Station[]> {
-  const detail = await api.get<unknown>(`/sessions/${id}`);
-  const brief = isRecord(detail) ? detail.brief : undefined;
-  const parsed = StationSchema.array().safeParse(isRecord(brief) ? brief.stations : undefined);
+  const parsed = StationSchema.array().safeParse(await api.get<unknown>(`/sessions/${id}/stations`));
   if (!parsed.success) throw new Error('The session detail carried no readable stations.');
   return parsed.data;
 }

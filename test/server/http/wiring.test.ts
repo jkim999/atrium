@@ -67,7 +67,7 @@ describe('wiring in startServer', () => {
   it('a new session is navigable as soon as POST /sessions answers', async () => {
     s = await startRunServer({ standard: false });
     const res = await s.api('/api/sessions', { body: { cwd: s.cwd, prompt: 'hello there' } });
-    expect(res.body.data).toMatchObject({ origin: 'atrium', live: 'atrium', title: 'hello there' });
+    expect(res.body.data).toMatchObject({ origin: 'atrium', live: 'atrium', title: 'hello there', unseenStations: 0 });
     const d = await s.api(`/api/sessions/${res.body.data.id}`);
     expect(d.status).toBe(200);
     expect(d.body.data.entry.id).toBe(res.body.data.id);
@@ -159,5 +159,19 @@ describe('wiring in startServer', () => {
     const id = s.ids.plain;
     await detail(id);
     await until(async () => (await detail(id)).brief.summary !== null, 5000);
+  });
+});
+
+describe('station peek for row tips', () => {
+  it('GET stations returns the brief stations without requesting a summary', async () => {
+    s = await startRunServer();
+    const id = s.ids.plain;
+    const got = await subscribed(id);
+    const res = await s.api(`/api/sessions/${id}/stations`);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(3);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(got.some((m) => m.type === 'summary.ready')).toBe(false);
+    expect((await s.api('/api/sessions/nope/stations')).status).toBe(400);
   });
 });

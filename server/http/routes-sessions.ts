@@ -68,6 +68,14 @@ export function registerSessionRoutes(app: Hono, deps: AppDeps): void {
     return ok(c, detail);
   });
 
+  // Station details for the Network's hover tips: a peek, so no brief watch and no auto-summary.
+  app.get('/api/sessions/:id/stations', async (c) => {
+    const id = sessionIdParam(c.req.param('id'));
+    const found = await index.detail(id);
+    if (found === null) throw notFound();
+    return ok(c, found.brief.stations);
+  });
+
   app.get('/api/sessions/:id/timeline', async (c) => {
     const id = sessionIdParam(c.req.param('id'));
     const limit = LimitSchema.default(TIMELINE_DEFAULT_LIMIT).parse(c.req.query('limit'));

@@ -236,11 +236,11 @@ describe('Network', () => {
       activity: { edits: 1, reads: 0, commands: 0, searches: 0, agents: 0, errors: 0 },
       toolCalls: 1, files: [], replyExcerpt: '',
     }));
-    get.mockImplementation(async (path: string) => (path === `/sessions/${entry.id}` ? { brief: { stations } } : []));
+    get.mockImplementation(async (path: string) => (path === `/sessions/${entry.id}/stations` ? stations : []));
     show([entry]);
     await userEvent.hover(screen.getByRole('button', { name: 'Turn 2, done' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Turn 2: Label 1, done' })).toBeTruthy());
     await userEvent.hover(screen.getByRole('button', { name: 'Turn 1: Label 0, done' }));
-    expect(get.mock.calls.filter(([path]) => path === `/sessions/${entry.id}`)).toHaveLength(1);
+    expect(get.mock.calls.filter(([path]) => path === `/sessions/${entry.id}/stations`)).toHaveLength(1);
   });
 });
