@@ -15,5 +15,5 @@
     "types": ["node"],
     "paths": { "@shared/*": ["./shared/*"] }
   },
-  "include": ["shared", "server", "web/src", "test", "e2e", "*.ts"]
+  "include": ["shared", "server", "web/src", "test", "e2e", "scripts", "*.ts"]
 }

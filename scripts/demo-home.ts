@@ -1,0 +1,143 @@
+/**
+ * A synthetic Claude home (and Atrium home) for `npm run demo` and the end-to-end tests:
+ * the standard fixture sessions plus four richer invented ones that make the Network look
+ * like a working day. Everything here is invented; nothing comes from a real transcript.
+ *
+ *   tsx scripts/demo-home.ts            -> creates a temp root, prints its path
+ *   tsx scripts/demo-home.ts <root>     -> writes into <root> (created if missing)
+ *
+ * The root holds `claude/` (use as ATRIUM_CLAUDE_HOME) and `atrium/` (use as ATRIUM_HOME).
+ */
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { transcript, type TranscriptBuilder } from '../test/fixtures/builder';
+import { standardHome } from '../test/fixtures/homes';
+
+export const DEMO_IDS = {
+  question: 'd0000001-0000-4000-8000-00000000000a',
+  failed: 'd0000002-0000-4000-8000-00000000000b',
+  unseen: 'd0000003-0000-4000-8000-00000000000c',
+  quiet: 'd0000004-0000-4000-8000-00000000000d',
+} as const;
+
+export const DEMO_TITLES = {
+  question: 'Rate limits for the public API',
+  failed: 'Nightly ledger import',
+  unseen: 'Rework the docs navigation',
+  quiet: 'Tune the forecast model features',
+} as const;
+
+const MINUTE = 60_000;
+const ago = (minutes: number, now: number): string => new Date(now - minutes * MINUTE).toISOString();
+const edit = (b: TranscriptBuilder, file: string): TranscriptBuilder =>
+  b.tool('Edit', { file_path: file, old_string: 'before', new_string: 'after' }, `Updated ${file}`);
+
+function question(now: number): TranscriptBuilder {
+  const b = transcript({ cwd: '/home/dev/harbor-api', branch: 'rate-limits', start: ago(25, now) }).customTitle(DEMO_TITLES.question);
+  b.human('Add rate limiting to the public endpoints').say('Looking at how requests reach the handlers.');
+  b.tool('Read', { file_path: 'src/server/routes.ts' }, 'route table').tool('Grep', { pattern: 'router.use' }, '3 matches');
+  b.say('The middleware chain is in one place, so a limiter can sit in front of every public route.');
+  b.human('Sketch the limiter first, no wiring yet');
+  edit(b, 'src/server/limiter.ts').say('The limiter is sketched with a token bucket per caller.');
+  return b.tool('AskUserQuestion', {
+    questions: [{
+      question: 'Should limits apply per API key or per IP address?', header: 'Limit key', multiSelect: false,
+      options: [
+        { label: 'Per API key', description: 'Fair across shared networks' },
+        { label: 'Per IP address', description: 'Covers anonymous traffic too' },
+      ],
+    }],
+  });
+}
+
+function failed(now: number): TranscriptBuilder {
+  const b = transcript({ cwd: '/home/dev/ledger-sync', start: ago(70, now) }).customTitle(DEMO_TITLES.failed);
+  b.human('Find out why last night\'s import skipped two accounts').say('Reading the import log first.');
+  b.tool('Bash', { command: 'tail -n 200 logs/import.log', description: 'Read the import log' }, 'two accounts skipped: currency missing');
+  b.say('Both skipped accounts have no currency set.');
+  b.human('Backfill the currency from the account profile and rerun the import');
+  edit(b, 'src/import/accounts.ts');
+  b.tool('Bash', { command: 'npm run import -- --since yesterday', description: 'Rerun the import' });
+  return b.apiError('overloaded: the service is busy, try again shortly');
+}
+
+function unseen(now: number): TranscriptBuilder {
+  const b = transcript({ cwd: '/home/dev/lantern-docs', branch: 'nav-rework', start: ago(140, now) }).customTitle(DEMO_TITLES.unseen);
+  b.human('Map the current docs navigation').tool('Glob', { pattern: 'docs/**/*.md' }, '42 files').say('The navigation has 42 pages in 6 sections.');
+  b.human('Group the guides by task instead of by feature');
+  edit(b, 'docs/_nav.yml').say('Guides are now grouped by task: set up, build, ship, operate.');
+  b.human('Move the API reference under its own top-level entry');
+  edit(b, 'docs/_nav.yml');
+  edit(b, 'docs/reference/index.md').say('The API reference has its own entry with an index page.');
+  b.human('Fix the links the move broke');
+  b.tool('Bash', { command: 'npm run check-links', description: 'Check links' }, '7 broken links');
+  edit(b, 'docs/guides/deploy.md');
+  edit(b, 'docs/guides/observe.md');
+  b.tool('Bash', { command: 'npm run check-links', description: 'Check links' }, '0 broken links').say('All seven broken links are fixed.');
+  b.human('Add a short note at the top of the changelog about the new layout');
+  edit(b, 'CHANGELOG.md');
+  return b.say('The changelog now opens with a note about the new layout.');
+}
+
+const QUIET_STEPS = [
+  ['List the features the forecast model uses today', 'There are 31 features; 9 are derived from the calendar.'],
+  ['Drop the features with near-zero importance', 'Five features were removed.'],
+  ['Retrain on the last two years', 'Retrained; validation error is 4% lower.'],
+  ['Add a holiday indicator', 'Added a holiday flag for the three regions.'],
+  ['Retrain and compare', 'Error is down another 1.5%.'],
+  ['Try a weekly seasonality term', 'Weekly seasonality helps the retail series only.'],
+  ['Keep it for retail only', 'Seasonality is now per series family.'],
+  ['Check the effect on the long horizon', 'Long-horizon error is flat.'],
+  ['Plot residuals by region', 'Residuals are even except in the north region.'],
+  ['Look into the north region', 'The north region has a missing month of data.'],
+  ['Impute the missing month', 'Imputed with the seasonal mean.'],
+  ['Retrain once more', 'Final validation error is 6% below the starting point.'],
+  ['Write the results into the notebook', 'The notebook has a results section with the three plots.'],
+  ['Open a draft pull request', 'Draft pull request opened with the notebook and the feature changes.'],
+] as const;
+
+function quiet(now: number): TranscriptBuilder {
+  const b = transcript({ cwd: '/home/dev/orchard-ml', branch: 'features', start: ago(60 * 26, now) }).customTitle(DEMO_TITLES.quiet);
+  for (const [prompt, reply] of QUIET_STEPS) {
+    b.human(prompt);
+    if (prompt.startsWith('Retrain')) b.tool('Bash', { command: 'python train.py', description: 'Train the model' }, 'done');
+    b.say(reply);
+  }
+  return b.awaySummary('Features were pruned and a holiday flag added; error is 6% lower and a draft pull request is open.');
+}
+
+/** Write the demo sessions and Atrium state under `root`; returns the two homes. */
+export function writeDemoHome(root: string, now: number = Date.now()): { claudeHome: string; atriumHome: string } {
+  const claudeHome = join(root, 'claude');
+  const atriumHome = join(root, 'atrium');
+  mkdirSync(claudeHome, { recursive: true });
+  mkdirSync(atriumHome, { recursive: true });
+  standardHome(claudeHome);
+  question(now).write(claudeHome, DEMO_IDS.question);
+  failed(now).write(claudeHome, DEMO_IDS.failed);
+  quiet(now).write(claudeHome, DEMO_IDS.quiet);
+  const docs = unseen(now);
+  docs.write(claudeHome, DEMO_IDS.unseen);
+  // Run in Atrium, last looked at after its second turn: three turns are unseen.
+  const state = {
+    seen: { [DEMO_IDS.unseen]: { at: now - 100 * MINUTE, stationUuid: docs.uuids[1] } },
+    atriumSessions: [DEMO_IDS.unseen],
+    pins: [],
+    archived: [],
+    settings: { autoSummary: true },
+  };
+  writeFileSync(join(atriumHome, 'state.json'), JSON.stringify(state, null, 2));
+  return { claudeHome, atriumHome };
+}
+
+function main(): void {
+  const arg = process.argv[2];
+  const root = arg === undefined ? mkdtempSync(join(tmpdir(), 'atrium-demo-')) : resolve(arg);
+  mkdirSync(root, { recursive: true });
+  writeDemoHome(root);
+  process.stdout.write(`${root}\n`);
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main();
