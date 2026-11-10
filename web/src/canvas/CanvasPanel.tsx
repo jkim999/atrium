@@ -9,6 +9,7 @@ import { TabPanel } from '../ui/Tabs';
 import { EmptyCanvas } from './EmptyCanvas';
 import { Unreadable } from './Unreadable';
 import { VisualFrame } from './VisualFrame';
+import { VisualMenu } from './VisualMenu';
 import { VisualTabs } from './VisualTabs';
 import './canvas.css';
 
@@ -125,10 +126,19 @@ export function CanvasPanel({ sessionId, entry, visuals, unreadableVisuals, onSe
         </>
       ) : (
         <>
-          <VisualTabs
-            tabsId={tabsId} visuals={shown} unreadable={state.unreadable} unviewed={state.unviewed}
-            selectedId={selectedId} onSelect={canvas.select}
-          />
+          <div className="canvas-strip">
+            <VisualTabs
+              tabsId={tabsId} visuals={shown} unreadable={state.unreadable} unviewed={state.unviewed}
+              selectedId={selectedId} onSelect={canvas.select}
+            />
+            {state.visuals[selectedId] && (
+              <VisualMenu
+                key={selectedId}
+                title={state.visuals[selectedId].title}
+                onDelete={() => canvas.deleteVisual(selectedId)}
+              />
+            )}
+          </div>
           <TabPanel tabsId={tabsId} id={selectedId} active className="canvas__panel">
             {readOnly && <ReadOnlyLine onFork={onFork} />}
             <Selected state={state} selectedId={selectedId} readOnly={readOnly} canvas={canvas} notice={notice} />

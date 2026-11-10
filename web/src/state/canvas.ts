@@ -165,8 +165,39 @@ async function choose(sessionId: string, visualId: string, optionId: string, not
   return true;
 }
 
-function approvePlan(sessionId: string, visualId: string, note?: string): Promise<boolean> {
+/** Approving with unsent edits sends the edits first, so Claude approves the plan the owner sees. */
+async function approvePlan(sessionId: string, visualId: string, note?: string): Promise<boolean> {
+  await queues[`${sessionId}/${visualId}`];
+  if ((sessionSlice(sessionId).pendingEdits[visualId] ?? 0) > 0 && !(await sendEdits(sessionId, visualId))) return false;
   return feedback(sessionId, visualId, { type: 'approve_plan', ...(note ? { note } : {}) });
+}
+
+/** The visuals the server says remain; the server sends no event for a removal. */
+function keepOnly(sessionId: string, remaining: readonly Visual[]): void {
+  update(sessionId, (s) => {
+    const ids = new Set(remaining.map((v) => v.id));
+    const order = s.order.filter((id) => ids.has(id));
+    const visuals = Object.fromEntries(Object.entries(s.visuals).filter(([id]) => ids.has(id)));
+    const selectedId = s.selectedId !== null && (ids.has(s.selectedId) || s.unreadable.some((u) => u.id === s.selectedId))
+      ? s.selectedId
+      : order.at(-1) ?? s.unreadable[0]?.id ?? null;
+    return { visuals, order, selectedId, unviewed: new Set([...s.unviewed].filter((id) => ids.has(id))) };
+  });
+  hydrate(sessionId, remaining, sessionSlice(sessionId).unreadable);
+}
+
+/** Delete a visual for good; the list shown becomes what the server says remains. */
+async function deleteVisual(sessionId: string, visualId: string): Promise<boolean> {
+  try {
+    const remaining = await api.delete<unknown>(`/sessions/${sessionId}/visuals/${visualId}`);
+    const parsed = VisualSchema.array().safeParse(remaining);
+    if (!parsed.success) throw new ApiError({ code: 'bad_response', message: "Atrium's server sent a canvas the app could not read.", status: 200 });
+    keepOnly(sessionId, parsed.data);
+    return true;
+  } catch (error) {
+    reportFailure(sessionId, error);
+    return false;
+  }
 }
 
 function conflictVisual(error: unknown): Visual | null {
@@ -264,6 +295,7 @@ export function canvasFor(sessionId: string) {
     editSpec: (visualId: string, nextSpec: VisualSpec, positions?: Positions) => editSpec(sessionId, visualId, nextSpec, positions),
     sendEdits: (visualId: string) => sendEdits(sessionId, visualId),
     discardEdits: (visualId: string) => discardEdits(sessionId, visualId),
+    deleteVisual: (visualId: string) => deleteVisual(sessionId, visualId),
     dismissChange: (visualId: string) => dismissChange(sessionId, visualId),
     /** Show a line in the panel (used for messages sent through `onSend`). */
     notify: (tone: CanvasNotice['tone'], text: string) => notify(sessionId, tone, text),

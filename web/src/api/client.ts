@@ -63,9 +63,10 @@ export type Api = {
   post<T>(path: string, body?: unknown): Promise<T>;
   put<T>(path: string, body?: unknown): Promise<T>;
   patch<T>(path: string, body?: unknown): Promise<T>;
+  delete<T>(path: string): Promise<T>;
 };
 
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 function resolvePath(path: string): string {
   if (path.startsWith('/api/')) return path;
@@ -124,6 +125,7 @@ const realApi: Api = {
   post: (path, body) => request('POST', path, body),
   put: (path, body) => request('PUT', path, body),
   patch: (path, body) => request('PATCH', path, body),
+  delete: (path) => request('DELETE', path),
 };
 
 let current: Api = realApi;
@@ -134,6 +136,7 @@ export const api: Api = {
   post: (path, body) => current.post(path, body),
   put: (path, body) => current.put(path, body),
   patch: (path, body) => current.patch(path, body),
+  delete: (path) => current.delete(path),
 };
 
 /**

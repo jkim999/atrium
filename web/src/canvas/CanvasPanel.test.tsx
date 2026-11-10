@@ -56,6 +56,34 @@ describe('CanvasPanel', () => {
   });
   afterEach(() => restore());
 
+  it('the visual menu deletes the selected visual after an inline confirm, never a browser dialog', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    const del = vi.fn(async () => [planVisual()]);
+    restore = setApiForTests({ delete: del as never });
+    const { user } = show({ visuals: [diagramVisual(), planVisual()] });
+    await user.click(screen.getByRole('button', { name: 'Visual actions' }));
+    await user.click(screen.getByRole('button', { name: /Delete/ }));
+    expect(del).not.toHaveBeenCalled();
+    const confirm = screen.getByRole('group', { name: 'Confirm delete' });
+    expect(confirm).toHaveTextContent(diagramVisual().title);
+    await user.click(within(confirm).getByRole('button', { name: 'Delete visual' }));
+    await waitFor(() => expect(del).toHaveBeenCalledWith(`/sessions/${SESSION_ID}/visuals/v_diagram`));
+    await waitFor(() => expect(screen.queryByRole('tab', { name: new RegExp(diagramVisual().title) })).toBeNull());
+    expect(confirmSpy).not.toHaveBeenCalled();
+    confirmSpy.mockRestore();
+  });
+
+  it('cancelling the delete confirm keeps the visual', async () => {
+    const del = vi.fn(async () => []);
+    restore = setApiForTests({ delete: del as never });
+    const { user } = show();
+    await user.click(screen.getByRole('button', { name: 'Visual actions' }));
+    await user.click(screen.getByRole('button', { name: /Delete/ }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('group', { name: 'Confirm delete' })).toBeNull();
+    expect(del).not.toHaveBeenCalled();
+  });
+
   it('tabs list visuals and mark unviewed ones', async () => {
     show({ visuals: [diagramVisual(), planVisual()] });
     const tabs = screen.getAllByRole('tab');

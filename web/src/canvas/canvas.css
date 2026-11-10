@@ -18,12 +18,71 @@
   min-height: 0;
 }
 
-/* Tabs: one per visual. */
-.canvas-tabs {
+/* Tabs: one per visual, then the selected visual's menu. */
+.canvas-strip {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: var(--s-1);
+  padding-right: var(--s-3);
+  border-bottom: 1px solid var(--rule);
+}
+.canvas-tabs {
+  flex: 1;
+  min-width: 0;
   padding: 0 var(--s-4);
   overflow-x: auto;
   scrollbar-width: none;
+}
+.canvas-strip .canvas-tabs {
+  border-bottom: 0;
+}
+
+.popover.visual-menu {
+  min-width: 220px;
+  padding: var(--s-1);
+}
+.visual-menu__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.visual-menu__item {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  width: 100%;
+  height: var(--control-md);
+  padding: 0 var(--s-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-md);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.visual-menu__item svg {
+  color: var(--text-3);
+}
+.visual-menu__item:hover {
+  background: var(--ground-3);
+}
+.visual-menu__confirm {
+  display: grid;
+  gap: var(--s-2);
+  max-width: 280px;
+  padding: var(--s-2);
+}
+.visual-menu__question {
+  margin: 0;
+  font-size: var(--fs-md);
+}
+.visual-menu__actions {
+  display: flex;
+  gap: var(--s-2);
 }
 .canvas-tab__title {
   max-width: 22ch;

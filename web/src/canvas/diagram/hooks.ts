@@ -1,4 +1,4 @@
-import { type NodeChange, useReactFlow } from '@xyflow/react';
+import { type NodeChange, useReactFlow, useStore } from '@xyflow/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DiagramSpec, Positions, Visual } from '@shared/schema';
 import { type Box, FIT_OPTIONS, type Route, topologyKey } from './geometry';
@@ -95,13 +95,17 @@ export function useDraggedPositions(visual: Extract<Visual, { kind: 'diagram' }>
   return { drag, measured, onNodesChange, onNodeDragStop };
 }
 
-/** Fits the diagram to the stage when it first appears and whenever Claude redraws it. */
+/**
+ * Fits the diagram to the stage when it first appears and whenever Claude redraws it. A stage
+ * drawn while hidden (the Canvas tab not on screen) has no size, so fitting waits until it has one.
+ */
 export function useFitOnUpdate(ready: boolean, visual: Visual): void {
   const flow = useReactFlow();
   const fitted = useRef<number | null>(null);
+  const sized = useStore((s) => s.width > 0 && s.height > 0);
   const agentRevision = visual.origin === 'agent' ? visual.revision : null;
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !sized) return;
     const first = fitted.current === null;
     if (!first && (agentRevision === null || agentRevision === fitted.current)) return;
     const frame = requestAnimationFrame(() => {
@@ -109,5 +113,5 @@ export function useFitOnUpdate(ready: boolean, visual: Visual): void {
       void flow.fitView(FIT_OPTIONS);
     });
     return () => cancelAnimationFrame(frame);
-  }, [ready, agentRevision, flow]);
+  }, [ready, sized, agentRevision, flow]);
 }
