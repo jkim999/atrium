@@ -4,7 +4,7 @@ import type { DiagramSpec, Positions } from '@shared/schema';
 export const NODE_W = 176;
 export const NODE_H = 56;
 export const SPACING_NODE = 48;
-export const SPACING_LAYER = 72;
+export const SPACING_LAYER = 48;
 /** Room a group leaves around its plates; the top is deeper to clear the label tab. */
 export const GROUP_PAD = { top: 32, right: 16, bottom: 16, left: 16 } as const;
 

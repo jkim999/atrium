@@ -13,8 +13,20 @@ export const ROW_MAX_STATIONS = 12;
 /** Height of the drawn strip, and the y of the line within it. */
 export const LINE_HEIGHT = 24;
 export const LINE_Y = 12;
-/** Fixed width of a station label at full size. Wider than the pitch, so labels alternate rows. */
+/** Width of a station label at full size when stations are packed. Wider than the pitch, so labels alternate rows. */
 export const LABEL_WIDTH = 80;
+/**
+ * A labelled line spreads out while its stations still fit the room it has, so
+ * the labels can be read: the widest spacing that fits is used, and only a long
+ * session falls back to the packed pitch and scrolls. Steps, not a sliding
+ * scale, so stations move at two known counts and never on every new turn.
+ * `wrap` labels sit on one row and take two lines; the others alternate rows.
+ */
+export const LABEL_STEPS: readonly { pitch: number; labelWidth: number; wrap: boolean }[] = [
+  { pitch: 132, labelWidth: 124, wrap: true },
+  { pitch: 66, labelWidth: 124, wrap: false },
+  { pitch: PITCH.full, labelWidth: LABEL_WIDTH, wrap: false },
+];
 export const LABEL_ROW_HEIGHT = 16;
 /** Room kept after the terminus for the running readout. */
 export const READOUT_WIDTH: Record<LineSize, number> = { row: 84, full: 120 };
@@ -65,6 +77,9 @@ export type LineLayout = {
   firstUnseen: number;
   readoutX: number;
   labelRows: 0 | 1 | 2;
+  /** Width of each label, and whether it wraps onto the second row instead of alternating rows. */
+  labelWidth: number;
+  labelWrap: boolean;
 };
 
 export type LayoutInput = {
@@ -74,6 +89,8 @@ export type LayoutInput = {
   size: LineSize;
   running: boolean;
   labelled: boolean;
+  /** Width the line has to draw in, when known (full size). Without it the packed pitch is used. */
+  room?: number;
 };
 
 const OUTCOME_GLYPH: Record<StationMark['outcome'], Glyph> = {
@@ -113,21 +130,36 @@ function segmentsFor(xs: readonly number[], capX: number, firstUnseen: number, m
   });
 }
 
-function tailRoom(input: LayoutInput, labelRows: number): number {
+function tailRoom(input: LayoutInput, labelWidth: number): number {
   if (input.running) return READOUT_WIDTH[input.size];
-  return labelRows > 0 ? LABEL_WIDTH / 2 + EDGE : TERMINUS_ROOM;
+  return labelWidth > 0 ? labelWidth / 2 + EDGE : TERMINUS_ROOM;
+}
+
+const PACKED = LABEL_STEPS[LABEL_STEPS.length - 1] as (typeof LABEL_STEPS)[number];
+
+/** The widest label step whose whole line fits `room`; the packed one when none does or the room is unknown. */
+function labelStep(input: LayoutInput, capX: number): (typeof LABEL_STEPS)[number] {
+  const { room } = input;
+  if (room === undefined || room <= 0) return PACKED;
+  const fits = (step: (typeof LABEL_STEPS)[number]) =>
+    capX + step.pitch * input.marks.length + tailRoom(input, step.labelWidth) <= room;
+  return LABEL_STEPS.find(fits) ?? PACKED;
 }
 
 export function layoutLine(input: LayoutInput): LineLayout {
   const { marks, total, attention, size } = input;
-  const pitch = PITCH[size];
   const hidden = Math.max(0, total - marks.length);
   const countChars = size === 'row' ? Math.max(ROW_COUNT_CHARS, String(hidden).length + 1) : hidden > 0 ? String(hidden).length + 1 : 0;
   const countWidth = countChars > 0 ? Math.ceil(countChars * COUNT_CHAR) + COUNT_GAP : 0;
   const capX = EDGE + countWidth;
+  const labelled = size === 'full' && input.labelled;
+  const step = labelled ? labelStep(input, capX) : null;
+  const pitch = step?.pitch ?? PITCH[size];
   const xs = marks.map((_, i) => capX + pitch * (i + 1));
   const firstUnseen = marks.findIndex((mark) => !mark.seen);
-  const labelRows = size === 'full' && input.labelled ? (pitch < LABEL_WIDTH + 8 ? 2 : 1) : 0;
+  // Two rows of height whichever step is in use, so the header never changes height as a session grows.
+  const labelRows = labelled ? 2 : 0;
+  const labelWidth = step?.labelWidth ?? 0;
 
   // If the first drawn station is unseen and older ones are collapsed, the place the
   // owner left is somewhere off the origin: draw no marker rather than a wrong one.
@@ -148,7 +180,7 @@ export function layoutLine(input: LayoutInput): LineLayout {
   const lastX = xs.length > 0 ? (xs[xs.length - 1] as number) : capX;
 
   return {
-    width: Math.ceil(lastX + tailRoom(input, labelRows)),
+    width: Math.ceil(lastX + tailRoom(input, labelWidth)),
     pitch,
     hidden,
     countWidth,
@@ -159,6 +191,8 @@ export function layoutLine(input: LayoutInput): LineLayout {
     firstUnseen,
     readoutX: lastX + 14,
     labelRows,
+    labelWidth,
+    labelWrap: step?.wrap ?? false,
   };
 }
 

@@ -15,7 +15,7 @@ function elkGraph(spec: DiagramSpec): ElkNode {
   const spacing = {
     'elk.spacing.nodeNode': String(SPACING_NODE),
     'elk.layered.spacing.nodeNodeBetweenLayers': String(SPACING_LAYER),
-    'elk.layered.spacing.edgeNodeBetweenLayers': '24',
+    'elk.layered.spacing.edgeNodeBetweenLayers': '16',
     'elk.spacing.edgeNode': '24',
     'elk.spacing.edgeEdge': '16',
     'elk.layered.spacing.edgeEdgeBetweenLayers': '16',

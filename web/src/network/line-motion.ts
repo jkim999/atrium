@@ -58,6 +58,8 @@ function sweepBetween(prev: LineLayout, next: LineLayout): Sweep | null {
 }
 
 export function diffLayouts(prev: LineLayout, next: LineLayout): LineFx | null {
+  // The stations were respaced (the line's room or its label step changed): nothing is where it was, so nothing plays.
+  if (prev.pitch !== next.pitch) return null;
   const before = new Map(prev.stations.map((placed) => [placed.mark.uuid, placed]));
   const last = next.stations.at(-1);
   const arrived = last && !before.has(last.mark.uuid) ? last.mark.uuid : null;

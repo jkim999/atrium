@@ -134,12 +134,15 @@
   translate: -50% 0;
 }
 
-/* ---------- Labels (full size): fixed size, real text, two alternating rows ---------- */
+/*
+ * ---------- Labels (full size): fixed type size, real text ----------
+ * Width and row come from the layout (line-geometry.ts): packed stations
+ * alternate two rows; a short line spreads out and each label takes two lines.
+ */
 
 .line__label {
   position: absolute;
   left: 50%;
-  width: 80px;
   padding-inline: 2px;
   overflow: hidden;
   translate: -50% 0;
@@ -150,6 +153,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   transition: color var(--dur-1) var(--ease-out);
+}
+
+.line__label[data-wrap] {
+  display: -webkit-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .line__station[data-active] .line__label,

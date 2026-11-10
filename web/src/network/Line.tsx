@@ -12,7 +12,7 @@
  *         .line__readout                      elapsed time and tool count while running
  */
 import type { Attention, Station, StationMark } from '@shared/schema';
-import { Fragment, type KeyboardEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, type KeyboardEvent, type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LineArt } from './LineArt';
 import { StationTip } from './StationTip';
 import {
@@ -95,6 +95,31 @@ function useLineScroll(layout: LineLayout, size: LineProps['size'], activeUuid: 
   return ref;
 }
 
+/**
+ * The width the line has to draw in, measured before first paint and kept up to
+ * date, so a labelled line can spread its stations to fit (see `LABEL_STEPS`).
+ */
+function useRoom(wanted: boolean): [number | undefined, RefObject<HTMLDivElement | null>] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    // The line is as wide as what it draws; the room is what its container gives it.
+    const el = ref.current?.parentElement;
+    if (!wanted || !el) return;
+    const measure = () => {
+      const style = getComputedStyle(el);
+      const inner = el.clientWidth - (Number.parseFloat(style.paddingLeft) || 0) - (Number.parseFloat(style.paddingRight) || 0);
+      setRoom(inner > 0 ? Math.floor(inner) : undefined);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [wanted]);
+  return [wanted ? room : undefined, ref];
+}
+
 function moveFocus(event: KeyboardEvent<HTMLButtonElement>): void {
   const all = [...(event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[data-station]') ?? [])];
   const at = all.indexOf(event.currentTarget);
@@ -115,13 +140,15 @@ type StationButtonProps = {
   describedBy: string | undefined;
   /** Top of the label, or null when this line draws no labels. */
   labelTop: number | null;
+  labelWidth: number;
+  labelWrap: boolean;
   onPick: (uuid: string) => void;
   onShow: (uuid: string, el: HTMLElement) => void;
   onHide: () => void;
 };
 
 function StationButton(props: StationButtonProps) {
-  const { placed, station, active, labelTop, onShow, onHide } = props;
+  const { placed, station, active, labelTop, labelWidth, labelWrap, onShow, onHide } = props;
   const { mark, x, glyph, unseen, terminal } = placed;
   return (
     <button
@@ -148,7 +175,7 @@ function StationButton(props: StationButtonProps) {
       onKeyDown={(event) => (event.key === 'Escape' ? onHide() : moveFocus(event))}
     >
       {labelTop !== null && station && (
-        <span className="line__label" style={{ top: labelTop }} title={station.label}>
+        <span className="line__label" data-wrap={labelWrap ? '' : undefined} style={{ top: labelTop, width: labelWidth }} title={station.label}>
           {station.label}
         </span>
       )}
@@ -171,16 +198,17 @@ function SeenMarker({ x }: { x: number }) {
 
 function labelTopFor(layout: LineLayout, i: number): number | null {
   if (layout.labelRows === 0) return null;
-  return LABEL_TOP + (layout.labelRows === 2 ? (i % 2) * LABEL_ROW_HEIGHT : 0);
+  return LABEL_TOP + (layout.labelWrap ? 0 : (i % 2) * LABEL_ROW_HEIGHT);
 }
 
 export function Line({ marks, total, attention, running, size, stations, onStation, activeUuid, memory }: LineProps) {
   const tipId = useId();
   const [tip, setTip] = useState<Tip | null>(null);
   const labelled = stations !== undefined && stations.length > 0;
+  const [room, roomRef] = useRoom(size === 'full' && labelled);
   const layout = useMemo(
-    () => layoutLine({ marks: visibleMarks(marks, size), total, attention, size, running: running !== undefined, labelled }),
-    [marks, total, attention, size, running, labelled],
+    () => layoutLine({ marks: visibleMarks(marks, size), total, attention, size, running: running !== undefined, labelled, room }),
+    [marks, total, attention, size, running, labelled, room],
   );
   const details = useMemo(() => new Map((stations ?? []).map((s) => [s.uuid, s])), [stations]);
   const scrollRef = useLineScroll(layout, size, activeUuid);
@@ -199,7 +227,7 @@ export function Line({ marks, total, attention, running, size, stations, onStati
   const hide = () => setTip(null);
 
   return (
-    <div className="line" data-line="" data-size={size} data-attention={attention} data-motion={reduced ? 'reduced' : 'full'}>
+    <div ref={roomRef} className="line" data-line="" data-size={size} data-attention={attention} data-motion={reduced ? 'reduced' : 'full'}>
       <div className="line__scroll" data-line-scroll="" ref={scrollRef} onScroll={hide}>
         <div className="line__track" style={{ width: layout.width, height }}>
           {layout.hidden > 0 && (
@@ -220,6 +248,8 @@ export function Line({ marks, total, attention, running, size, stations, onStati
                   tabbable={placed.mark.uuid === tabStop}
                   describedBy={tip?.uuid === placed.mark.uuid ? tipId : undefined}
                   labelTop={labelTopFor(layout, i)}
+                  labelWidth={layout.labelWidth}
+                  labelWrap={layout.labelWrap}
                   onPick={(uuid) => onStation?.(uuid)}
                   onShow={show}
                   onHide={hide}
