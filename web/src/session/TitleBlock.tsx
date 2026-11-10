@@ -4,6 +4,7 @@ import { type KeyboardEvent, useEffect, useRef } from 'react';
 import { IconButton } from '../ui/IconButton';
 import { StateMark, attentionLabel } from '../ui/StateMark';
 import { ago, plural } from './format';
+import { withoutRawCanvas } from './items/canvas-message';
 
 export type TitleBlockProps = {
   entry: SessionEntry;
@@ -63,6 +64,7 @@ function metaParts(entry: SessionEntry): string[] {
 /** The session's title block, as on a drawing: title, where it lives, how far along, and its state in a sentence. */
 export function TitleBlock({ entry, renaming, onRenaming, onRename, error, now }: TitleBlockProps) {
   const tag = SOURCE_TAG[entry.standingSource];
+  const standing = withoutRawCanvas(entry.standing);
   const age = tag === 'recap' && entry.standingAt !== undefined ? ` · ${ago(entry.standingAt, now)}` : '';
   return (
     <div className="ses-title-block">
@@ -88,11 +90,11 @@ export function TitleBlock({ entry, renaming, onRenaming, onRename, error, now }
       </div>
       {error && <p className="ses-title-block__error" role="alert">{error}</p>}
       <p className="ses-title-block__meta truncate">{metaParts(entry).join(' · ')}</p>
-      <p className="ses-title-block__standing" title={entry.standing}>
+      <p className="ses-title-block__standing" title={standing}>
         <StateMark attention={entry.attention} size="sm" decorative />
         <span className="ses-title-block__state" data-attention={entry.attention}>{attentionLabel(entry.attention)}</span>
         {tag && <span className="ses-title-block__tag">{`${tag}${age}`}</span>}
-        <span className="truncate">{entry.standing}</span>
+        <span className="truncate">{standing}</span>
       </p>
     </div>
   );

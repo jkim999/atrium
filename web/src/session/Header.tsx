@@ -6,6 +6,7 @@ import { errorMessage } from '../api/client';
 import { Line } from '../network/Line';
 import { IconButton } from '../ui/IconButton';
 import { HeaderMenu } from './HeaderMenu';
+import { NewBadge } from './SidePanel';
 import { TitleBlock } from './TitleBlock';
 import { useNow } from './format';
 import { lineStations } from './model';
@@ -21,6 +22,8 @@ export type HeaderProps = {
   onFlags: (flags: { pinned?: boolean; archived?: boolean }) => Promise<void>;
   onMarkUnseen: () => Promise<void>;
   panelCollapsed: boolean;
+  /** Unviewed visuals; shown on the show-panel control while the panel is hidden. */
+  unviewed: number;
   onShowPanel: () => void;
 };
 
@@ -71,8 +74,13 @@ export function Header(props: HeaderProps) {
           onError={setError}
         />
         {props.panelCollapsed && (
-          <IconButton label="Show the side panel" onClick={props.onShowPanel}>
+          <IconButton
+            className="ses-head__show"
+            label={props.unviewed > 0 ? `Show the side panel (${props.unviewed} new on the canvas)` : 'Show the side panel'}
+            onClick={props.onShowPanel}
+          >
             <PanelRightOpen size={16} aria-hidden="true" />
+            <NewBadge count={props.unviewed} />
           </IconButton>
         )}
       </div>

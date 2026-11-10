@@ -154,6 +154,48 @@
   overflow-wrap: anywhere;
 }
 
+/* Claude drawing on the canvas: one line that says so and leads there. */
+.ses-drew {
+  display: inline-flex;
+  gap: var(--s-2);
+  align-items: center;
+  align-self: flex-start;
+  max-width: 100%;
+  min-height: var(--control-sm);
+  margin-left: calc(-1 * var(--s-2));
+  padding: 2px var(--s-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-2);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+
+.ses-drew:hover {
+  background: var(--ground-2);
+  color: var(--text);
+}
+
+.ses-drew:active {
+  background: var(--ground-3);
+}
+
+.ses-drew__icon,
+.ses-drew__go {
+  color: var(--text-3);
+}
+
+.ses-drew__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ses-drew[data-status='running'] .ses-drew__icon {
+  color: var(--cobalt);
+}
+
 /* Claude's prose; a short stub of line in the working ink while it is still being written. */
 .ses-reply {
   min-width: 0;

@@ -1,5 +1,6 @@
 /** Pure helpers over the open session's data. No React, no I/O. */
 import type { Brief, PermissionRequest, SessionEntry, Station, TimelineItem } from '@shared/schema';
+import { canvasLabel, parseCanvasMessage } from './items/canvas-message';
 
 export type Resolution = 'allowed' | 'denied' | 'cancelled';
 
@@ -57,7 +58,8 @@ export function openRequests(
 export function lineStations(brief: Brief, entry: SessionEntry): Station[] {
   const tail = new Map(entry.tail.map((mark) => [mark.uuid, mark]));
   const last = brief.stations.length - 1;
-  return brief.stations.map((station, i) => {
+  return brief.stations.map((raw, i) => {
+    const station = readable(raw, brief);
     const mark = tail.get(station.uuid);
     const merged = mark ? { ...station, outcome: mark.outcome, seen: mark.seen } : station;
     if (i !== last) return merged;
@@ -82,7 +84,42 @@ export function lastErrorNotice(items: readonly TimelineItem[]): string | null {
   return null;
 }
 
-/** The label to show for a station: the summary's, when it wrote one, else the derived one. */
+/**
+ * The label to show for a station: the summary's, when it wrote one; for a turn
+ * the owner started from the canvas, a short reading of that action instead of
+ * the raw `[canvas] …` message; else the derived one.
+ */
 export function stationLabel(station: Station, brief: Brief): string {
-  return brief.summary?.stationLabels[station.uuid] ?? station.label;
+  const written = brief.summary?.stationLabels[station.uuid];
+  if (written) return written;
+  return station.kind === 'canvas' ? canvasLabel(station.prompt || station.label) : station.label;
+}
+
+/** A canvas station with its raw message replaced by what the owner did, for the Line's labels and tips. */
+function readable(station: Station, brief: Brief): Station {
+  if (station.kind !== 'canvas') return station;
+  const message = parseCanvasMessage(station.prompt || station.label);
+  return { ...station, label: stationLabel(station, brief), prompt: message.sentence };
+}
+
+/**
+ * What "since you left" shows for this visit: the turns that ran to an end
+ * unseen. A last turn still in progress (running, or waiting on the owner) is
+ * left out — it is happening in front of them, not something they missed — so
+ * a session opened the moment it starts has no delta at all.
+ */
+export function snapshotDelta(brief: Brief): Brief['delta'] {
+  const delta = brief.delta;
+  if (!delta) return null;
+  const missed = brief.stations
+    .slice(delta.fromStation, delta.fromStation + delta.stations)
+    .filter((station) => station.outcome !== 'running' && station.outcome !== 'waiting');
+  if (missed.length === delta.stations) return delta;
+  if (missed.length === 0) return null;
+  return {
+    fromStation: delta.fromStation,
+    stations: missed.length,
+    files: [...new Set(missed.flatMap((station) => station.files))],
+    errors: missed.reduce((n, station) => n + station.activity.errors + (station.outcome === 'error' ? 1 : 0), 0),
+  };
 }

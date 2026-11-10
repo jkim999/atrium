@@ -1,10 +1,13 @@
 import { ChevronRight } from 'lucide-react';
 import { useId, useState } from 'react';
 
-export type ThinkingProps = { text: string };
+export type ThinkingProps = {
+  /** One or more consecutive thinking entries, shown as one. */
+  texts: string[];
+};
 
 /** Reasoning stays out of the way: one quiet line that opens on request. */
-export function Thinking({ text }: ThinkingProps) {
+export function Thinking({ texts }: ThinkingProps) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   return (
@@ -13,7 +16,7 @@ export function Thinking({ text }: ThinkingProps) {
         <ChevronRight className="ses-disclosure__chevron" size={12} aria-hidden="true" />
         Thought for a moment
       </button>
-      {open && <p id={bodyId} className="ses-thinking__text">{text}</p>}
+      {open && <p id={bodyId} className="ses-thinking__text">{texts.join('\n\n')}</p>}
     </div>
   );
 }

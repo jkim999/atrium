@@ -1,7 +1,8 @@
 import type { SessionDetail } from '@shared/schema';
-import { type CSSProperties, type RefObject, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CanvasPanel } from '../canvas';
+import { canvasFor, sessionSlice, useUnviewedCount } from '../state/canvas';
 import { useOpenSession } from '../state/open-session';
 import { useSessions } from '../state/sessions';
 import { BriefPanel } from './BriefPanel';
@@ -11,7 +12,9 @@ import { Conversation, type ConversationHandle } from './Conversation';
 import { Header } from './Header';
 import { SessionMissing, SessionPending } from './SessionStates';
 import { SidePanel } from './SidePanel';
+import { useCanvasArrivals } from './canvas-arrivals';
 import { useSessionKeys } from './keys';
+import { type SessionLinks, SessionLinksContext } from './links';
 import { lastErrorNotice, lastUserPrompt, openRequests } from './model';
 import { type PanelState, usePanel } from './panel-prefs';
 import './session.css';
@@ -61,6 +64,7 @@ function useStationFromLink(jump: (uuid: string) => Promise<void>): void {
 type SessionSideProps = {
   detail: SessionDetail;
   panel: PanelState;
+  unviewed: number;
   canAnswerHere: boolean;
   onSend: (text: string) => Promise<void>;
   onFork: () => Promise<void>;
@@ -69,13 +73,14 @@ type SessionSideProps = {
 const logged = (what: string) => (error: unknown) => console.error(`[session] ${what} failed`, error);
 
 /** Brief and Canvas. The canvas reports through `onSend`/`onFork` and owns its own errors beyond that. */
-function SessionSide({ detail, panel, canAnswerHere, onSend, onFork }: SessionSideProps) {
+function SessionSide({ detail, panel, unviewed, canAnswerHere, onSend, onFork }: SessionSideProps) {
   const deltaSnapshot = useOpenSession((state) => state.deltaSnapshot);
   const summaryState = useOpenSession((state) => state.summaryState);
   const { entry, brief } = detail;
   return (
     <SidePanel
       panel={panel}
+      unviewed={unviewed}
       brief={(
         <BriefPanel
           entry={entry}
@@ -110,6 +115,19 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
   const [olderError, setOlderError] = useState(false);
   const { active, jump } = useStationJump(conversation);
   useStationFromLink(jump);
+  useCanvasArrivals(entry.id, panel);
+  const unviewed = useUnviewedCount(entry.id);
+  const links = useMemo<SessionLinks>(() => ({
+    sessionId: entry.id,
+    showVisual({ id, title }) {
+      const visuals = sessionSlice(entry.id).visuals;
+      const found = id !== null && visuals[id] ? id : Object.values(visuals).find((visual) => visual.title === title)?.id;
+      if (found) canvasFor(entry.id).select(found);
+      panel.setTab('canvas');
+    },
+    // `panel.setTab` is stable in effect: it only writes preferences.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [entry.id]);
 
   useSessionKeys({
     onHome: () => navigate('/'),
@@ -147,10 +165,12 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
         onFlags={store.setFlags}
         onMarkUnseen={store.markUnseen}
         panelCollapsed={panel.collapsed}
+        unviewed={unviewed}
         onShowPanel={() => panel.setCollapsed(false)}
       />
       <section className="ses__main" aria-label="Conversation">
         {olderError && <p className="ses__inline-error" role="alert">Earlier turns could not be loaded. Try "Load earlier" again.</p>}
+        <SessionLinksContext value={links}>
         <Conversation
           ref={conversation}
           items={store.items}
@@ -161,6 +181,7 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
         >
           <Cards permissions={store.permissions} resolutions={store.resolutions} onDecide={store.decide} />
         </Conversation>
+        </SessionLinksContext>
         <Composer
           entry={entry}
           failure={lastErrorNotice(store.items)}
@@ -171,7 +192,7 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
           onFork={fork}
         />
       </section>
-      <SessionSide detail={detail} panel={panel} canAnswerHere={open.length > 0} onSend={send} onFork={fork} />
+      <SessionSide detail={detail} panel={panel} unviewed={unviewed} canAnswerHere={open.length > 0} onSend={send} onFork={fork} />
     </div>
   );
 }

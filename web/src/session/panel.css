@@ -58,6 +58,32 @@
   border-bottom: 0;
 }
 
+/* What is new and the owner's to look at: a count in the accent. */
+.ses-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--amber);
+  color: var(--amber-ink);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-strong);
+  line-height: 1;
+}
+
+.ses-head__show {
+  position: relative;
+}
+
+.ses-head__show .ses-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+}
+
 .ses-panel__body {
   flex: 1;
   min-height: 0;

@@ -48,11 +48,18 @@ describe('CanvasChip', () => {
   });
 
   it('reads edits and choices, and falls back to the plain text', () => {
-    const edits = '[canvas] The user edited the diagram "Auth flow" (id v_3k2). Their edits are now the current version; read_canvas returns it. Changes: renamed node "DB" to "Postgres". Treat these as the user\'s intended design.';
-    expect(parseCanvasMessage(edits)).toMatchObject({ verb: 'Edited', title: 'Auth flow', sentence: 'renamed node "DB" to "Postgres".' });
-    expect(parseCanvasMessage('[canvas] On the options "Queue" (id v_1) the user chose "Redis streams"'))
-      .toMatchObject({ verb: 'Chose', title: 'Queue', sentence: '"Redis streams"' });
-    expect(parseCanvasMessage('[canvas] something new')).toMatchObject({ title: null, sentence: 'something new' });
+    const edits = '[canvas] The user edited the diagram "Auth flow" (id v_3k2). Their edits are now the current version; read_canvas returns it. Changes: renamed node "DB" to "Postgres"; added node "Rate limiter". Treat these as the user\'s intended design.';
+    expect(parseCanvasMessage(edits)).toMatchObject({
+      verb: 'Edited', title: 'Auth flow', sentence: 'renamed node "DB" to "Postgres"; added node "Rate limiter"', label: 'Sent edits to Auth flow',
+    });
+    expect(parseCanvasMessage('[canvas] For "Where should the queue live?" (id v_1) the user chose "Redis streams". Note: keep it simple'))
+      .toMatchObject({ verb: 'Chose', title: 'Where should the queue live?', sentence: 'Redis streams. keep it simple', label: 'Chose Redis streams' });
+    expect(parseCanvasMessage('[canvas] The user approved the plan "Build plan" (id v_2, revision 3).'))
+      .toMatchObject({ verb: 'Approved', title: 'Build plan', label: 'Approved the plan' });
+    expect(parseCanvasMessage(ask)).toMatchObject({ label: 'Asked about Token service' });
+    expect(parseCanvasMessage('[canvas] On the plan "Build plan" (id v_2, revision 3) the user says: too many phases'))
+      .toMatchObject({ target: null, sentence: 'too many phases', label: 'Asked about Build plan' });
+    expect(parseCanvasMessage('[canvas] something new')).toMatchObject({ title: null, sentence: 'something new', label: 'Canvas action' });
   });
 });
 

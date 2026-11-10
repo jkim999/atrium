@@ -3,16 +3,28 @@ import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import { IconButton } from '../ui/IconButton';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import './panel.css';
-import { PANEL_MIN, type PanelState, type PanelTab } from './panel-prefs';
+import type { PanelState, PanelTab } from './panel-prefs';
 
 export type SidePanelProps = {
   panel: PanelState;
+  /** Visuals Claude changed that the owner has not looked at; badges the Canvas tab. */
+  unviewed: number;
   brief: ReactNode;
   canvas: ReactNode;
 };
 
 const TABS_ID = 'session-panel';
-const TABS = [{ id: 'brief', label: 'Brief' }, { id: 'canvas', label: 'Canvas' }];
+
+/** A count of what is new and the owner's to look at. Amber, like everything unseen. */
+export function NewBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className="ses-badge num">
+      {count}
+      <span className="visually-hidden"> new</span>
+    </span>
+  );
+}
 const KEY_STEP = 24;
 
 /** The panel's left edge: drag it, or focus it and use the arrow keys. */
@@ -37,7 +49,7 @@ function Resizer({ panel }: { panel: PanelState }) {
       aria-orientation="vertical"
       aria-label="Resize the side panel"
       aria-valuenow={panel.width}
-      aria-valuemin={PANEL_MIN}
+      aria-valuemin={panel.minWidth}
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -47,12 +59,16 @@ function Resizer({ panel }: { panel: PanelState }) {
 }
 
 /** Brief and Canvas beside the conversation. Stays mounted while hidden so the canvas keeps its state. */
-export function SidePanel({ panel, brief, canvas }: SidePanelProps) {
+export function SidePanel({ panel, unviewed, brief, canvas }: SidePanelProps) {
+  const tabs = [
+    { id: 'brief', label: 'Brief' },
+    { id: 'canvas', label: 'Canvas', badge: <NewBadge count={unviewed} /> },
+  ];
   return (
     <aside className="ses-panel" aria-label="Brief and canvas" hidden={panel.collapsed}>
       {!panel.expanded && <Resizer panel={panel} />}
       <div className="ses-panel__bar">
-        <Tabs id={TABS_ID} label="Side panel" tabs={TABS} value={panel.tab} onChange={(id) => panel.setTab(id as PanelTab)} />
+        <Tabs id={TABS_ID} label="Side panel" tabs={tabs} value={panel.tab} onChange={(id) => panel.setTab(id as PanelTab)} />
         <IconButton
           label={panel.expanded ? 'Return the main area to the conversation' : 'Give the panel the main area'}
           size="sm"

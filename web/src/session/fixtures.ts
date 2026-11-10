@@ -1,5 +1,5 @@
 /** Synthetic builders for Session-view tests. Never real transcript data. */
-import type { Brief, PermissionRequest, SessionDetail, SessionEntry, Station, TimelineItem } from '@shared/schema';
+import type { Brief, PermissionRequest, SessionDetail, SessionEntry, Station, TimelineItem, Visual } from '@shared/schema';
 import { makeEntry } from '../test-fixtures';
 
 const ACTIVITY = { edits: 0, reads: 0, commands: 0, searches: 0, agents: 0, errors: 0 };
@@ -64,6 +64,15 @@ export function makeRequest(sessionId: string, partial: Partial<PermissionReques
     allowAlways: true,
     ...partial,
   };
+}
+
+/** A one-step plan visual drawn by the agent. */
+export function makeVisual(sessionId: string, id: string, title: string, partial: Partial<Visual> = {}): Visual {
+  const spec = { phases: [{ id: 'p1', title: 'Phase', steps: [{ id: 's1', title: 'Step', status: 'todo' as const }] }] };
+  return {
+    id, sessionId, kind: 'plan', title, spec, agentSpec: spec, revision: 1, origin: 'agent',
+    createdAt: 1_000, updatedAt: 2_000, ...partial,
+  } as Visual;
 }
 
 type Of<T extends TimelineItem['type']> = Extract<TimelineItem, { type: T }>;

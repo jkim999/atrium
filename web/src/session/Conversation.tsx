@@ -9,6 +9,7 @@ import './conversation.css';
 import { useNow } from './format';
 import { type Block, type StationGroup, groupItems } from './groups';
 import { AssistantText } from './items/AssistantText';
+import { CanvasToolChip } from './items/CanvasToolChip';
 import { Notice } from './items/Notice';
 import { Thinking } from './items/Thinking';
 import { ToolRun } from './items/ToolRun';
@@ -40,9 +41,10 @@ const FLASH_MS = 1400;
 function renderBlock(block: Block) {
   if (block.kind === 'tools') return <ToolRun key={block.id} items={block.items} />;
   if (block.kind === 'prompt') return <UserItem key={block.item.id} item={block.item} />;
+  if (block.kind === 'thinking') return <Thinking key={block.id} texts={block.texts} />;
+  if (block.kind === 'canvas') return <CanvasToolChip key={block.item.id} item={block.item} />;
   const item = block.item;
   if (item.type === 'assistant_text') return <AssistantText key={item.id} text={item.text} streaming={item.streaming} />;
-  if (item.type === 'thinking') return <Thinking key={item.id} text={item.text} />;
   return <Notice key={item.id} level={item.level} text={item.text} />;
 }
 
@@ -51,7 +53,7 @@ function dividerLabel(station: Station | undefined, brief: Brief, group: Station
   if (!station) return null;
   const label = stationLabel(station, brief);
   const prompt = group.blocks.find((b) => b.kind === 'prompt');
-  if (prompt?.kind !== 'prompt' || prompt.item.kind === 'canvas') return label;
+  if (station.kind === 'canvas' || prompt?.kind !== 'prompt' || prompt.item.kind === 'canvas') return label;
   const stem = label.replace(/…$/, '').trim().toLowerCase();
   return prompt.item.text.replace(/\s+/g, ' ').trim().toLowerCase().startsWith(stem) ? null : label;
 }
@@ -59,7 +61,8 @@ function dividerLabel(station: Station | undefined, brief: Brief, group: Station
 function firstAt(group: StationGroup): number {
   const block = group.blocks[0];
   if (!block) return 0;
-  return block.kind === 'tools' ? (block.items[0]?.at ?? 0) : block.item.at;
+  if (block.kind === 'tools') return block.items[0]?.at ?? 0;
+  return block.kind === 'thinking' ? 0 : block.item.at;
 }
 
 function turnName(station: Station | undefined, group: StationGroup): string | undefined {

@@ -9,7 +9,9 @@ import {
 } from '@shared/schema';
 import { create } from 'zustand';
 import { ApiError, api, errorMessage } from '../api/client';
-import { type Resolution, appendDelta, prependItems, upsertItems, upsertRequest } from '../session/model';
+import {
+  type Resolution, appendDelta, prependItems, snapshotDelta, upsertItems, upsertRequest,
+} from '../session/model';
 import { liveSocket, onLiveReconnect, onServerEvent } from './live';
 
 export const TIMELINE_PAGE = 100;
@@ -26,7 +28,7 @@ type Data = {
   items: TimelineItem[];
   hasMore: boolean;
   loadingOlder: boolean;
-  /** `brief.delta` as it was when the session was opened; kept until `close()` (spec §6.3). */
+  /** The finished unseen turns as they stood when the session was opened; kept until `close()` (spec §6.3). */
   deltaSnapshot: Brief['delta'];
   /** Every request seen this visit, resolved or not, in arrival order. */
   permissions: PermissionRequest[];
@@ -158,7 +160,7 @@ export const useOpenSession = create<OpenSessionState>((set, get) => {
       detail,
       items: upsertItems(first ? page : s.items, first ? s.items : page),
       hasMore: first ? page.length >= TIMELINE_PAGE : s.hasMore,
-      deltaSnapshot: first ? detail.brief.delta : s.deltaSnapshot,
+      deltaSnapshot: first ? snapshotDelta(detail.brief) : s.deltaSnapshot,
       permissions: detail.pendingPermissions.reduce(upsertRequest, s.permissions),
     }));
 
