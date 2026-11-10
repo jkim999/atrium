@@ -13,6 +13,7 @@ import { Header } from './Header';
 import { Rail } from './Rail';
 import { SessionMissing, SessionPending } from './SessionStates';
 import { SidePanel } from './SidePanel';
+import { CardAnnouncer, focusFirstCard, useFocusAfterSettle } from './card-focus';
 import { useCanvasArrivals } from './canvas-arrivals';
 import { useSessionKeys } from './keys';
 import { type SessionLinks, SessionLinksContext } from './links';
@@ -136,7 +137,9 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
     onTab: panel.setTab,
     onTogglePanel: panel.toggleCollapsed,
     onRename: () => setRenaming(true),
+    onAnswer: focusFirstCard,
   });
+  useFocusAfterSettle(Object.keys(store.resolutions).length);
 
   const fork = async () => {
     const forked = await store.fork();
@@ -193,7 +196,9 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
           onInterrupt={store.interrupt}
           onContinue={store.continueHere}
           onFork={fork}
+          cardWaiting={open.length > 0}
         />
+        <CardAnnouncer open={open} />
       </section>
       <SessionSide detail={detail} panel={panel} unviewed={unviewed} canAnswerHere={open.length > 0} onSend={send} onFork={fork} />
     </div>

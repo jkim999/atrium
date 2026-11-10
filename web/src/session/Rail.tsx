@@ -11,7 +11,8 @@ import { type SessionFilters, groupEntries, useSessions } from '../state/session
 import { PaletteTrigger } from '../ui/PaletteTrigger';
 import { StateMark, attentionLabel } from '../ui/StateMark';
 import { type AnchorRect, placePopover } from '../ui/popover-position';
-import { isTextField, plural } from './format';
+import { focusKeepsKeys } from '../ui/keys';
+import { plural } from './format';
 import './rail.css';
 
 /** The rail's own view of the index: every project, never batch runs or archived sessions, whatever the Network shows. */
@@ -30,7 +31,7 @@ function useRailItems(): RailItem[] {
   );
 }
 
-/** `⌥↑` / `⌥↓`: previous and next session on the rail. Not while typing, where ⌥-arrows move the caret. */
+/** `⌥↑` / `⌥↓`: previous and next session on the rail. Not while typing, where ⌥-arrows move the caret, nor over a dialog. */
 function useRailKeys(order: readonly string[], currentId: string): void {
   const navigate = useNavigate();
   const latest = useRef({ order, currentId });
@@ -39,7 +40,7 @@ function useRailKeys(order: readonly string[], currentId: string): void {
     const onKeyDown = (event: KeyboardEvent) => {
       const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
       if (step === 0 || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
-      if (event.defaultPrevented || isTextField(event.target)) return;
+      if (event.defaultPrevented || focusKeepsKeys(event.target)) return;
       const { order: ids, currentId: from } = latest.current;
       const at = ids.indexOf(from);
       const to = at < 0 ? (step > 0 ? 0 : ids.length - 1) : Math.max(0, Math.min(ids.length - 1, at + step));

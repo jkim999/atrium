@@ -4,6 +4,7 @@
  * / focuses the project filter. Enter is the link's own behaviour.
  */
 import { useEffect, useRef } from 'react';
+import { shortcutBlocked } from '../ui/keys';
 
 export type NetworkKeys = {
   /** Session ids in display order. */
@@ -15,11 +16,6 @@ export type NetworkKeys = {
 };
 
 const rowLink = (id: string) => document.querySelector<HTMLElement>(`[data-session="${CSS.escape(id)}"] [data-row-link]`);
-
-function isTyping(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
-}
 
 function focusedRow(): HTMLElement | null {
   return document.activeElement instanceof HTMLElement ? document.activeElement.closest<HTMLElement>('[data-session]') : null;
@@ -81,7 +77,7 @@ export function useNetworkKeys(keys: NetworkKeys): void {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
+      if (shortcutBlocked(event)) return;
       if (handle(event, latest.current)) event.preventDefault();
     };
     document.addEventListener('keydown', onKeyDown);

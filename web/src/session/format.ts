@@ -61,11 +61,7 @@ export function useNow(everyMs = 30_000): number {
   return now;
 }
 
-/** True when keystrokes belong to a field, so single-key shortcuts must not fire. */
-export function isTextField(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
-}
+export { isTextField } from '../ui/keys';
 
 export async function copyText(text: string): Promise<boolean> {
   try {

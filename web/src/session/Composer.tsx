@@ -17,6 +17,8 @@ export type ComposerProps = {
   onInterrupt: () => Promise<void>;
   onContinue: () => Promise<void>;
   onFork: () => Promise<void>;
+  /** A permission, question or plan card is waiting above; the hint names the key that reaches it. */
+  cardWaiting?: boolean;
 };
 
 /** Runs one named action at a time and keeps the reason when it fails. */
@@ -109,7 +111,7 @@ function useAutosize(value: string) {
   return ref;
 }
 
-function ComposerField({ entry, onSend, onInterrupt }: Pick<ComposerProps, 'entry' | 'onSend' | 'onInterrupt'>) {
+function ComposerField({ entry, onSend, onInterrupt, cardWaiting }: Pick<ComposerProps, 'entry' | 'onSend' | 'onInterrupt' | 'cardWaiting'>) {
   const [draft, setDraft] = useState('');
   const { busy, error, run } = useAction();
   const ref = useAutosize(draft);
@@ -161,6 +163,7 @@ function ComposerField({ entry, onSend, onInterrupt }: Pick<ComposerProps, 'entr
           <>
             <Kbd>Enter</Kbd> send <Kbd>Shift</Kbd> <Kbd>Enter</Kbd> new line
             {working && <> <Kbd>Esc</Kbd> stop</>}
+            {cardWaiting && <> <Kbd>⌥</Kbd> <Kbd>A</Kbd> answer the card above</>}
           </>
         )}
       </p>
@@ -169,7 +172,7 @@ function ComposerField({ entry, onSend, onInterrupt }: Pick<ComposerProps, 'entr
 }
 
 /** The bottom of the conversation: the last failure (if any), then the field or the note that replaces it. */
-export function Composer({ entry, failure, retryPrompt, onSend, onInterrupt, onContinue, onFork }: ComposerProps) {
+export function Composer({ entry, failure, retryPrompt, onSend, onInterrupt, onContinue, onFork, cardWaiting }: ComposerProps) {
   const canType = entry.live === 'atrium';
   return (
     <div className="ses-composer-dock">
@@ -177,7 +180,7 @@ export function Composer({ entry, failure, retryPrompt, onSend, onInterrupt, onC
         <Failure text={failure} retryPrompt={canType && entry.alsoOpenPid === undefined ? retryPrompt : null} onSend={onSend} />
       )}
       {canType
-        ? <ComposerField entry={entry} onSend={onSend} onInterrupt={onInterrupt} />
+        ? <ComposerField entry={entry} onSend={onSend} onInterrupt={onInterrupt} cardWaiting={cardWaiting} />
         : <ComposerNote entry={entry} onContinue={onContinue} onFork={onFork} />}
     </div>
   );

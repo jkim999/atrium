@@ -2,6 +2,7 @@ import type { PermissionDecision, PermissionRequest } from '@shared/schema';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../api/client';
 import { StationGlyph } from './StationGlyph';
+import { mayTakeFocus } from './card-focus';
 import './cards.css';
 import type { Resolution } from './model';
 
@@ -29,17 +30,22 @@ export type CardShellProps = {
   kind: PermissionRequest['kind'];
   error: string | null;
   children: ReactNode;
+  /** False for a second copy of a card (the Brief's), which never takes focus by itself. */
+  takeFocus?: boolean;
 };
 
 /**
  * A point on the line where the owner is needed: the amber interchange ring,
- * then what is being asked. Takes focus when it appears.
+ * then what is being asked. It takes focus when it appears unless the owner is
+ * typing, has a dialog open, or is already answering another card; then it is
+ * announced instead and `⌥A` reaches it.
  */
-export function CardShell({ title, kind, error, children }: CardShellProps) {
+export function CardShell({ title, kind, error, children, takeFocus = true }: CardShellProps) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
-    // The first open card takes focus; a later one does not pull it away from a card being answered.
-    if (!document.activeElement?.closest('.ses-card')) ref.current?.focus();
+    if (takeFocus && mayTakeFocus()) ref.current?.focus();
+    // Decided once, when the card appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <section ref={ref} className="ses-card" data-kind={kind} role="group" aria-label={title} tabIndex={-1}>

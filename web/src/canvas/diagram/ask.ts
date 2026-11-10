@@ -54,7 +54,10 @@ export function diagramAsk({ spec, readOnly, onAsk, closeAsk, setRenamingId, pic
       event.preventDefault();
       (isNode ? askNode : askEdge)(id, element);
     }
-    if (event.key === 'F2' && isNode) startRename(id);
+    if (event.key === 'F2' && isNode) {
+      event.preventDefault(); // the node's rename, not the session's
+      startRename(id);
+    }
   };
   return { askNode, askEdge, startRename, onKeyDown };
 }

@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { diffSpec } from '@shared/canvas-diff';
+import { focusKeepsKeys } from '../../ui/keys';
 import type { CanvasTarget, DiagramSpec, NodeKind, Positions, Visual } from '@shared/schema';
 import { type EditResult, addNode, connect, deleteEdge, deleteNode, newNodeId, setEdgeLabel, setKind } from './edits';
 import { type Box, NODE_H, NODE_W, type Point } from './geometry';
@@ -147,9 +148,6 @@ export function useEditing({ visual, editing, boxes, onEdit, centre, startRename
 }
 export type Editing = ReturnType<typeof useEditing>;
 
-const isField = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
-
 /**
  * Edit-mode keys: Backspace or Delete removes what is picked, ⌘Z / Ctrl+Z
  * undoes the last edit. They act when focus is on the diagram or nowhere in
@@ -163,7 +161,7 @@ export function useEditKeys(rootRef: RefObject<HTMLElement | null>, editing: boo
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
       const onStage = target === document.body || (target instanceof Node && rootRef.current?.contains(target) === true);
-      if (!onStage || isField(target)) return;
+      if (!onStage || event.defaultPrevented || focusKeepsKeys(target)) return;
       const undo = event.key.toLowerCase() === 'z' && (event.metaKey || event.ctrlKey) && !event.shiftKey;
       const remove = (event.key === 'Backspace' || event.key === 'Delete') && latest.current.picked !== null;
       if (!undo && !remove) return;
