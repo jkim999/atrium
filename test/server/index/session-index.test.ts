@@ -317,6 +317,28 @@ describe('detail and recentDirs', () => {
     expect(await index.detail(ID_B)).toBeNull();
   });
 
+  it('a brief kept without its transcript reader is rebuilt, not reported as a missing session', async () => {
+    transcript().human('one').say('a').human('two').say('b').write(homes.claudeHome, ID_A);
+    await index.start();
+    expect(await index.detail(ID_A)).not.toBeNull();
+    // Seen once on a running server and not reproduced since: the brief stayed and the reader was
+    // gone, so every later open answered "not found" until the file changed. Plant that state.
+    (index as unknown as { retained: Map<string, unknown> }).retained.delete(ID_A);
+    const again = await index.detail(ID_A);
+    expect(again?.brief.stations).toHaveLength(2);
+    expect(again?.chain).toHaveLength(4);
+    expect(index.stats()).toMatchObject({ retainedReaders: 1, retainedBriefs: 1 });
+  });
+
+  it('subscribing to a session in that state rebuilds it too', async () => {
+    transcript().human('one').say('a').write(homes.claudeHome, ID_A);
+    await index.start();
+    await index.detail(ID_A);
+    (index as unknown as { retained: Map<string, unknown> }).retained.delete(ID_A);
+    index.watchBrief(ID_A);
+    await until(() => index.stats().retainedReaders === 1);
+  });
+
   it('recentDirs lists distinct cwds, newest first, at most 20', async () => {
     for (let i = 0; i < 25; i += 1) {
       const id = `abcdef01-0000-4000-8000-${String(i).padStart(12, '0')}`;

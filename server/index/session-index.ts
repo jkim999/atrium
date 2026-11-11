@@ -189,13 +189,23 @@ export class SessionIndex extends EventEmitter {
   async detail(id: string): Promise<SessionDetailData | null> {
     if (!this.slots.has(id)) return null;
     this.markDetailed(id);
-    const needsBuild = this.slots.get(id)?.brief == null;
-    const entry = await this.refreshId(id, needsBuild);
-    const slot = this.slots.get(id);
-    const held = this.retained.get(id);
-    if (entry === null || slot?.brief == null || held === undefined) return null;
-    const { entries } = await held.reader.read();
-    return { entry, brief: slot.brief, chain: activeChain(entries) };
+    // A known session is never "not found" because its kept parts fell out of step: build, and
+    // if a release or an overlapping rebuild left it half kept, build once more.
+    for (const force of [!this.isKept(id), true]) {
+      const entry = await this.refreshId(id, force);
+      const slot = this.slots.get(id);
+      const held = this.retained.get(id);
+      if (entry === null) return null;
+      if (slot?.brief == null || held === undefined) continue;
+      const { entries } = await held.reader.read();
+      return { entry, brief: slot.brief, chain: activeChain(entries) };
+    }
+    return null;
+  }
+
+  /** Both halves of what a retained session keeps are there: its brief and its transcript reader. */
+  private isKept(id: string): boolean {
+    return this.slots.get(id)?.brief != null && this.retained.has(id);
   }
 
   stats(): IndexStats {
@@ -235,7 +245,7 @@ export class SessionIndex extends EventEmitter {
     this.briefWatch.add(id);
     // An id the index does not know costs nothing now; it is built when its transcript appears.
     const slot = this.slots.get(id);
-    if (slot !== undefined && slot.brief == null) void this.refreshId(id, true);
+    if (slot !== undefined && !this.isKept(id)) void this.refreshId(id, true);
   }
 
   unwatchBrief(id: string): void {
@@ -418,7 +428,9 @@ export class SessionIndex extends EventEmitter {
   private async rebuild(file: TranscriptFile, slot: Slot, st: Stats, live: LiveInfo): Promise<SessionEntry | null> {
     const read = await this.readerFor(file.id, file.path, st.size).read();
     if (read.missing) return this.drop(file.id, slot);
-    const kept = this.isRetained(file.id);
+    // Kept only with its reader: a rebuild that began before the session was retained read the
+    // file once and holds no reader, and a brief without one cannot be served (see `detail`).
+    const kept = this.isRetained(file.id) && this.retained.has(file.id);
     // Only a kept brief shows files, so only then are the subagent transcripts read.
     const edits = kept ? await agentEdits(file.path, file.id) : undefined;
     const built = buildSession({
