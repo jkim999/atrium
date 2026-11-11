@@ -91,11 +91,18 @@ function ForkField({ onFork, onCancel }: { onFork: ComposerProps['onFork']; onCa
   );
 }
 
-type NoteProps = Pick<ComposerProps, 'entry' | 'onContinue' | 'onForking'>;
+type NoteProps = Pick<ComposerProps, 'entry' | 'onContinue' | 'onForking'> & {
+  /** The fork field was just closed: focus goes back to the button that opens it. */
+  returnFocus: boolean;
+};
 
 /** Shown instead of the field when Atrium is not the one running the session. */
-function ComposerNote({ entry, onContinue, onForking }: NoteProps) {
+function ComposerNote({ entry, onContinue, onForking, returnFocus }: NoteProps) {
   const { busy, error, run } = useAction();
+  const actions = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (returnFocus) actions.current?.querySelector<HTMLElement>('[data-fork]')?.focus();
+  }, [returnFocus]);
   const external = entry.live === 'external';
   const pid = entry.externalPid === undefined ? '' : ` (pid ${entry.externalPid})`;
   return (
@@ -105,13 +112,13 @@ function ComposerNote({ entry, onContinue, onForking }: NoteProps) {
           ? `Running in a terminal${pid}. Atrium is observing.`
           : 'This session is not running. Continue it here, or branch off a copy.'}
       </p>
-      <div className="ses-composer__actions">
+      <div className="ses-composer__actions" ref={actions}>
         {!external && (
           <Button variant="primary" loading={busy === 'continue'} onClick={() => run('continue', onContinue)}>
             Continue here
           </Button>
         )}
-        <Button icon={<GitFork size={14} aria-hidden="true" />} disabled={busy === 'continue'} onClick={() => onForking(true)}>
+        <Button data-fork="" icon={<GitFork size={14} aria-hidden="true" />} disabled={busy === 'continue'} onClick={() => onForking(true)}>
           Continue as a fork
         </Button>
         <CopyResume id={entry.id} />
@@ -219,9 +226,18 @@ function ComposerField({ entry, onSend, onInterrupt, cardWaiting }: Pick<Compose
 export function Composer(props: ComposerProps) {
   const { entry, failure, retryPrompt, onSend, onInterrupt, onContinue, onFork, forking, onForking, cardWaiting } = props;
   const canType = entry.live === 'atrium';
+  const [closedFork, setClosedFork] = useState(false);
+  const closeFork = () => {
+    setClosedFork(true);
+    onForking(false);
+  };
+  // One hand-back per close: the note's own effect has run by now, so a later remount takes no focus.
+  useEffect(() => {
+    if (closedFork) setClosedFork(false);
+  }, [closedFork]);
   const note = forking
-    ? <ForkField onFork={onFork} onCancel={() => onForking(false)} />
-    : <ComposerNote entry={entry} onContinue={onContinue} onForking={onForking} />;
+    ? <ForkField onFork={onFork} onCancel={closeFork} />
+    : <ComposerNote entry={entry} onContinue={onContinue} onForking={onForking} returnFocus={closedFork} />;
   return (
     <div className="ses-composer-dock">
       {entry.attention === 'failed' && failure !== null && (

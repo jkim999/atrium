@@ -220,6 +220,18 @@ describe('SessionView', () => {
     expect(post).toHaveBeenCalledWith(`/sessions/${id()}/fork`, { text: 'try it another way' });
   });
 
+  it('backing out of the fork field puts focus back on the button that opened it', async () => {
+    const user = userEvent.setup();
+    detail = makeDetail({ entry: { ...detail.entry, live: 'none' } });
+    await show();
+    await user.click(screen.getByRole('button', { name: 'Continue as a fork' }));
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Continue as a fork' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Continue as a fork' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Continue as a fork' })).toHaveFocus();
+  });
+
   it('offers Continue here when the session is not live, and disables the composer when also open in a terminal', async () => {
     const user = userEvent.setup();
     detail = makeDetail({ entry: { ...detail.entry, live: 'none' } });

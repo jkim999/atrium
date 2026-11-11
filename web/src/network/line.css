@@ -21,17 +21,50 @@
   overscroll-behavior-x: contain;
 }
 
-/* More turns out of view on a side: that edge fades instead of cutting a label in half. */
-.line__scroll[data-more-start] {
-  mask-image: linear-gradient(to right, transparent, #000 40px);
+/*
+ * More turns out of view on a side: that edge fades instead of cutting a label
+ * in half. The fade eases in and out as the scroll reaches or leaves an end, so
+ * the last label does not snap to full strength. Without @property support the
+ * edge still fades; it only changes at once.
+ */
+@property --line-edge-start {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
 }
 
-.line__scroll[data-more-end] {
-  mask-image: linear-gradient(to left, transparent, #000 40px);
+@property --line-edge-end {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
 }
 
-.line__scroll[data-more-start][data-more-end] {
-  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+.line[data-size='full'] .line__scroll {
+  --line-edge-start: 1;
+  --line-edge-end: 1;
+
+  mask-image: linear-gradient(
+    to right,
+    rgb(0 0 0 / var(--line-edge-start)),
+    #000 40px,
+    #000 calc(100% - 40px),
+    rgb(0 0 0 / var(--line-edge-end))
+  );
+}
+
+/* Only while the owner is the one scrolling it: opening a session must not play a fade. */
+.line[data-size='full'] .line__scroll:is(:hover, :focus-within) {
+  transition:
+    --line-edge-start var(--dur-1) var(--ease-out),
+    --line-edge-end var(--dur-1) var(--ease-out);
+}
+
+.line[data-size='full'] .line__scroll[data-more-start] {
+  --line-edge-start: 0;
+}
+
+.line[data-size='full'] .line__scroll[data-more-end] {
+  --line-edge-end: 0;
 }
 
 .line__track {

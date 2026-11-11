@@ -58,16 +58,16 @@
 }
 
 @media (hover: hover) {
-  .btn[data-variant='primary']:hover {
+  .btn[data-variant='primary']:hover:not(:disabled, [aria-disabled='true']) {
     background: var(--amber-hover);
   }
 
-  .btn[data-variant='outline']:hover {
+  .btn[data-variant='outline']:hover:not(:disabled, [aria-disabled='true']) {
     background: var(--ground-3);
     border-color: var(--text-3);
   }
 
-  .btn[data-variant='quiet']:hover {
+  .btn[data-variant='quiet']:hover:not(:disabled, [aria-disabled='true']) {
     background: var(--ground-3);
     color: var(--text);
   }
@@ -77,8 +77,8 @@
   background: var(--amber-press);
 }
 
-.btn[data-variant='outline']:active,
-.btn[data-variant='quiet']:active {
+.btn[data-variant='outline']:active:not(:disabled, [aria-disabled='true']),
+.btn[data-variant='quiet']:active:not(:disabled, [aria-disabled='true']) {
   background: var(--ground-2);
 }
 
@@ -88,7 +88,9 @@
   color: var(--text);
 }
 
-.btn:disabled {
+/* Unavailable but still focusable, so its label can say why (a blocked permission). A loading button is not this. */
+.btn:disabled,
+.btn[aria-disabled='true']:not([data-loading]) {
   border-color: transparent;
   background: transparent;
   color: var(--text-3);

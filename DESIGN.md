@@ -59,24 +59,36 @@ Rules:
   by side. Claude's recommendation is marked with a star, not with amber.
 - State inks appear only on lines and state marks, and state is never carried by
   colour alone: every state also has a shape (ring, cross, pulsing disc, disc, tick).
-- No raw colour literals outside `web/src/styles/tokens.css`. Contrast thresholds are
-  asserted in `tokens.test.tsx` for both schemes.
+- No raw colour literals outside the two token files (`tokens.css`,
+  `tokens-graphite.css`). Contrast thresholds are asserted in `tokens.test.tsx` for
+  both looks and both schemes.
 - No glows, no gradients on chrome, one soft elevation (`--shadow-pop`) for popovers
   only.
 
 ## Type
 
-One family: **Overpass** (variable) for everything, **Overpass Mono** for code,
-paths, ids, counts and times. Fixed rem scale: 11, 12, 14 (body), 16, 20, 24 px.
-Weights 400, 550, 700. Station labels are one fixed size everywhere. Prose is capped
-at 72 characters.
+Each look has one text family and one mono, used the same way: the text face for
+everything, the mono for code, paths, ids, counts and times.
+
+| | Text | Headings | Mono | Weights |
+|---|---|---|---|---|
+| Graphite | Stack Sans Text | Stack Sans Headline at 300 | JetBrains Mono | 380, 500, 580 |
+| Transit | Overpass | Overpass | Overpass Mono | 400, 550, 700 |
+
+Fixed rem scale in both: 11, 12, 14 (body), 16, 20, 24 px. Station labels are one
+fixed size everywhere. Prose is capped at 72 characters.
 
 ## Layout and chrome
 
 - Hairline rules, not boxed cards. A row is separated from its neighbours by a rule
   and lifts to `--ground-2` on hover or focus.
 - Radius 4 px (8 px for popovers). Spacing steps 4, 8, 12, 16, 24, 32, 48, 64 px.
-- Controls are 24 or 32 px high and look like standard controls.
+- Controls are 24 or 32 px high and look like standard controls. A control that
+  cannot act is dimmed and does not answer hover or press, whether it is disabled or
+  only marked unavailable so its label can still say why (the notification bell when
+  the browser blocks it).
+- A field that replaces a control (the fork field) hands focus back to that control
+  when it closes.
 - Every session carries a **title block** (title; project · branch · model · turns;
   state and standing sentence) and every visual shows its **revision** and who made
   it. Nothing changes without the revision moving.
@@ -136,6 +148,7 @@ choreography; nothing animates on high-frequency keys; hover is colour only.
 | Card arrives / is answered | Rises 6 px in; collapses to a one-line record | 220 ms |
 | Popover | Scales from 0.97 at its anchor; closes faster than it opens | 150 / 100 ms |
 | Side panel | Glides from the window's edge when shown or widened; narrowing and hiding are immediate | 220 ms |
+| Header line reaches an end | The faded edge eases to full strength (and back) while the owner scrolls it; not on load | 150 ms |
 | Press | `scale(0.97)` | 100 ms |
 
 Easings: `--ease-out` `cubic-bezier(.23,1,.32,1)` for entrances, `--ease-glide`
