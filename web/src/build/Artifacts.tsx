@@ -66,8 +66,8 @@ function Row({ label, value, full, missing, onSave }: RowProps) {
             </IconButton>
           </>
         )}
-        {error && <span className="build__error" role="alert">{error}</span>}
       </dd>
+      {error && <p className="build__error build-art__error" role="alert">{error}</p>}
     </div>
   );
 }

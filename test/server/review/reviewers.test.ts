@@ -92,7 +92,7 @@ describe('ClaudeReviewer', () => {
     const activity = vi.fn();
     const messages = [
       { type: 'system', subtype: 'init', model: 'claude-opus-5-5' },
-      { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: 'src/a.ts' } }, { type: 'text', text: 'hm' }] } },
+      { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: '/repo/src/a.ts' } }, { type: 'text', text: 'hm' }] } },
       { type: 'result', subtype: 'success', is_error: false, result: reply },
     ];
     const out = await new ClaudeReviewer(scripted(messages)).review(run({ onActivity: activity }));

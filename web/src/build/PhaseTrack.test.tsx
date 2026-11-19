@@ -8,7 +8,7 @@ import { PhaseMark, PhaseTrack, phaseSentence } from './PhaseTrack';
 import { makeEntryBuild, phases } from './fixtures';
 
 const segments = (container: HTMLElement) =>
-  [...container.querySelectorAll<HTMLElement>('.phase__segment')].map((el) => el.dataset.state);
+  [...container.querySelectorAll<HTMLElement>('.ptrack__segment')].map((el) => el.dataset.state);
 
 describe('phaseSentence', () => {
   it('says where the build stands in a word or two', () => {

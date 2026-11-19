@@ -90,7 +90,7 @@ function TitleBlock({ entry, active, onActive }: SessionRowProps) {
         </span>
         {entry.origin === 'programmatic' && <span className="session-row__kind">batch</span>}
         {entry.archived && <span className="session-row__kind">archived</span>}
-        {entry.build && <PhaseMark build={entry.build} />}
+        {entry.build && <PhaseMark build={entry.build} compact />}
         <Age at={entry.updatedAt} className="session-row__age num" />
       </div>
     </div>

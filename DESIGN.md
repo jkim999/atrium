@@ -118,6 +118,36 @@ labels, then 66 px with labels on alternating rows); a longer session keeps the
 turns beyond it faded. It never packs tighter: that fits more stations and leaves
 none of them readable. The header keeps one height throughout.
 
+## The phase track
+
+`web/src/build/PhaseTrack.tsx`. A build's five phases (Explore, Spec, Plan, Implement,
+Review). A turn is a station, a point; a phase is a **stretch** of track. Phases are
+therefore drawn as segments end to end and never as discs, so the track cannot be read as
+a second line of turns.
+
+| Segment | Phase state |
+|---|---|
+| Solid | Done |
+| Solid, ending in a ring | Active |
+| Solid, ending in the large ring with a dot, amber | Review findings wait for the owner |
+| Hairline | Ahead |
+| Not drawn; the gap stays | Skipped |
+
+- **Phase mark.** A session in a build carries the track at 40 × 8 px and the phase as a
+  word on its title block's meta line: the word alone on a Network row (its standing
+  sentence already says what waits), the word and what waits ("Review · 3 to triage") in
+  the session header. It never adds a line: a row with a build is as tall as one without.
+- In the Build tab the track is full width with a label under each segment; selecting a
+  phase goes to the turn where it began, as a station does. Overrides live in the tab's
+  `…` menu, not on the track.
+- Findings are ruled rows grouped under a heading per weight (Blockers, Major, Minor,
+  Notes). Weight is the heading and the order, never a colour.
+- The Review section shows exactly one primary action at a time: "Review with …" before
+  a review, "Send n to session" while findings are ticked, "Review again" once the code
+  has moved on, and none when nothing is left to do. Starting a review is a button and a
+  line saying what is sent to whom; there is no dialog.
+- Everything a reviewer wrote is plain text.
+
 ## Surfaces
 
 - **Network** (home): rows grouped by attention — Needs you, Stopped, Working, Ready
@@ -125,7 +155,8 @@ none of them readable. The header keeps one height throughout.
   taken from a recap or a model summary are tagged as such with their age.
 - **Session**: header with the full line; conversation with a divider per station;
   composer; a side panel with **Brief** (since you left, summary or recap, goal,
-  tasks, files) and **Canvas**; a slim rail of every other session as a state mark.
+  tasks, files), **Canvas**, and for a session in a build **Build** (track, spec and
+  plan, sessions, reviews); a slim rail of every other session as a state mark.
 - **Canvas**: a tab per visual. Diagram plates differ by shape, not colour (store:
   doubled bottom rule; external: dashed border; actor: pill; queue: notched edge;
   note: borderless). Edges are orthogonal with labels on ground-coloured chips. The
@@ -149,6 +180,8 @@ choreography; nothing animates on high-frequency keys; hover is colour only.
 | Popover | Scales from 0.97 at its anchor; closes faster than it opens | 150 / 100 ms |
 | Side panel | Glides from the window's edge when shown or widened; narrowing and hiding are immediate | 220 ms |
 | Header line reaches an end | The faded edge eases to full strength (and back) while the owner scrolls it; not on load | 150 ms |
+| A phase completes | Its segment draws out, as a new station's does; only while the owner is looking, never on load | 180 ms |
+| Review findings arrive | The list rises 6 px in as one group, once, when a running review finishes in view | 220 ms |
 | Press | `scale(0.97)` | 100 ms |
 
 Easings: `--ease-out` `cubic-bezier(.23,1,.32,1)` for entrances, `--ease-glide`

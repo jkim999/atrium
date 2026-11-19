@@ -154,8 +154,10 @@ export class BuildStore extends EventEmitter {
 
   private async put(build: Build, extraSessions: readonly string[] = []): Promise<Build> {
     const parsed = BuildSchema.parse(build);
-    await writeJsonAtomic(this.buildPath(parsed.id), parsed);
+    const path = this.buildPath(parsed.id);
+    // Memory first: a change made while this one is being written starts from it, not from before it.
     this.builds = new Map([...this.builds, [parsed.id, parsed]]);
+    await writeJsonAtomic(path, parsed);
     this.announce('build', parsed.id, [...parsed.sessionIds, ...extraSessions]);
     return parsed;
   }
@@ -212,10 +214,12 @@ export class BuildStore extends EventEmitter {
   async saveReview(review: Review): Promise<Review> {
     const build = this.need(review.buildId);
     const parsed = ReviewSchema.parse(review);
-    await writeJsonAtomic(this.reviewPath(build.id, parsed.id), parsed);
+    const path = this.reviewPath(build.id, parsed.id);
     const others = this.reviewsOf(build.id).filter((r) => r.id !== parsed.id);
     const next = [...others, parsed].sort((a, b) => a.startedAt - b.startedAt);
+    // Memory first, as in `put`: two findings triaged at once must not undo each other.
     this.reviews = new Map([...this.reviews, [build.id, next]]);
+    await writeJsonAtomic(path, parsed);
     this.announce('review', build.id, build.sessionIds);
     return parsed;
   }

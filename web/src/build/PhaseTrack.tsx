@@ -52,7 +52,7 @@ export function PhaseTrack({ phases, needsOwner, size, reachable, onPhase }: Pha
   const drawn = useJustDone(phases);
   const segment = (phase: Phase) => (
     <span
-      className="phase__segment"
+      className="ptrack__segment"
       data-state={phases[phase]}
       data-needs-owner={(needsOwner && phase === 'review' && phases[phase] === 'active') || undefined}
       data-drawn={drawn.has(phase) ? '' : undefined}
@@ -61,7 +61,7 @@ export function PhaseTrack({ phases, needsOwner, size, reachable, onPhase }: Pha
   if (size === 'mark') {
     return (
       <span className="phase-track" data-size="mark" aria-hidden="true">
-        {PHASES.map((phase) => <span key={phase} className="phase" data-phase={phase}>{segment(phase)}</span>)}
+        {PHASES.map((phase) => <span key={phase} className="ptrack__phase" data-phase={phase}>{segment(phase)}</span>)}
       </span>
     );
   }
@@ -70,17 +70,17 @@ export function PhaseTrack({ phases, needsOwner, size, reachable, onPhase }: Pha
       {PHASES.map((phase) => {
         const leads = reachable?.has(phase) === true && onPhase !== undefined;
         return (
-          <li key={phase} className="phase" data-phase={phase}>
+          <li key={phase} className="ptrack__phase" data-phase={phase}>
             <button
               type="button"
-              className="phase__button"
+              className="ptrack__button"
               aria-label={`${PHASE_LABELS[phase]}, ${STATE_WORDS[phases[phase]]}`}
               aria-disabled={!leads || undefined}
               title={leads ? `Go to where ${PHASE_LABELS[phase]} began` : undefined}
               onClick={leads ? () => onPhase(phase) : undefined}
             >
               {segment(phase)}
-              <span className="phase__label" data-state={phases[phase]}>{PHASE_LABELS[phase]}</span>
+              <span className="ptrack__label" data-state={phases[phase]}>{PHASE_LABELS[phase]}</span>
             </button>
           </li>
         );
@@ -89,13 +89,18 @@ export function PhaseTrack({ phases, needsOwner, size, reachable, onPhase }: Pha
   );
 }
 
-/** The phase mark of a title block: the track, small, and the phase as a word. */
-export function PhaseMark({ build }: { build: EntryBuild }) {
+/**
+ * The phase mark of a title block: the track, small, and the phase as a word. On a Network row
+ * (`compact`) the word stands alone: the row's standing sentence already says what waits, and
+ * the project and branch need the room.
+ */
+export function PhaseMark({ build, compact = false }: { build: EntryBuild; compact?: boolean }) {
   const sentence = phaseSentence(build);
+  const word = compact ? (sentence.split(' · ')[0] ?? sentence) : sentence;
   return (
     <span className="phase-mark" data-phase-mark="" data-needs-owner={build.openFindings > 0 || undefined} title={`Build: ${build.title}`}>
       <PhaseTrack phases={build.phases} needsOwner={build.openFindings > 0} size="mark" />
-      <span className="phase-mark__word" aria-hidden="true">{sentence}</span>
+      <span className="phase-mark__word" aria-hidden="true">{word}</span>
       <span className="visually-hidden">{`Build: ${build.title}. ${sentence.replace(' · ', ', ')}.`}</span>
     </span>
   );

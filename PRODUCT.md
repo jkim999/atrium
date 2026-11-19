@@ -43,6 +43,11 @@ things a terminal cannot **(stated)**:
    at, edit and answer through those visuals instead of describing them in prose or
    drawing them on paper.
 
+3. **Gives a build a place and a second opinion.** A piece of work that runs from an
+   idea to a reviewed change is tracked as a build with five phases, and its diff can be
+   reviewed by a model from a different vendor than the one that wrote it, with the owner
+   choosing which findings go back. **(stated, 2026-11-19)**
+
 Success: the owner can come back to any session after a day away and say what it is
 doing and what it needs within a few seconds, without typing a question; and when a
 plan or architecture is discussed, a picture of it already exists that they can act

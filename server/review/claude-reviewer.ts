@@ -2,6 +2,7 @@
  * Claude as a reviewer, through the Agent SDK: headless, not kept as a session,
  * and able to read the repository and nothing else.
  */
+import { relative } from 'node:path';
 import type { Options, query } from '@anthropic-ai/claude-agent-sdk';
 import { assertRealSdkAllowed } from '../run/real-sdk-guard';
 import { parseReview, reviewPrompt, type ReviewReply } from './prompt';
@@ -21,7 +22,6 @@ export function reviewOptions(run: ReviewRun, abortController: AbortController):
     cwd: run.input.cwd,
     model: run.model ?? CLAUDE_REVIEW_MODEL,
     tools: [...CLAUDE_REVIEW_TOOLS],
-    allowedTools: [...CLAUDE_REVIEW_TOOLS],
     canUseTool: async (toolName, input) =>
       allowed(toolName)
         ? { behavior: 'allow', updatedInput: input }
@@ -33,10 +33,13 @@ export function reviewOptions(run: ReviewRun, abortController: AbortController):
   };
 }
 
-function activityOf(name: string, input: unknown): string | null {
+function activityOf(name: string, input: unknown, cwd: string): string | null {
   const args = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>;
   const text = (key: string): string => (typeof args[key] === 'string' ? (args[key] as string) : '');
-  if (name === 'Read') return `reading ${text('file_path')}`;
+  if (name === 'Read') {
+    const inside = relative(cwd, text('file_path'));
+    return `reading ${inside === '' || inside.startsWith('..') ? text('file_path') : inside}`;
+  }
   if (name === 'Grep') return `searching for ${text('pattern')}`;
   if (name === 'Glob') return `listing ${text('pattern')}`;
   return null;
@@ -70,7 +73,7 @@ export class ClaudeReviewer implements Reviewer {
         if (msg.type === 'system' && msg.subtype === 'init') model = msg.model;
         if (msg.type === 'assistant') {
           for (const block of msg.message.content) {
-            const activity = block.type === 'tool_use' ? activityOf(block.name, block.input) : null;
+            const activity = block.type === 'tool_use' ? activityOf(block.name, block.input, run.input.cwd) : null;
             if (activity !== null) run.onActivity(activity);
           }
         }

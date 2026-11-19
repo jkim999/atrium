@@ -80,6 +80,21 @@ describe('BuildStore', () => {
     expect(again.view(made.id)?.implementingSessionId).toBe(S1);
   });
 
+  it('keeps every change when several are made at once', async () => {
+    const store = await open();
+    const made = await store.create(input);
+    const r = await store.saveReview(review({ buildId: made.id, findings: [finding('f1'), finding('f2'), finding('f3')] }));
+    await Promise.all([
+      store.patchFindings(made.id, r.id, ['f1'], { state: 'dismissed' }),
+      store.patchFindings(made.id, r.id, ['f2'], { state: 'dismissed' }),
+      store.patch(made.id, { title: 'A' }),
+      store.patch(made.id, { specPath: 'SPEC.md' }),
+    ]);
+    const again = await open();
+    expect(again.review(made.id, r.id)?.findings.map((f) => f.state)).toEqual(['dismissed', 'dismissed', 'open']);
+    expect(again.get(made.id)).toMatchObject({ title: 'A', specPath: 'SPEC.md' });
+  });
+
   it('removes a build with its reviews and names its members', async () => {
     const store = await open();
     const made = await store.create(input);

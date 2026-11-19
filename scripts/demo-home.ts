@@ -8,10 +8,14 @@
  *
  * The root holds `claude/` (use as ATRIUM_CLAUDE_HOME) and `atrium/` (use as ATRIUM_HOME).
  */
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { sampleReview } from '../server/review/fake-reviewer';
+import { BuildSchema, ReviewSchema, type Build, type Review } from '../shared/schema';
 import { transcript, type TranscriptBuilder } from '../test/fixtures/builder';
 import { standardHome } from '../test/fixtures/homes';
 
@@ -20,13 +24,18 @@ export const DEMO_IDS = {
   failed: 'd0000002-0000-4000-8000-00000000000b',
   unseen: 'd0000003-0000-4000-8000-00000000000c',
   quiet: 'd0000004-0000-4000-8000-00000000000d',
+  build: 'd0000005-0000-4000-8000-00000000000e',
 } as const;
+
+export const DEMO_BUILD_ID = 'b0000005-0000-4000-8000-00000000000e';
+const DEMO_REVIEW_ID = 'c0000005-0000-4000-8000-00000000000e';
 
 export const DEMO_TITLES = {
   question: 'Rate limits for the public API',
   failed: 'Nightly ledger import',
   unseen: 'Rework the docs navigation',
   quiet: 'Tune the forecast model features',
+  build: 'Retry-After on rate-limited replies',
 } as const;
 
 const MINUTE = 60_000;
@@ -108,6 +117,84 @@ function quiet(now: number): TranscriptBuilder {
   return b.awaySummary('Features were pruned and a holiday flag added; error is 6% lower and a draft pull request is open.');
 }
 
+const LIMITER_BEFORE = `export function limit(bucket, handler) {
+  return (request) => handler(request);
+}
+`;
+const LIMITER_AFTER = `const WINDOW_SECONDS = 60;
+
+export function limit(bucket, handler) {
+  return (request) => {
+    const reply = handler(request);
+    if (!bucket.take(request.key)) return { status: 429 };
+    return reply;
+  };
+}
+`;
+
+/**
+ * A real git repository for a build's session to live in: one commit, then an uncommitted
+ * change, so a review has something to read. Returns the directory and the commit.
+ */
+function demoRepo(root: string, name: string): { dir: string; base: string; hash: string } {
+  const dir = join(root, 'repos', name);
+  mkdirSync(join(dir, 'src'), { recursive: true });
+  mkdirSync(join(dir, 'docs', 'specs'), { recursive: true });
+  const git = (...args: string[]): string =>
+    execFileSync('git', args, { cwd: dir, env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } }).toString().trim();
+  git('init', '-q', '-b', 'main');
+  writeFileSync(join(dir, 'src', 'limiter.js'), LIMITER_BEFORE);
+  writeFileSync(join(dir, 'docs', 'specs', 'retry-after-design.md'), '# Retry-After\n\nA caller over the limit is refused before the handler runs, and told when to retry.\n');
+  git('add', '-A');
+  git('-c', 'user.name=Atrium demo', '-c', 'user.email=demo@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
+  writeFileSync(join(dir, 'src', 'limiter.js'), LIMITER_AFTER);
+  const base = git('rev-parse', 'HEAD');
+  // The same hash `diffSince` gives this change (no untracked files), so a review written here is not outdated.
+  const diff = execFileSync('git', ['diff', '--no-color', '--no-ext-diff', base, '--'], { cwd: dir });
+  return { dir, base, hash: createHash('sha256').update(diff.toString()).update('\0').update('').digest('hex') };
+}
+
+function building(now: number, cwd: string, title: string): TranscriptBuilder {
+  const b = transcript({ cwd, start: ago(50, now) }).customTitle(title);
+  b.human('Callers we rate-limit should be told when to retry. Write that up first.');
+  edit(b, join(cwd, 'docs/specs/retry-after-design.md')).say('The spec says a refused caller gets Retry-After, and is refused before the handler runs.');
+  b.human('Build it');
+  edit(b, join(cwd, 'src/limiter.js'));
+  return b.say('The limiter refuses callers over the limit.');
+}
+
+/**
+ * A session in a git repository of its own that wrote a spec and then code: the start of a build.
+ * Under an id and title of the caller's choosing, so a test can have one to itself.
+ */
+export function writeBuildSession(
+  root: string, id: string, title: string, now: number = Date.now(), project = `build-${id.slice(0, 8)}`,
+): { cwd: string; base: string; hash: string } {
+  const { dir, base, hash } = demoRepo(root, project);
+  building(now, dir, title).write(join(root, 'claude'), id);
+  return { cwd: dir, base, hash };
+}
+
+/** The demo's build: tracked, and reviewed once with findings waiting, so the Network opens with a review to triage. */
+function writeDemoBuild(root: string, atriumHome: string, now: number): void {
+  const { cwd, base, hash } = writeBuildSession(root, DEMO_IDS.build, DEMO_TITLES.build, now, 'harbor-gateway');
+  const build: Build = {
+    id: DEMO_BUILD_ID, title: DEMO_TITLES.build, cwd, baseRef: base, sessionIds: [DEMO_IDS.build], specPath: null, planPath: null,
+    implementer: 'claude', phaseOverrides: {}, evidence: {}, lastEditBy: null, createdAt: now - 45 * MINUTE, closedAt: null,
+  };
+  const diff = { text: '', stat: '', files: ['src/limiter.js'], hash: 'demo', bytes: 0, insertions: 0, deletions: 0 };
+  const reply = sampleReview({ cwd, baseRef: base, diff, specText: null, planText: null, focus: '', prior: [] });
+  const review: Review = {
+    id: DEMO_REVIEW_ID, buildId: DEMO_BUILD_ID, round: 1, reviewer: 'codex', model: 'default', baseRef: base, diffHash: hash, focus: '',
+    status: 'done', startedAt: now - 12 * MINUTE, endedAt: now - 11 * MINUTE, verdict: reply.verdict, summary: reply.summary,
+    findings: reply.findings.map((f, i) => ({ ...f, id: `demo-finding-${i + 1}`, state: 'open' as const })), outdated: false,
+  };
+  const dir = join(atriumHome, 'builds', DEMO_BUILD_ID);
+  mkdirSync(join(dir, 'reviews'), { recursive: true });
+  writeFileSync(join(dir, 'build.json'), JSON.stringify(BuildSchema.parse(build), null, 2));
+  writeFileSync(join(dir, 'reviews', `${DEMO_REVIEW_ID}.json`), JSON.stringify(ReviewSchema.parse(review), null, 2));
+}
+
 /** One more session left waiting on the demo's question, under an id and title of the caller's choosing (each can be answered once). */
 export function writeLeftQuestion(claudeHome: string, id: string, title: string, now: number = Date.now()): void {
   question(now, title).write(claudeHome, id);
@@ -125,6 +212,7 @@ export function writeDemoHome(root: string, now: number = Date.now()): { claudeH
   quiet(now).write(claudeHome, DEMO_IDS.quiet);
   const docs = unseen(now);
   docs.write(claudeHome, DEMO_IDS.unseen);
+  writeDemoBuild(root, atriumHome, now);
   // Run in Atrium, last looked at after its second turn: three turns are unseen.
   const state = {
     seen: { [DEMO_IDS.unseen]: { at: now - 100 * MINUTE, stationUuid: docs.uuids[1] } },

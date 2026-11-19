@@ -11,6 +11,12 @@ It does two things a terminal cannot:
    option comparisons) on a canvas beside the conversation, and you answer through them:
    select a node and ask, rename and send edits, choose an option, approve a plan.
 
+3. **A build has a place and a second opinion.** A session (or several) can be tracked as a
+   build: five phases, Explore, Spec, Plan, Implement, Review, drawn as a track and worked
+   out from what the sessions wrote. One click has a model from the other vendor (Codex for
+   Claude's work, Claude for Codex's) review the diff against the spec and plan; you choose
+   which findings go back to the session.
+
 Atrium reads Claude Code's own transcripts under `~/.claude/projects`, so sessions started
 in the terminal appear in Atrium and sessions started in Atrium can be resumed in the
 terminal. Sessions Atrium did not start are read-only until you continue them here.
@@ -52,6 +58,25 @@ actions (fork, rename, pin, archive, mark unseen, copy the resume command, conti
 and "Turn automatic summaries off/on". In a session, `g n` opens the next session that
 needs you.
 
+## Builds and reviews
+
+"Track as a build" (session menu, palette, or the offer in the Brief of a session that wrote
+a spec or plan) makes the session a build. Its phase shows beside the project and branch on
+its row and in its header; `g b` opens the **Build** tab: the track (select a phase to go to
+the turn where it began), the spec, plan and base commit, the build's sessions, and its
+reviews. Phases are worked out from the files the sessions wrote (`specs/`, `plans/`, then
+anything else); the `…` menu marks a phase done or skipped when that guess is wrong.
+
+"Review with Codex" in the Build tab starts a review; nothing starts one for you. Findings
+come back grouped by weight. Tick the ones you agree with and send them to a session as one
+message, dismiss the rest, then "Review again" to have the reviewer check the fixes. While
+findings wait, the session they would go to sits under **Needs you**. A review is marked
+when the code has changed since it ran.
+
+"Turn builds and reviews off" in the `⌘K` palette (`settings.builds` in
+`ATRIUM_HOME/state.json`) hides all of it and refuses new reviews. Nothing is deleted;
+turning it back on restores every build and review.
+
 A new session takes a directory, a first message, a permission mode and a model. The
 model list is Claude Code's own aliases (`opus`, `sonnet`, `haiku`); "Claude Code default"
 sends none and the session uses whatever Claude Code is set to.
@@ -88,6 +113,22 @@ A summary also says what the session is waiting on you for, if anything. While i
 the last turn and the session was active within a week, that raises the session to
 **Needs you** until a new turn starts, whether or not you have looked at it.
 
+## Model calls you start
+
+A review is one run of the reviewer, started by you, on your account with that vendor:
+
+- **Codex** (`@openai/codex-sdk`, your existing Codex sign-in in `~/.codex`): the diff since
+  the build's base commit (up to 200 KB; beyond that the reviewer reads the files), the spec
+  and the plan go to OpenAI. Codex runs in the repository with a read-only sandbox, no
+  network, no approvals and no web search. Codex keeps its own record of the run under
+  `~/.codex/sessions`.
+- **Claude** (Agent SDK, default model `opus`): the same material goes to Anthropic. The run
+  may use Read, Grep and Glob and nothing else, and is not kept as a session.
+
+A review stops after 15 minutes, can be cancelled, and is never retried or started in the
+background. What a reviewer writes is shown as plain text and reaches a session only as the
+findings you tick. Tests and `npm run demo` use a scripted reviewer and reach no model.
+
 ## Notifications
 
 The bell in the Network's top bar (or "Turn notifications on" in the palette) asks the
@@ -109,7 +150,7 @@ choice is kept in this browser.
 Everything below was verified on the **fake driver** only (`server/run/fake-driver.ts`),
 which writes transcripts in the same shapes as the CLI and emits the same driver events.
 
-- Unit and integration: `npm run typecheck && npm test` — 1083 tests (server: HTTP and
+- Unit and integration: `npm run typecheck && npm test` — 1219 tests (server: HTTP and
   WebSocket against temp homes, runner hub, permissions, canvas store/tools/feedback,
   summaries, index; web: components and stores against stubs).
 - Line coverage of `shared/` and `server/` (excluding `server/run/sdk-driver.ts` and
@@ -194,6 +235,20 @@ what is listed there. Three of its changes were then checked on a real model
 Not exercised live: "always allow" (it writes a permission rule to your settings)
 and long-running sessions over hours.
 
+### Reviews, checked against the real reviewers (2026-11-19)
+
+One review each of a two-line change in a scratch repository, through `ReviewService` with
+the real reviewers:
+
+- Codex ran on the existing sign-in with the read-only options, reported the commands it
+  ran as activity, and returned a review in the required JSON form in 19 s (one blocker,
+  correct file and line).
+- Claude (run with `haiku` to keep it small) used Glob and Read only, returned a blocker and
+  a missing-test finding in 8 s, and left no session behind.
+
+Not checked: a review started from the browser against a real reviewer, a diff over 200 KB,
+a review that takes minutes, and Codex on a machine where it is not signed in.
+
 ## Not yet verified
 
 Against the real SDK, as built (the live check list from the runner task):
@@ -219,6 +274,6 @@ colour scheme.
 
 Desktop packaging; letting terminal sessions draw on the canvas (a stdio MCP bridge); git
 worktree management and a diff review queue; multi-machine sync; notifications outside the
-browser tab; editing files in Atrium; Codex or other agent backends; free-form drawing on
+browser tab; editing files in Atrium; running Codex or other agents as sessions (Codex only reviews); free-form drawing on
 the canvas; exporting visuals; selecting several nodes or a group on a diagram at once (to
 ask about a pair, or about everything in a region, the owner still names them in words).

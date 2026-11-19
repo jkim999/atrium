@@ -117,7 +117,7 @@ something else.
 | Segment | Phase state |
 |---|---|
 | Solid, text colour | Done |
-| Solid, ending in a ring | Active (the ring pulses only while a member session or a review is running) |
+| Solid, ending in a ring | Active (it does not pulse: nothing on a line does) |
 | Solid, ending in the large ring with a dot, amber | Review has findings waiting for the owner |
 | Hairline (`--rule-strong`) | Ahead |
 | Not drawn; the gap stays | Skipped |
@@ -131,7 +131,9 @@ colour, no severity colours (§5.5).
 turns). A session in a build gains one item on that meta line, in the row and in the
 session header alike: the five-segment track at 40 × 8 px followed by the active
 phase's name as a word ("Review"). The word is what is read at a glance; the track
-says how far along. With findings waiting it reads "Review · 3 to triage".
+says how far along. With findings waiting the header's reads "Review · 3 to triage"; the
+row's stays the word alone, in amber, because the row's standing sentence already counts
+the findings and the project and branch need the room.
 
 - It sits on the existing meta line, so no row or header changes height. When the
   line is short of room the project name truncates first, then the branch.
@@ -230,9 +232,8 @@ plays on load, on tab switch, or for anything started from the keyboard.
 |---|---|---|
 | A phase completes | Its segment draws out, then the ring moves to the next | 280 ms, `--ease-out` |
 | Findings arrive | The list rises 6 px in as one group (no stagger) | 220 ms |
-| Findings sent or dismissed | They collapse to their one-line record | 220 ms |
+| Findings sent or dismissed | They are replaced by their one-line record, without motion | — |
 | Session moves to Needs you | Existing row glide and amber underline | 260 ms |
-| Review running | The ring pulses, as a running turn's does | — |
 
 Under `prefers-reduced-motion` each is an opacity change of at most 150 ms or
 nothing. No new easing, duration or keyframe names beyond the existing tokens.
