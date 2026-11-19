@@ -1,6 +1,7 @@
 import type { SessionEntry, StandingSource } from '@shared/schema';
 import { Pencil } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useRef } from 'react';
+import { PhaseMark } from '../build/PhaseTrack';
 import { IconButton } from '../ui/IconButton';
 import { StateMark, attentionLabel } from '../ui/StateMark';
 import { withCode } from '../ui/with-code';
@@ -90,7 +91,10 @@ export function TitleBlock({ entry, renaming, onRenaming, onRename, error, now }
         )}
       </div>
       {error && <p className="ses-title-block__error" role="alert">{error}</p>}
-      <p className="ses-title-block__meta truncate">{metaParts(entry).join(' · ')}</p>
+      <p className="ses-title-block__meta">
+        <span className="truncate">{metaParts(entry).join(' · ')}</span>
+        {entry.build && <PhaseMark build={entry.build} />}
+      </p>
       <p className="ses-title-block__standing" title={standing}>
         <StateMark attention={entry.attention} size="sm" decorative />
         <span className="ses-title-block__state" data-attention={entry.attention}>{attentionLabel(entry.attention)}</span>

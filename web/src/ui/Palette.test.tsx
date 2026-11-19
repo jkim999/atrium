@@ -291,4 +291,18 @@ describe('Palette', () => {
     await user.keyboard('{Meta>}k{/Meta}');
     await waitFor(() => expect(optionNames()).toContain('Turn automatic summaries on'));
   });
+
+  it('switches builds and reviews off and back on', async () => {
+    const user = userEvent.setup();
+    get.mockImplementation(async (path: string) => (path === '/settings' ? { autoSummary: true, builds: true } : []));
+    patch.mockResolvedValue({ autoSummary: true, builds: false });
+    mount();
+    await user.keyboard('{Meta>}k{/Meta}');
+    await waitFor(() => expect(optionNames()).toContain('Turn builds and reviews off'));
+    await user.keyboard('builds and{Enter}');
+    expect(patch).toHaveBeenCalledWith('/settings', { builds: false });
+    get.mockImplementation(async (path: string) => (path === '/settings' ? { autoSummary: true, builds: false } : []));
+    await user.keyboard('{Meta>}k{/Meta}');
+    await waitFor(() => expect(optionNames()).toContain('Turn builds and reviews on'));
+  });
 });

@@ -4,7 +4,7 @@
  * one modal in the app, a native <dialog>: the owner asked for it, and it must
  * hold the keyboard until it is dismissed.
  */
-import { ArrowLeft, Bell, Check, ChevronRight, Contrast, FileText, Keyboard, Layers, type LucideIcon, Monitor, Moon, Plus, Search, Sun } from 'lucide-react';
+import { ArrowLeft, Bell, Check, ChevronRight, Contrast, FileText, Keyboard, Layers, type LucideIcon, Milestone, Monitor, Moon, Plus, Search, Sun } from 'lucide-react';
 import {
   type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent,
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
@@ -39,6 +39,7 @@ const ACTION_ICONS: Record<ActionId, LucideIcon> = {
   shortcuts: Keyboard,
   session: ChevronRight,
   'auto-summary': FileText,
+  builds: Milestone,
 };
 
 /** Navigation state the Network reads to open its New session panel. */
@@ -95,6 +96,8 @@ function useRun(): (hit: Hit) => void {
         return usePrefs.getState().setLook('transit');
       case 'auto-summary':
         return void useSettings.getState().setAutoSummary(useSettings.getState().autoSummary === false);
+      case 'builds':
+        return void useSettings.getState().setBuilds(useSettings.getState().builds === false);
       case 'shortcuts':
         // After the palette has closed and handed focus back, so the sheet returns it to the same place.
         return void queueMicrotask(() => useShortcuts.getState().show());
@@ -188,6 +191,7 @@ function useHits(query: string): Hit[] {
   const notify = useNotifyStatus();
   const session = useSessionActions((state) => state.actions);
   const autoSummary = useSettings((state) => state.autoSummary);
+  const builds = useSettings((state) => state.builds);
   // Asked for each time the palette opens: the setting can also be changed in the state file.
   useEffect(() => void useSettings.getState().load(), []);
 
@@ -199,8 +203,8 @@ function useHits(query: string): Hit[] {
   }, [query, ordered]);
 
   return useMemo(
-    () => [...sessionHits(query, ordered, known), ...actionHits(query, { theme, look, batchRuns, onNetwork, notify, session, autoSummary })],
-    [query, ordered, known, theme, look, batchRuns, onNetwork, notify, session, autoSummary],
+    () => [...sessionHits(query, ordered, known), ...actionHits(query, { theme, look, batchRuns, onNetwork, notify, session, autoSummary, builds })],
+    [query, ordered, known, theme, look, batchRuns, onNetwork, notify, session, autoSummary, builds],
   );
 }
 

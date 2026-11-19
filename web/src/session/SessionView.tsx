@@ -9,6 +9,9 @@ import { useOpenSession } from '../state/open-session';
 import { groupEntries, useSessions } from '../state/sessions';
 import { type SessionAction, publishSessionActions } from '../ui/session-actions';
 import type { MissedVisual } from '../state/missed-visuals';
+import { BuildPanel } from '../build/BuildPanel';
+import { TrackOffer } from '../build/TrackOffer';
+import { trackAsBuild, useBuildsOn } from '../build/build-actions';
 import { BriefPanel } from './BriefPanel';
 import { BriefWaiting } from './BriefWaiting';
 import { Composer } from './Composer';
@@ -132,6 +135,8 @@ function SessionSide({ detail, panel, unviewed, waiting, onSend, onFork, onStati
     <SidePanel
       panel={panel}
       unviewed={unviewed}
+      build={entry.build ? <BuildPanel entry={entry} /> : undefined}
+      openFindings={entry.build?.openFindings ?? 0}
       brief={(
         <BriefPanel
           entry={entry}
@@ -200,6 +205,9 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
     },
     onStep: (direction) => conversation.current?.step(direction),
     onTab: panel.setTab,
+    onBuild: () => {
+      if (entry.build !== undefined) panel.setTab('build');
+    },
     onTogglePanel: panel.toggleCollapsed,
     onRename: () => setRenaming(true),
     onAnswer: focusFirstCard,
@@ -219,6 +227,13 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
     await store.send(text);
     conversation.current?.jumpToLatest();
   };
+  // A build is started from the menu, the palette or the Brief's offer; each ends on the Build tab.
+  const buildsOn = useBuildsOn();
+  const inBuild = entry.build !== undefined;
+  const track = async () => {
+    await trackAsBuild(entry.id);
+    panel.setTab('build');
+  };
   // The same actions as the header menu and the composer, offered to the command palette while this session is open.
   const { id, live, pinned, archived } = entry;
   useEffect(() => {
@@ -232,11 +247,13 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
       { key: 'archive', label: archived ? 'Unarchive this session' : 'Archive this session', run: quietly('archiving', () => store.setFlags({ archived: !archived })) },
       { key: 'unseen', label: 'Mark this session unseen', run: quietly('marking unseen', store.markUnseen) },
       { key: 'resume', label: 'Copy the resume command', run: quietly('copying', () => copyText(resumeCommand(id))) },
+      ...(inBuild ? [{ key: 'build-open', label: 'Show this session\'s build', run: () => panel.setTab('build') }] : []),
+      ...(buildsOn && !inBuild ? [{ key: 'build-track', label: 'Track this session as a build', run: quietly('tracking as a build', track) }] : []),
     ];
     return publishSessionActions(actions);
     // `store` holds the actions and never changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, live, pinned, archived]);
+  }, [id, live, pinned, archived, inBuild, buildsOn]);
   const open = openRequests(permissions, resolutions);
   // The last turn can still return results only while something is running it or it waits on the owner.
   const turnActive = entry.running !== undefined || open.length > 0 || (entry.live === 'external' && entry.attention === 'working');
@@ -246,7 +263,10 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
     await send(text);
   };
   const waiting = (
-    <BriefWaiting entry={entry} brief={brief} asked={asked} open={open} onDecide={store.decide} onGoToCard={focusFirstCard} onAnswer={answerLeft} />
+    <>
+      {buildsOn && <TrackOffer entry={entry} brief={brief} onTracked={() => panel.setTab('build')} />}
+      <BriefWaiting entry={entry} brief={brief} asked={asked} open={open} onDecide={store.decide} onGoToCard={focusFirstCard} onAnswer={answerLeft} />
+    </>
   );
   const mode = panel.collapsed ? 'collapsed' : panel.expanded ? 'expanded' : 'open';
 
@@ -263,6 +283,7 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
         onRename={store.rename}
         onFlags={store.setFlags}
         onMarkUnseen={store.markUnseen}
+        onTrack={buildsOn && !inBuild ? track : undefined}
         panelCollapsed={panel.collapsed}
         unviewed={unviewed}
         onShowPanel={() => panel.setCollapsed(false)}

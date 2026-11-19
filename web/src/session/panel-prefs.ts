@@ -16,7 +16,7 @@ export const MAIN_MIN = 380;
 /** Below this the panel takes the conversation's place instead of sitting beside it. */
 export const NARROW_QUERY = '(max-width: 860px)';
 
-export type PanelTab = 'brief' | 'canvas';
+export type PanelTab = 'brief' | 'canvas' | 'build';
 export type PanelPrefs = {
   /** The Brief tab's width. */
   width: number;
@@ -132,6 +132,12 @@ export function usePanel(opensOn: PanelTab | null = null): PanelState {
     setTab: (next) => {
       manualAt.current = Date.now();
       setBrought(null);
+      // The Build tab exists for some sessions only, so it is shown for this view and not remembered.
+      if (next === 'build') {
+        setBrought('build');
+        update(() => ({ collapsed: false }));
+        return;
+      }
       update(() => ({ tab: next, collapsed: false }));
     },
     showTab: setBrought,

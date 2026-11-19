@@ -15,7 +15,7 @@ export type SessionHit = {
   station?: { uuid: string; label: string };
 };
 
-export type ActionId = 'new-session' | 'theme-light' | 'theme-dark' | 'theme-system' | 'look-graphite' | 'look-transit' | 'batch-runs' | 'network' | 'notify' | 'shortcuts' | 'session' | 'auto-summary';
+export type ActionId = 'new-session' | 'theme-light' | 'theme-dark' | 'theme-system' | 'look-graphite' | 'look-transit' | 'batch-runs' | 'network' | 'notify' | 'shortcuts' | 'session' | 'auto-summary' | 'builds';
 /** `id: 'session'` is an action of the open session; its `key` names it in the session-actions store. */
 export type ActionHit = { kind: 'action'; key: string; id: ActionId; label: string; current?: boolean };
 export type Hit = SessionHit | ActionHit;
@@ -91,9 +91,9 @@ export function sessionsToPeek(query: string, ordered: readonly SessionEntry[]):
   return [...byProject, ...rest].slice(0, PEEK_LIMIT);
 }
 
-export type ActionContext = { theme: ThemePref; look?: Look; batchRuns: boolean; /** Desktop notifications; the action is left out where the browser has none or blocks them. */ notify?: 'on' | 'off' | 'blocked' | 'unsupported'; /** Already on the Network: going there is not offered. */ onNetwork?: boolean; /** What the open session offers, listed first. */ session?: readonly { key: string; label: string }[]; /** Whether summaries are written unasked; left out until the server has said. */ autoSummary?: boolean | null };
+export type ActionContext = { theme: ThemePref; look?: Look; batchRuns: boolean; /** Desktop notifications; the action is left out where the browser has none or blocks them. */ notify?: 'on' | 'off' | 'blocked' | 'unsupported'; /** Already on the Network: going there is not offered. */ onNetwork?: boolean; /** What the open session offers, listed first. */ session?: readonly { key: string; label: string }[]; /** Whether summaries are written unasked; left out until the server has said. */ autoSummary?: boolean | null; /** Whether builds and reviews are shown; left out until the server has said. */ builds?: boolean | null };
 
-function allActions({ theme, look, batchRuns, onNetwork, notify, session = [], autoSummary }: ActionContext): ActionHit[] {
+function allActions({ theme, look, batchRuns, onNetwork, notify, session = [], autoSummary, builds }: ActionContext): ActionHit[] {
   const looked = (id: Look, label: string): ActionHit => ({
     kind: 'action', key: `look-${id}`, id: `look-${id}`, label: `Look: ${label}`, current: look === id,
   });
@@ -114,6 +114,9 @@ function allActions({ theme, look, batchRuns, onNetwork, notify, session = [], a
       : []),
     ...(typeof autoSummary === 'boolean'
       ? [{ kind: 'action', key: 'auto-summary', id: 'auto-summary', label: autoSummary ? 'Turn automatic summaries off' : 'Turn automatic summaries on' } as const]
+      : []),
+    ...(typeof builds === 'boolean'
+      ? [{ kind: 'action', key: 'builds', id: 'builds', label: builds ? 'Turn builds and reviews off' : 'Turn builds and reviews on' } as const]
       : []),
     ...(onNetwork ? [] : [{ kind: 'action', key: 'network', id: 'network', label: 'Go to Network' } as const]),
     { kind: 'action', key: 'shortcuts', id: 'shortcuts', label: 'Keyboard shortcuts' },

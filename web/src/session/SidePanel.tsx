@@ -12,6 +12,10 @@ export type SidePanelProps = {
   unviewed: number;
   brief: ReactNode;
   canvas: ReactNode;
+  /** The Build tab's content; the tab exists only for a session in a build. */
+  build?: ReactNode;
+  /** Findings of the build's review that wait on the owner; badges the Build tab. */
+  openFindings?: number;
 };
 
 const TABS_ID = 'session-panel';
@@ -94,18 +98,21 @@ function usePanelGlide(ref: RefObject<HTMLElement | null>, arrangement: string, 
 }
 
 /** Brief and Canvas beside the conversation. Stays mounted while hidden so the canvas keeps its state. */
-export function SidePanel({ panel, unviewed, brief, canvas }: SidePanelProps) {
+export function SidePanel({ panel, unviewed, brief, canvas, build, openFindings = 0 }: SidePanelProps) {
   const ref = useRef<HTMLElement>(null);
   usePanelGlide(ref, `${panel.collapsed}|${panel.expanded}|${panel.tab}`, panel.collapsed);
   const tabs = [
     { id: 'brief', label: 'Brief' },
     { id: 'canvas', label: 'Canvas', badge: <NewBadge count={unviewed} /> },
+    ...(build ? [{ id: 'build', label: 'Build', badge: <NewBadge count={openFindings} /> }] : []),
   ];
+  // A build that went away (removed, or builds switched off) leaves the Brief in its place.
+  const tab: PanelTab = panel.tab === 'build' && !build ? 'brief' : panel.tab;
   return (
-    <aside ref={ref} className="ses-panel" aria-label="Brief and canvas" hidden={panel.collapsed}>
+    <aside ref={ref} className="ses-panel" aria-label={build ? 'Brief, canvas and build' : 'Brief and canvas'} hidden={panel.collapsed}>
       {!panel.expanded && <Resizer panel={panel} />}
       <div className="ses-panel__bar">
-        <Tabs id={TABS_ID} label="Side panel" tabs={tabs} value={panel.tab} onChange={(id) => panel.setTab(id as PanelTab)} />
+        <Tabs id={TABS_ID} label="Side panel" tabs={tabs} value={tab} onChange={(id) => panel.setTab(id as PanelTab)} />
         <IconButton
           label={panel.expanded ? 'Return the main area to the conversation' : 'Give the panel the main area'}
           size="sm"
@@ -118,10 +125,11 @@ export function SidePanel({ panel, unviewed, brief, canvas }: SidePanelProps) {
           <PanelRightClose size={14} aria-hidden="true" />
         </IconButton>
       </div>
-      <TabPanel tabsId={TABS_ID} id="brief" active={panel.tab === 'brief'} className="ses-panel__body">{brief}</TabPanel>
-      <TabPanel tabsId={TABS_ID} id="canvas" active={panel.tab === 'canvas'} keepMounted className="ses-panel__body ses-panel__body--canvas">
+      <TabPanel tabsId={TABS_ID} id="brief" active={tab === 'brief'} className="ses-panel__body">{brief}</TabPanel>
+      <TabPanel tabsId={TABS_ID} id="canvas" active={tab === 'canvas'} keepMounted className="ses-panel__body ses-panel__body--canvas">
         {canvas}
       </TabPanel>
+      {build && <TabPanel tabsId={TABS_ID} id="build" active={tab === 'build'} className="ses-panel__body">{build}</TabPanel>}
     </aside>
   );
 }

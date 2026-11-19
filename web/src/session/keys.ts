@@ -7,6 +7,8 @@ export type SessionKeys = {
   onNextNeeding: () => void;
   onStep: (direction: -1 | 1) => void;
   onTab: (tab: 'brief' | 'canvas') => void;
+  /** Show the Build tab, when the session is in a build. */
+  onBuild: () => void;
   onTogglePanel: () => void;
   onRename: () => void;
   /** Move focus to the card that is waiting on the owner, if there is one. */
@@ -24,7 +26,7 @@ function isAnswerChord(event: KeyboardEvent): boolean {
 
 /**
  * Single-key shortcuts for the Session view: `g h` home, `g n` the next session
- * that needs the owner, `[` `]` previous and
+ * that needs the owner, `g b` the Build tab, `[` `]` previous and
  * next turn, `b` `c` Brief and Canvas, `\` toggle the panel, `F2` rename, `a`
  * the card that needs an answer. None fire while a text field, anything
  * editable or a dialog has focus, or while a modifier is held. `⌥A` reaches
@@ -48,6 +50,7 @@ export function useSessionKeys(keys: SessionKeys): void {
       if (event.key === 'g') chordAt = Date.now();
       else if (event.key === 'h' && chord) handlers.onHome();
       else if (event.key === 'n' && chord) handlers.onNextNeeding();
+      else if (event.key === 'b' && chord) handlers.onBuild();
       else if (event.key === '[') handlers.onStep(-1);
       else if (event.key === ']') handlers.onStep(1);
       else if (event.key === 'b') handlers.onTab('brief');

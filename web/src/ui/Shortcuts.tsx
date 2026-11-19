@@ -43,6 +43,7 @@ export function shortcutGroups(): Group[] {
         { keys: ['F2'], does: 'Rename' },
         { keys: ['Esc'], does: 'Stop the running turn (from the message field)' },
         { keys: ['g', 'n'], does: 'Next session that needs you' },
+        { keys: ['g', 'b'], does: 'The Build tab, for a session in a build' },
         { keys: ['g', 'h'], does: 'Back to the Network' },
       ],
     },

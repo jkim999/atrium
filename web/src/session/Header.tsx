@@ -20,6 +20,7 @@ export type HeaderProps = {
   onRename: (title: string) => Promise<void>;
   onFlags: (flags: { pinned?: boolean; archived?: boolean }) => Promise<void>;
   onMarkUnseen: () => Promise<void>;
+  onTrack?: () => Promise<unknown>;
   panelCollapsed: boolean;
   /** Unviewed visuals; shown on the show-panel control while the panel is hidden. */
   unviewed: number;
@@ -70,6 +71,7 @@ export function Header(props: HeaderProps) {
           onRename={() => startRenaming(true)}
           onFlags={props.onFlags}
           onMarkUnseen={props.onMarkUnseen}
+          onTrack={props.onTrack}
           onError={setError}
         />
         {props.panelCollapsed && (

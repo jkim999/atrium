@@ -238,6 +238,15 @@
   color: var(--text-3);
 }
 
+/* The build's phase mark keeps its width; the project and branch give way to it. */
+.session-row__meta .phase-mark {
+  margin-left: auto;
+}
+
+.session-row__meta .phase-mark + .session-row__age {
+  margin-left: 0;
+}
+
 .session-row__age {
   flex: none;
   margin-left: auto;

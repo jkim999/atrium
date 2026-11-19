@@ -2,6 +2,7 @@ import type { SessionEntry, StandingSource } from '@shared/schema';
 import { Pin, SquareTerminal } from 'lucide-react';
 import { memo, useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { PhaseMark } from '../build/PhaseTrack';
 import { withCode } from '../ui/with-code';
 import { Line } from './Line';
 import { Age } from './age';
@@ -89,6 +90,7 @@ function TitleBlock({ entry, active, onActive }: SessionRowProps) {
         </span>
         {entry.origin === 'programmatic' && <span className="session-row__kind">batch</span>}
         {entry.archived && <span className="session-row__kind">archived</span>}
+        {entry.build && <PhaseMark build={entry.build} />}
         <Age at={entry.updatedAt} className="session-row__age num" />
       </div>
     </div>

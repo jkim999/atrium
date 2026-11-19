@@ -7,6 +7,7 @@
 import { type ServerEvent, SessionEntrySchema } from '@shared/schema';
 import { api } from '../api/client';
 import { type SocketHandle, connectSocket } from '../api/socket';
+import { applyBuildEvent } from './builds';
 import { useSessions } from './sessions';
 import { forgetSessions, pruneViewed, viewedSessionIds } from './viewed-visuals';
 
@@ -19,6 +20,7 @@ let reconnectListeners: ReadonlyArray<() => void> = [];
 function dispatch(event: ServerEvent): void {
   useSessions.getState().apply(event);
   if (event.type === 'sessions.changed') forgetSessions(event.removed);
+  applyBuildEvent(event);
   for (const listener of eventListeners) listener(event);
 }
 

@@ -23,7 +23,7 @@ export function Spinner() {
 
 export function Button({
   variant = 'outline', size = 'md', loading = false, icon, type = 'button',
-  className, children, onClick, disabled, ...rest
+  className, children, onClick, disabled, 'aria-disabled': unavailable, ...rest
 }: ButtonProps) {
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     if (loading) {
@@ -41,7 +41,8 @@ export function Button({
       data-size={size}
       data-loading={loading || undefined}
       disabled={disabled}
-      aria-disabled={loading || undefined}
+      // Unavailable but still focusable, so its label can say why (DESIGN.md, Layout and chrome).
+      aria-disabled={loading || unavailable || undefined}
       aria-busy={loading || undefined}
       onClick={handleClick}
     >

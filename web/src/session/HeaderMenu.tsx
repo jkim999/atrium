@@ -1,5 +1,5 @@
 import type { SessionEntry } from '@shared/schema';
-import { Archive, Copy, Ellipsis, EyeOff, Pencil, Pin, PinOff } from 'lucide-react';
+import { Archive, Copy, Ellipsis, EyeOff, Milestone, Pencil, Pin, PinOff } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { IconButton } from '../ui/IconButton';
 import { Popover } from '../ui/Popover';
@@ -10,13 +10,15 @@ export type HeaderMenuProps = {
   onRename: () => void;
   onFlags: (flags: { pinned?: boolean; archived?: boolean }) => Promise<void>;
   onMarkUnseen: () => Promise<void>;
+  /** Start a build from this session; absent when it is in one or builds are switched off. */
+  onTrack?: () => Promise<unknown>;
   /** Told why an action failed (or null when one starts), to show beside the title. */
   onError: (message: string | null) => void;
 };
 
 type Item = { label: string; icon: ReactNode; run: () => void | Promise<unknown> };
 
-function itemsFor({ entry, onRename, onFlags, onMarkUnseen }: HeaderMenuProps): Item[] {
+function itemsFor({ entry, onRename, onFlags, onMarkUnseen, onTrack }: HeaderMenuProps): Item[] {
   return [
     { label: 'Rename', icon: <Pencil size={14} aria-hidden="true" />, run: onRename },
     entry.pinned
@@ -28,6 +30,7 @@ function itemsFor({ entry, onRename, onFlags, onMarkUnseen }: HeaderMenuProps): 
       run: () => onFlags({ archived: !entry.archived }),
     },
     { label: 'Mark unseen', icon: <EyeOff size={14} aria-hidden="true" />, run: onMarkUnseen },
+    ...(onTrack ? [{ label: 'Track as a build', icon: <Milestone size={14} aria-hidden="true" />, run: onTrack }] : []),
     {
       label: 'Copy resume command',
       icon: <Copy size={14} aria-hidden="true" />,
