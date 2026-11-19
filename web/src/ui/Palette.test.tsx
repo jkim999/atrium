@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setApiForTests } from '../api/client';
 import { PREFS_KEY, usePrefs } from '../state/prefs';
+import { resetSettingsForTests } from '../state/settings';
 import { resetSessionsForTests, useSessions } from '../state/sessions';
 import { resetStationIndexForTests, useStationIndex } from '../state/station-index';
 import { makeEntry } from '../test-fixtures';
@@ -11,6 +12,9 @@ import { Palette } from './Palette';
 import { PaletteTrigger } from './PaletteTrigger';
 import { actionHits } from './palette-items';
 import { usePalette } from './palette-store';
+import { publishSessionActions } from './session-actions';
+import { Shortcuts } from './Shortcuts';
+import { useShortcuts } from './shortcuts-store';
 
 function Where() {
   const location = useLocation();
@@ -28,11 +32,13 @@ const forecast = makeEntry({ title: 'Tune the forecast model features', project:
 describe('Palette', () => {
   let restore = () => {};
   const get = vi.fn();
+  const patch = vi.fn();
 
   const mount = () => render(
     <MemoryRouter initialEntries={['/']}>
       <PaletteTrigger />
       <Palette />
+      <Shortcuts />
       <Where />
     </MemoryRouter>,
   );
@@ -42,9 +48,12 @@ describe('Palette', () => {
     resetStationIndexForTests();
     localStorage.clear();
     usePalette.setState({ open: false, opener: null });
+    useShortcuts.setState({ open: false, opener: null });
     usePrefs.setState({ theme: 'system' });
+    resetSettingsForTests();
     get.mockReset().mockResolvedValue([]);
-    restore = setApiForTests({ get: get as never });
+    patch.mockReset();
+    restore = setApiForTests({ get: get as never, patch: patch as never });
     useSessions.getState().apply({ type: 'sessions.changed', entries: [rate, ledger, docs, forecast], removed: [] });
   });
   afterEach(() => restore());
@@ -69,7 +78,7 @@ describe('Palette', () => {
       rate.title, ledger.title, forecast.title, docs.title,
     ]);
     expect(names.slice(4)).toEqual([
-      'New session', 'Theme: light', 'Theme: dark', 'Theme: system, current', 'Look: Graphite, current', 'Look: Transit', 'Show batch runs',
+      'New session', 'Theme: light', 'Theme: dark', 'Theme: system, current', 'Look: Graphite, current', 'Look: Transit', 'Show batch runs', 'Keyboard shortcuts',
     ]);
   });
 
@@ -122,7 +131,7 @@ describe('Palette', () => {
     expect(options[options.length - 1]?.getAttribute('aria-selected')).toBe('true');
     await user.keyboard('{Enter}');
     expect(where()).toBe('/');
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Search sessions and actions' })).toBeNull();
   });
 
   it('Escape closes and returns focus to where it was', async () => {
@@ -207,14 +216,16 @@ describe('Palette', () => {
         activity: { edits: 0, commands: 0, reads: 0, searches: 0, agents: 0, errors: 0 }, toolCalls: 0, files: [], replyExcerpt: '',
       }]
       : []));
+    // The palette also reads the settings when it opens; that is not a peek.
+    const peeks = () => get.mock.calls.map(([path]) => path as string).filter((path) => path !== '/settings');
     mount();
     await user.keyboard('{Meta>}k{/Meta}');
     await user.keyboard('ze');
     await new Promise((resolve) => setTimeout(resolve, 260));
-    expect(get).not.toHaveBeenCalled();
+    expect(peeks()).toEqual([]);
     await user.keyboard('b');
     await waitFor(() => expect(screen.getByText('Sketch the zebra limiter')).toBeTruthy());
-    const paths = get.mock.calls.map(([path]) => path as string);
+    const paths = peeks();
     expect(paths).toHaveLength(8);
     expect(paths.every((path) => /^\/sessions\/[^/]+\/stations$/.test(path))).toBe(true);
     // a title match needs no peek
@@ -222,7 +233,7 @@ describe('Palette', () => {
     await user.clear(screen.getByRole('combobox'));
     await user.keyboard('ledger');
     await new Promise((resolve) => setTimeout(resolve, 260));
-    expect(get).not.toHaveBeenCalled();
+    expect(peeks()).toEqual([]);
   });
 
   it('says so when nothing matches', async () => {
@@ -231,5 +242,53 @@ describe('Palette', () => {
     await user.keyboard('{Meta>}k{/Meta}');
     await user.keyboard('qqqq');
     expect(screen.getByText(/Nothing matches “qqqq”/)).toBeTruthy();
+  });
+
+  it("lists the open session's actions first and runs the one chosen; they go when the session closes", async () => {
+    const user = userEvent.setup();
+    const fork = vi.fn();
+    const withdraw = publishSessionActions([{ key: 'fork', label: 'Fork this session', run: fork }]);
+    mount();
+    await user.keyboard('{Meta>}k{/Meta}');
+    expect(optionNames().slice(4, 6)).toEqual(['Fork this session', 'New session']);
+    await user.keyboard('fork{Enter}');
+    expect(fork).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => withdraw());
+    await user.keyboard('{Meta>}k{/Meta}');
+    expect(optionNames()).not.toContain('Fork this session');
+  });
+
+  it('? opens the shortcut sheet and Escape closes it; not while typing; the palette opens it too', async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.keyboard('?');
+    const sheet = screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    expect(within(sheet).getByText('Write a message')).toBeTruthy();
+    expect(within(sheet).getByText('Filter by project')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await user.keyboard('{Meta>}k{/Meta}');
+    await user.keyboard('?');
+    expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).toBeNull();
+    await user.clear(screen.getByRole('combobox'));
+    await user.keyboard('keyboard{Enter}');
+    expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Search sessions and actions' })).toBeNull();
+  });
+
+  it('offers the automatic-summaries switch once the server has said how it is set, and flips it', async () => {
+    const user = userEvent.setup();
+    get.mockImplementation(async (path: string) => (path === '/settings' ? { autoSummary: true } : []));
+    patch.mockResolvedValue({ autoSummary: false });
+    mount();
+    await user.keyboard('{Meta>}k{/Meta}');
+    await waitFor(() => expect(optionNames()).toContain('Turn automatic summaries off'));
+    await user.keyboard('automatic{Enter}');
+    expect(patch).toHaveBeenCalledWith('/settings', { autoSummary: false });
+    get.mockImplementation(async (path: string) => (path === '/settings' ? { autoSummary: false } : []));
+    await user.keyboard('{Meta>}k{/Meta}');
+    await waitFor(() => expect(optionNames()).toContain('Turn automatic summaries on'));
   });
 });

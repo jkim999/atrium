@@ -9,6 +9,7 @@ import { startNotifications } from './state/notify';
 import { useSessions } from './state/sessions';
 import { Banner } from './ui/Banner';
 import { Palette } from './ui/Palette';
+import { Shortcuts } from './ui/Shortcuts';
 
 /* Registered in development only; the import is dropped from production builds. */
 const DevKit: ComponentType | null = import.meta.env.DEV ? lazy(() => import('./dev/Kit')) : null;
@@ -85,6 +86,7 @@ export function Shell() {
         </Routes>
       </main>
       <Palette />
+      <Shortcuts />
     </div>
   );
 }

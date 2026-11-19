@@ -1,6 +1,6 @@
 /**
  * Directory combobox: a text field that accepts any path and suggests recent
- * directories. Standard ARIA combobox with a listbox; the field keeps focus.
+ * directories, from the moment it has focus. Standard ARIA combobox with a listbox; the field keeps focus.
  */
 import { type KeyboardEvent, type Ref, useId, useState } from 'react';
 
@@ -51,8 +51,10 @@ export function DirField({ value, onChange, recent, errorId, hintId, inputRef }:
     if (event.key === 'Enter' && chosen !== undefined) {
       event.preventDefault(); // choose the suggestion; do not submit the form
       pick(chosen);
-    } else if (event.key === 'Escape' && showing) {
-      event.stopPropagation(); // the first Escape closes the list, not the panel
+    } else if (event.key === 'Escape' && showing && (highlighted >= 0 || value.trim() !== '')) {
+      // The first Escape closes a list the owner is using, not the panel. A list that only
+      // opened with the field (nothing typed, nothing highlighted) does not cost a second Escape.
+      event.stopPropagation();
       close();
     }
   };
@@ -82,6 +84,8 @@ export function DirField({ value, onChange, recent, errorId, hintId, inputRef }:
           setHighlighted(-1);
         }}
         onClick={() => setOpen(true)}
+        // Shown as soon as the field has focus: the recent directories are the likely answer.
+        onFocus={() => setOpen(true)}
         onBlur={close}
         onKeyDown={onKeyDown}
       />

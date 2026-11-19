@@ -4,11 +4,13 @@ import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
 import { Skeleton } from '../ui/Skeleton';
 import { Stamp } from './Stamp';
-import { ago } from './format';
+import { ago, plural } from './format';
 
 export type SummaryBlockProps = {
   summary: Brief['summary'];
   recap: Brief['recap'];
+  /** How many turns began after the recap was written; it is then labelled as behind by that many. */
+  turnsSinceRecap?: number;
   state: 'idle' | 'pending' | 'failed';
   /** Offer "Write a summary" when there is none and nothing else on the panel asks for one. */
   offer: boolean;
@@ -54,7 +56,7 @@ function Written({ summary, state, onRefresh, now }: Pick<SummaryBlockProps, 'st
 }
 
 /** The model-written summary when there is one, else Claude Code's own recap; both labelled with their age. */
-export function SummaryBlock({ summary, recap, state, offer, onRefresh, now }: SummaryBlockProps) {
+export function SummaryBlock({ summary, recap, turnsSinceRecap = 0, state, offer, onRefresh, now }: SummaryBlockProps) {
   const failed = state === 'failed' && (
     <p className="ses-brief__quiet">
       The summary could not be written. Everything below still comes straight from the transcript.{' '}
@@ -84,7 +86,10 @@ export function SummaryBlock({ summary, recap, state, offer, onRefresh, now }: S
     <section className="ses-summary">
       {recap && (
         <>
-          <Stamp className="ses-brief__label" parts={['Claude Code recap', ago(recap.at, now)]} />
+          <Stamp
+            className="ses-brief__label"
+            parts={['Claude Code recap', ago(recap.at, now), ...(turnsSinceRecap > 0 ? [`before the last ${plural(turnsSinceRecap, 'turn')}`] : [])]}
+          />
           <p className="ses-summary__standing">{recap.text}</p>
         </>
       )}

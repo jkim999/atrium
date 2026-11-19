@@ -95,6 +95,11 @@ export const PatchSessionBodySchema = z.object({
 });
 export type PatchSessionBody = z.infer<typeof PatchSessionBodySchema>;
 
+export const SettingsSchema = z.object({ autoSummary: z.boolean() });
+export type Settings = z.infer<typeof SettingsSchema>;
+export const PatchSettingsBodySchema = SettingsSchema.partial().strict();
+export type PatchSettingsBody = z.infer<typeof PatchSettingsBodySchema>;
+
 export const PutVisualBodySchema = z.object({
   spec: z.unknown(),
   positions: PositionsSchema.optional(),

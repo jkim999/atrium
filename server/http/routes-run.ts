@@ -10,6 +10,7 @@ import { RunError } from '../run/errors';
 import type { RunnerHub } from '../run/runner-hub';
 import type { AppDeps } from './deps';
 import { HttpError, ok, parseBody } from './envelope';
+import { defaultRename } from './routes-sessions';
 import type { Sockets } from './ws';
 
 export const INDEX_WAIT_MS = 10_000;
@@ -64,6 +65,25 @@ async function seenByOwner(deps: AppDeps, entry: SessionEntry): Promise<SessionE
   return (await deps.index.refresh(entry.id)) ?? entry;
 }
 
+const FORK_MARK = ' (fork)';
+const TITLE_MAX = 200;
+
+/** A fork's title: its source's, marked once, so the two can be told apart on the Network. */
+export function forkTitle(source: string): string {
+  const base = source.endsWith(FORK_MARK) ? source.slice(0, -FORK_MARK.length) : source;
+  return `${base.slice(0, TITLE_MAX - FORK_MARK.length)}${FORK_MARK}`;
+}
+
+/** Name the fork after its source. The fork itself has started; a title that cannot be written is only logged. */
+async function titleFork(deps: AppDeps, forkId: string, source: string | undefined): Promise<void> {
+  if (source === undefined || source.trim() === '') return;
+  try {
+    await (deps.rename ?? defaultRename)(forkId, forkTitle(source));
+  } catch (err) {
+    console.warn('atrium: the fork started but could not be titled', err);
+  }
+}
+
 export function registerRunRoutes(app: Hono, deps: AppDeps): void {
   const { index } = deps;
 
@@ -90,8 +110,11 @@ export function registerRunRoutes(app: Hono, deps: AppDeps): void {
   app.post('/api/sessions/:id/fork', async (c) => {
     const id = sessionIdParam(c.req.param('id'));
     const body = await parseBody(c, ForkBodySchema);
+    const source = index.get(id)?.title;
     const forkId = await hubCall(() => runnerOf(deps).fork(id, body.text));
-    return ok(c, await seenByOwner(deps, await indexedEntry(index, forkId)));
+    const entry = await indexedEntry(index, forkId);
+    await titleFork(deps, forkId, source);
+    return ok(c, await seenByOwner(deps, (await index.refresh(forkId)) ?? entry));
   });
 
   app.post('/api/sessions/:id/interrupt', async (c) => {

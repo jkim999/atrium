@@ -3,12 +3,16 @@ import { inDialog, shortcutBlocked } from '../ui/keys';
 
 export type SessionKeys = {
   onHome: () => void;
+  /** Open the next session that needs the owner, after this one in the Network's order. */
+  onNextNeeding: () => void;
   onStep: (direction: -1 | 1) => void;
   onTab: (tab: 'brief' | 'canvas') => void;
   onTogglePanel: () => void;
   onRename: () => void;
   /** Move focus to the card that is waiting on the owner, if there is one. */
   onAnswer: () => void;
+  /** Move focus to where a message is written (or, for a session that is not running, to the way to continue it). */
+  onReply: () => void;
 };
 
 const CHORD_MS = 1200;
@@ -19,7 +23,8 @@ function isAnswerChord(event: KeyboardEvent): boolean {
 }
 
 /**
- * Single-key shortcuts for the Session view: `g h` home, `[` `]` previous and
+ * Single-key shortcuts for the Session view: `g h` home, `g n` the next session
+ * that needs the owner, `[` `]` previous and
  * next turn, `b` `c` Brief and Canvas, `\` toggle the panel, `F2` rename, `a`
  * the card that needs an answer. None fire while a text field, anything
  * editable or a dialog has focus, or while a modifier is held. `⌥A` reaches
@@ -42,6 +47,7 @@ export function useSessionKeys(keys: SessionKeys): void {
       chordAt = 0;
       if (event.key === 'g') chordAt = Date.now();
       else if (event.key === 'h' && chord) handlers.onHome();
+      else if (event.key === 'n' && chord) handlers.onNextNeeding();
       else if (event.key === '[') handlers.onStep(-1);
       else if (event.key === ']') handlers.onStep(1);
       else if (event.key === 'b') handlers.onTab('brief');
@@ -49,6 +55,7 @@ export function useSessionKeys(keys: SessionKeys): void {
       else if (event.key === '\\') handlers.onTogglePanel();
       else if (event.key === 'F2') handlers.onRename();
       else if (event.key === 'a') handlers.onAnswer();
+      else if (event.key === 'r') handlers.onReply();
       else return;
       event.preventDefault();
     };

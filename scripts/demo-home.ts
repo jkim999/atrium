@@ -34,8 +34,8 @@ const ago = (minutes: number, now: number): string => new Date(now - minutes * M
 const edit = (b: TranscriptBuilder, file: string): TranscriptBuilder =>
   b.tool('Edit', { file_path: file, old_string: 'before', new_string: 'after' }, `Updated ${file}`);
 
-function question(now: number): TranscriptBuilder {
-  const b = transcript({ cwd: '/home/dev/harbor-api', branch: 'rate-limits', start: ago(25, now) }).customTitle(DEMO_TITLES.question);
+function question(now: number, title: string = DEMO_TITLES.question): TranscriptBuilder {
+  const b = transcript({ cwd: '/home/dev/harbor-api', branch: 'rate-limits', start: ago(25, now) }).customTitle(title);
   b.human('Add rate limiting to the public endpoints').say('Looking at how requests reach the handlers.');
   b.tool('Read', { file_path: 'src/server/routes.ts' }, 'route table').tool('Grep', { pattern: 'router.use' }, '3 matches');
   b.say('The middleware chain is in one place, so a limiter can sit in front of every public route.');
@@ -108,6 +108,11 @@ function quiet(now: number): TranscriptBuilder {
   return b.awaySummary('Features were pruned and a holiday flag added; error is 6% lower and a draft pull request is open.');
 }
 
+/** One more session left waiting on the demo's question, under an id and title of the caller's choosing (each can be answered once). */
+export function writeLeftQuestion(claudeHome: string, id: string, title: string, now: number = Date.now()): void {
+  question(now, title).write(claudeHome, id);
+}
+
 /** Write the demo sessions and Atrium state under `root`; returns the two homes. */
 export function writeDemoHome(root: string, now: number = Date.now()): { claudeHome: string; atriumHome: string } {
   const claudeHome = join(root, 'claude');
@@ -126,7 +131,10 @@ export function writeDemoHome(root: string, now: number = Date.now()): { claudeH
     atriumSessions: [DEMO_IDS.unseen],
     pins: [],
     archived: [],
-    settings: { autoSummary: true },
+    // Off: the fake driver's summary is the same filler sentence for every session, and it would
+    // replace the sentences and recaps these sessions were written with. "Write a summary" in a
+    // Brief still shows one on request.
+    settings: { autoSummary: false },
   };
   writeFileSync(join(atriumHome, 'state.json'), JSON.stringify(state, null, 2));
   return { claudeHome, atriumHome };

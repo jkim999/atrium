@@ -6,7 +6,8 @@ import { CanvasPanel } from '../canvas';
 import { canvasFor, sessionSlice, useUnviewedCount } from '../state/canvas';
 import { noteSessionOpened } from '../state/last-session';
 import { useOpenSession } from '../state/open-session';
-import { useSessions } from '../state/sessions';
+import { groupEntries, useSessions } from '../state/sessions';
+import { type SessionAction, publishSessionActions } from '../ui/session-actions';
 import type { MissedVisual } from '../state/missed-visuals';
 import { BriefPanel } from './BriefPanel';
 import { BriefWaiting } from './BriefWaiting';
@@ -21,6 +22,7 @@ import { CardAnnouncer, focusFirstCard, useFocusAfterSettle } from './card-focus
 import { useCanvasArrivals } from './canvas-arrivals';
 import { useSessionKeys } from './keys';
 import { type SessionLinks, SessionLinksContext } from './links';
+import { copyText, resumeCommand } from './format';
 import { lastErrorNotice, lastUserPrompt, openRequests } from './model';
 import { NARROW_QUERY, type PanelState, usePanel } from './panel-prefs';
 import { waitingQuestion } from './question';
@@ -84,6 +86,25 @@ function useOpenAtFirstUnseen(detail: SessionDetail, jump: (uuid: string) => Pro
     // Once, when the session is first shown; `jump` is recreated every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+}
+
+/**
+ * The session that needs the owner next: the one after `current` among those that need them, in
+ * the Network's order and whatever its project filter says, wrapping round. Null when no other does.
+ */
+export function nextNeeding(current: string): string | null {
+  const { entries, filters } = useSessions.getState();
+  const needing = groupEntries(entries, { ...filters, project: null })
+    .flatMap((group) => group.entries)
+    .filter((entry) => entry.attention === 'needs_you' || entry.id === current)
+    .map((entry) => entry.id);
+  const others = [...needing.slice(needing.indexOf(current) + 1), ...needing.slice(0, Math.max(0, needing.indexOf(current)))];
+  return others.find((id) => id !== current) ?? null;
+}
+
+/** The message field, or what stands in for it while the session is not running here. */
+function focusComposer(): void {
+  document.querySelector<HTMLElement>('.ses-composer textarea, .ses-composer button:not(:disabled)')?.focus();
 }
 
 type SessionSideProps = {
@@ -150,7 +171,8 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
   const asked = useOpenSession((state) => waitingQuestion(state.items));
   const store = useOpenSession.getState(); // the actions; they never change
   const navigate = useNavigate();
-  const panel = usePanel();
+  // A session with nothing drawn opens on the Brief, whichever tab was last chosen: an empty canvas says nothing about where the session stands.
+  const panel = usePanel(detail.visuals.length === 0 && detail.unreadableVisuals.length === 0 ? 'brief' : null);
   const conversation = useRef<ConversationHandle>(null);
   const [renaming, setRenaming] = useState(false);
   const { active, jump } = useStationJump(conversation);
@@ -172,11 +194,16 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
 
   useSessionKeys({
     onHome: () => navigate('/'),
+    onNextNeeding: () => {
+      const next = nextNeeding(entry.id);
+      if (next !== null) navigate(`/s/${next}`);
+    },
     onStep: (direction) => conversation.current?.step(direction),
     onTab: panel.setTab,
     onTogglePanel: panel.toggleCollapsed,
     onRename: () => setRenaming(true),
     onAnswer: focusFirstCard,
+    onReply: focusComposer,
   });
   useFocusAfterSettle(Object.keys(resolutions).length);
 
@@ -192,11 +219,34 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
     await store.send(text);
     conversation.current?.jumpToLatest();
   };
+  // The same actions as the header menu and the composer, offered to the command palette while this session is open.
+  const { id, live, pinned, archived } = entry;
+  useEffect(() => {
+    const quietly = (what: string, run: () => Promise<unknown>) => () => void run().catch(logged(what));
+    const actions: SessionAction[] = [
+      ...(live === 'none' ? [{ key: 'continue', label: 'Continue this session here', run: quietly('continuing', store.continueHere) }] : []),
+      // After the palette has closed and handed focus back, so the field that opens keeps it.
+      { key: 'fork', label: 'Fork this session', run: () => void setTimeout(() => setForking(true)) },
+      { key: 'rename', label: 'Rename this session', run: () => void setTimeout(() => setRenaming(true)) },
+      { key: 'pin', label: pinned ? 'Unpin this session' : 'Pin this session', run: quietly('pinning', () => store.setFlags({ pinned: !pinned })) },
+      { key: 'archive', label: archived ? 'Unarchive this session' : 'Archive this session', run: quietly('archiving', () => store.setFlags({ archived: !archived })) },
+      { key: 'unseen', label: 'Mark this session unseen', run: quietly('marking unseen', store.markUnseen) },
+      { key: 'resume', label: 'Copy the resume command', run: quietly('copying', () => copyText(resumeCommand(id))) },
+    ];
+    return publishSessionActions(actions);
+    // `store` holds the actions and never changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, live, pinned, archived]);
   const open = openRequests(permissions, resolutions);
   // The last turn can still return results only while something is running it or it waits on the owner.
   const turnActive = entry.running !== undefined || open.length > 0 || (entry.live === 'external' && entry.attention === 'working');
+  // A question the session was left waiting on has no card to answer; the reply goes as a message.
+  const answerLeft = async (text: string) => {
+    if (entry.live === 'none') await store.continueHere();
+    await send(text);
+  };
   const waiting = (
-    <BriefWaiting entry={entry} brief={brief} asked={asked} open={open} onDecide={store.decide} onGoToCard={focusFirstCard} />
+    <BriefWaiting entry={entry} brief={brief} asked={asked} open={open} onDecide={store.decide} onGoToCard={focusFirstCard} onAnswer={answerLeft} />
   );
   const mode = panel.collapsed ? 'collapsed' : panel.expanded ? 'expanded' : 'open';
 

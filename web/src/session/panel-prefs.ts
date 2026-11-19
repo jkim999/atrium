@@ -102,12 +102,13 @@ function useViewportWidth(): number {
   return width;
 }
 
-export function usePanel(): PanelState {
+/** `opensOn`: a tab to show for this view regardless of the remembered one (not itself remembered). */
+export function usePanel(opensOn: PanelTab | null = null): PanelState {
   const [prefs, setPrefs] = useState(readPanelPrefs);
   const [expanded, setExpanded] = useState(false);
   // A tab the app brought forward (a drawing arrived). It holds for this view only: it is not the
   // owner's choice, so it is never remembered, and the next session opens on the tab they chose.
-  const [brought, setBrought] = useState<PanelTab | null>(null);
+  const [brought, setBrought] = useState<PanelTab | null>(opensOn);
   const viewport = useViewportWidth();
   const manualAt = useRef(0);
   const update = useCallback((change: (current: PanelPrefs) => Partial<PanelPrefs>) => {

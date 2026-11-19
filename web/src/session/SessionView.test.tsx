@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, setApiForTests } from '../api/client';
 import type { LineProps } from '../network/Line';
 import { resetOpenSessionForTests, useOpenSession } from '../state/open-session';
-import { resetSessionsForTests } from '../state/sessions';
+import { resetSessionsForTests, useSessions } from '../state/sessions';
+import { useSessionActions } from '../ui/session-actions';
 import { makeBrief, makeDetail, makeRequest, makeStation, textItem, toolItem, userItem } from './fixtures';
 import { SessionView } from './index';
 
@@ -232,6 +233,17 @@ describe('SessionView', () => {
     expect(screen.getByRole('button', { name: 'Continue as a fork' })).toHaveFocus();
   });
 
+  it('a running session can be forked from the command palette; cancelling gives the message field focus back', async () => {
+    const user = userEvent.setup();
+    await show();
+    const fork = useSessionActions.getState().actions.find((action) => action.key === 'fork');
+    expect(useSessionActions.getState().actions.map((action) => action.key)).not.toContain('continue');
+    act(() => fork?.run());
+    const field = await screen.findByRole('textbox', { name: 'First message of the fork' });
+    await user.type(field, '{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message Claude' })));
+  });
+
   it('offers Continue here when the session is not live, and disables the composer when also open in a terminal', async () => {
     const user = userEvent.setup();
     detail = makeDetail({ entry: { ...detail.entry, live: 'none' } });
@@ -305,6 +317,65 @@ describe('SessionView', () => {
     expect(screen.queryByRole('tab', { name: 'Brief' })).toBeNull();
     await user.keyboard('gh');
     expect(await screen.findByText('the network')).toBeTruthy();
+  });
+
+  it('r moves focus to the message field, or to Continue here when the session is not running', async () => {
+    const user = userEvent.setup();
+    const view = await show();
+    await user.keyboard('r');
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message Claude' }));
+    view.unmount();
+    detail = makeDetail({ entry: { ...detail.entry, live: 'none' } });
+    await show();
+    await user.keyboard('r');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Continue here' }));
+  });
+
+  it('drops the record of a request settled in an earlier turn once a new turn starts', async () => {
+    working();
+    timeline = [userItem('st-1', 'Run the tests', { at: 40_000 })];
+    await show();
+    await emit({ type: 'permission.requested', request: makeRequest(id(), { at: 50_000 }) });
+    await emit({ type: 'permission.resolved', sessionId: id(), requestId: 'req-1', outcome: 'allowed' });
+    expect(screen.getByText('Allowed')).toBeTruthy();
+    await emit({ type: 'timeline.items', sessionId: id(), items: [userItem('st-2', 'Now the next thing', { at: 60_000 })] });
+    expect(screen.queryByText('Allowed')).toBeNull();
+  });
+
+  it('g n opens the next session that needs the owner, and does nothing when no other does', async () => {
+    const user = userEvent.setup();
+    await show();
+    await user.keyboard('gn');
+    expect(screen.getByTestId('where').textContent).toBe(`/s/${id()}`);
+    const other = { ...detail.entry, id: '99999999-9999-4999-8999-999999999999', attention: 'needs_you' as const };
+    act(() => useSessions.getState().apply({ type: 'sessions.changed', entries: [detail.entry, other], removed: [] }));
+    await user.keyboard('gn');
+    expect(screen.getByTestId('where').textContent).toBe(`/s/${other.id}`);
+  });
+
+  it('a recap written before later turns says how many turns it is behind', async () => {
+    detail = makeDetail({
+      entry: detail.entry,
+      brief: { stations: [makeStation(0, { at: 1_000 }), makeStation(1, { at: 3_000 }), makeStation(2, { at: 4_000 })], recap: { text: 'Outline drafted.', at: 2_000 } },
+    });
+    await show();
+    const brief = screen.getByRole('tabpanel', { name: 'Brief' });
+    expect(within(brief).getByText('Outline drafted.')).toBeTruthy();
+    expect(within(brief).getByText(/before the last 2 turns/)).toBeTruthy();
+  });
+
+  it('while its card is open below, the question record in the turn is one line and does not repeat the options', async () => {
+    working();
+    const input = { questions: [{ question: 'Which database?', multiSelect: false, options: [{ label: 'Postgres' }, { label: 'SQLite' }] }] };
+    const last = detail.brief.stations.at(-1)?.uuid ?? 'st-0';
+    timeline = [userItem(last, 'Set it up'), toolItem('tool-q', last, { name: 'AskUserQuestion', summary: 'AskUserQuestion', input, result: undefined, status: 'running' })];
+    await show();
+    const conversation = screen.getByRole('region', { name: 'Conversation' });
+    expect(within(conversation).getAllByText('Postgres')).toHaveLength(1);
+    await emit({ type: 'permission.requested', request: makeRequest(id(), { kind: 'question', toolName: 'AskUserQuestion', questions: input.questions }) });
+    expect(within(conversation).getByText('Waiting for an answer, below')).toBeTruthy();
+    expect(within(conversation).getAllByText('Which database?')).toHaveLength(1);
+    expect(within(conversation).getAllByRole('radio', { name: 'Postgres' })).toHaveLength(1);
   });
 
   it('renames inline with F2 and Enter; a failed rename restores the title and shows why', async () => {

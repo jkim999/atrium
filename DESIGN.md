@@ -160,3 +160,17 @@ palette does not animate.
 
 Single-key shortcuts never fire while a text field or dialog has focus. A card
 that needs an answer never takes focus from a field the owner is typing in.
+Every shortcut is listed in one sheet (`?`, or the palette); a shortcut that is
+not in `web/src/ui/Shortcuts.tsx` does not exist as far as the owner can tell,
+so a new one is added there in the same change. The sheet is a dialog like the
+palette and, like it, does not animate.
+
+While a question's card is open, its record in the turn above is one line
+("Claude asked · Waiting for an answer, below"): the card carries the question
+and the options, once. The directory field shows its recent directories as soon
+as it has focus; a list nobody has touched does not cost a second Escape.
+
+A session opens on the Brief when nothing is drawn on its canvas, whichever tab
+was last chosen. A visual drawn for the first time comes forward even when the
+Canvas is showing another one; a redraw of a visual that is not on screen only
+marks its tab; neither happens while the owner has unsent edits or is typing.

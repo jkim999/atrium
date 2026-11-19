@@ -4,7 +4,7 @@
  * one modal in the app, a native <dialog>: the owner asked for it, and it must
  * hold the keyboard until it is dismissed.
  */
-import { ArrowLeft, Bell, Check, Contrast, Layers, type LucideIcon, Monitor, Moon, Plus, Search, Sun } from 'lucide-react';
+import { ArrowLeft, Bell, Check, ChevronRight, Contrast, FileText, Keyboard, Layers, type LucideIcon, Monitor, Moon, Plus, Search, Sun } from 'lucide-react';
 import {
   type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent,
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
@@ -12,12 +12,15 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useNotify, useNotifyStatus } from '../state/notify';
 import { usePrefs } from '../state/prefs';
+import { useSettings } from '../state/settings';
 import { groupEntries, useSessions } from '../state/sessions';
 import { useStationIndex } from '../state/station-index';
 import { Kbd } from './Kbd';
 import { StateMark, attentionLabel } from './StateMark';
 import { type ActionHit, type ActionId, type Hit, type SessionHit, actionHits, sessionHits, sessionsToPeek } from './palette-items';
 import { usePalette } from './palette-store';
+import { useSessionActions } from './session-actions';
+import { useShortcuts } from './shortcuts-store';
 import './palette.css';
 
 /** Typing settles for this long before the palette asks the server for turn labels. */
@@ -33,6 +36,9 @@ const ACTION_ICONS: Record<ActionId, LucideIcon> = {
   'batch-runs': Layers,
   network: ArrowLeft,
   notify: Bell,
+  shortcuts: Keyboard,
+  session: ChevronRight,
+  'auto-summary': FileText,
 };
 
 /** Navigation state the Network reads to open its New session panel. */
@@ -87,6 +93,13 @@ function useRun(): (hit: Hit) => void {
         return usePrefs.getState().setLook('graphite');
       case 'look-transit':
         return usePrefs.getState().setLook('transit');
+      case 'auto-summary':
+        return void useSettings.getState().setAutoSummary(useSettings.getState().autoSummary === false);
+      case 'shortcuts':
+        // After the palette has closed and handed focus back, so the sheet returns it to the same place.
+        return void queueMicrotask(() => useShortcuts.getState().show());
+      case 'session':
+        return useSessionActions.getState().actions.find((action) => `session:${action.key}` === hit.key)?.run();
       case 'notify':
         return void (useNotify.getState().enabled ? useNotify.getState().disable() : useNotify.getState().enable());
     }
@@ -173,6 +186,10 @@ function useHits(query: string): Hit[] {
   const batchRuns = useSessions((state) => state.filters.programmatic);
   const onNetwork = useLocation().pathname === '/';
   const notify = useNotifyStatus();
+  const session = useSessionActions((state) => state.actions);
+  const autoSummary = useSettings((state) => state.autoSummary);
+  // Asked for each time the palette opens: the setting can also be changed in the state file.
+  useEffect(() => void useSettings.getState().load(), []);
 
   useEffect(() => {
     const wanted = sessionsToPeek(query, ordered);
@@ -182,8 +199,8 @@ function useHits(query: string): Hit[] {
   }, [query, ordered]);
 
   return useMemo(
-    () => [...sessionHits(query, ordered, known), ...actionHits(query, { theme, look, batchRuns, onNetwork, notify })],
-    [query, ordered, known, theme, look, batchRuns, onNetwork, notify],
+    () => [...sessionHits(query, ordered, known), ...actionHits(query, { theme, look, batchRuns, onNetwork, notify, session, autoSummary })],
+    [query, ordered, known, theme, look, batchRuns, onNetwork, notify, session, autoSummary],
   );
 }
 

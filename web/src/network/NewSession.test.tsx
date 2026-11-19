@@ -70,6 +70,16 @@ describe('NewSession', () => {
     expect((field as HTMLInputElement).value).toBe('/somewhere/else');
   });
 
+  it('sends the model only when one is chosen', async () => {
+    post.mockResolvedValue(makeEntry({ title: 'Fresh' }));
+    show();
+    await userEvent.type(screen.getByRole('combobox', { name: 'Directory' }), '/work/atlas');
+    await userEvent.type(screen.getByRole('textbox', { name: 'First message' }), 'Add the importer');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Model' }), 'Opus');
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(post).toHaveBeenCalledWith('/sessions', { cwd: '/work/atlas', prompt: 'Add the importer', permissionMode: 'default', model: 'opus' });
+  });
+
   it('posts cwd, prompt and permission mode, then opens the new session', async () => {
     const created = makeEntry({ title: 'Fresh' });
     post.mockResolvedValue(created);
@@ -131,6 +141,14 @@ describe('NewSession', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(screen.getByText('Write the first message for the session.')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it('shows the recent directories as soon as the field has focus, and one Escape still closes the panel', async () => {
+    show();
+    await screen.findByRole('listbox');
+    expect(suggestions()).toEqual(['/work/atlas', '/work/borealis']);
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('closes on Escape, but only closes the suggestions first when they are open', async () => {

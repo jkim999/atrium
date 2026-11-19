@@ -13,15 +13,18 @@ export type CardsProps = {
   answers?: Record<string, Record<string, string>>;
   /** Questions (by their first question's text) whose answer the turn above already records. */
   recorded?: ReadonlySet<string>;
+  /** When the current turn began. A request settled in an earlier turn is in the conversation above; its record goes. */
+  turnStartedAt?: number;
 };
 
 const CARD = { tool: PermissionCard, question: QuestionCard, plan: PlanCard } as const;
 
 /** Requests of this visit in arrival order: open ones as cards, settled ones as one-line records. */
-export function Cards({ permissions, resolutions, onDecide, answers, recorded }: CardsProps) {
+export function Cards({ permissions, resolutions, onDecide, answers, recorded, turnStartedAt = 0 }: CardsProps) {
   // An answered question is recorded in its turn, with the answer; a second line here would only repeat it.
   const inTurn = (request: PermissionRequest): boolean =>
-    request.kind === 'question' && resolutions[request.id] === 'allowed' && recorded?.has(request.questions?.[0]?.question ?? '') === true;
+    (resolutions[request.id] !== undefined && request.at < turnStartedAt)
+    || (request.kind === 'question' && resolutions[request.id] === 'allowed' && recorded?.has(request.questions?.[0]?.question ?? '') === true);
   if (permissions.every(inTurn)) return null;
   return (
     <div className="ses-cards">

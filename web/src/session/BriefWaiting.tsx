@@ -1,4 +1,6 @@
 import type { Brief, PermissionDecision, PermissionRequest, SessionEntry, TimelineItem } from '@shared/schema';
+import { useState } from 'react';
+import { errorMessage } from '../api/client';
 import { Button } from '../ui/Button';
 import { withCode } from '../ui/with-code';
 import { QuestionCard } from './QuestionCard';
@@ -14,7 +16,62 @@ export type BriefWaitingProps = {
   onDecide: (requestId: string, decision: PermissionDecision) => Promise<void>;
   /** Move to the card in the conversation. */
   onGoToCard: () => void;
+  /** Reply to a question no card holds any more: continues the session here if it is not running, then sends the text. */
+  onAnswer: (text: string) => Promise<void>;
 };
+
+/** The reply sent for a chosen option: the question goes with it, since the call it answers was cut off. */
+export function answerText(question: string, label: string): string {
+  return `Answer to "${question}": ${label}`;
+}
+
+/** One question with single-choice options can be answered by choosing; anything else is typed. */
+function choosable(asked: readonly Asked[]): Asked | null {
+  const [only, ...rest] = asked;
+  return only && rest.length === 0 && !only.multiSelect && only.options.length > 0 ? only : null;
+}
+
+type AskedChoiceProps = { asked: Asked; onAnswer: (text: string) => Promise<void> };
+
+/** The options as buttons: choosing one is the reply. */
+function AskedChoice({ asked, onAnswer }: AskedChoiceProps) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const choose = (label: string) => {
+    if (busy !== null) return;
+    setBusy(label);
+    setError(null);
+    onAnswer(answerText(asked.question, label))
+      .catch((cause: unknown) => setError(`${errorMessage(cause)} Your answer was not sent; try again.`))
+      .finally(() => setBusy(null));
+  };
+  return (
+    <div className="ses-brief-ask__item">
+      <p className="ses-brief-ask__question">{asked.question}</p>
+      <ul className="ses-brief-ask__choices" aria-label="Answers">
+        {asked.options.map((option) => (
+          <li key={option.label}>
+            <button type="button" className="ses-brief-ask__choice" disabled={busy !== null} aria-busy={busy === option.label || undefined} onClick={() => choose(option.label)}>
+              <span className="ses-brief-ask__label">{option.label}</span>
+              {option.description && <span className="ses-brief-ask__detail">{option.description}</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && <p className="ses-brief__error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+/** How a question no card holds gets answered, said for where the session is. */
+function howToAnswer(entry: SessionEntry, canChoose: boolean): string {
+  if (entry.live === 'external') return 'Answer it in the terminal that is running this session.';
+  const typed = entry.live === 'none' ? 'continue the session here and type your answer' : 'type your answer in the message field';
+  if (!canChoose) return `${typed[0]?.toUpperCase()}${typed.slice(1)}.`;
+  return entry.live === 'none'
+    ? 'Choosing one continues the session here and sends it as your reply. Or continue it and type your own.'
+    : 'Choosing one sends it as your reply. Or type your own in the message field.';
+}
 
 /** Where an unanswered question is waiting, said for the session as it is now. */
 function whereWaiting(entry: SessionEntry): string {
@@ -48,7 +105,7 @@ function AskedList({ asked }: { asked: readonly Asked[] }) {
  * A question waiting elsewhere is shown with its options, read-only. Any other
  * request is named, with the way to its card.
  */
-export function BriefWaiting({ entry, brief, asked: call, open, onDecide, onGoToCard }: BriefWaitingProps) {
+export function BriefWaiting({ entry, brief, asked: call, open, onDecide, onGoToCard, onAnswer }: BriefWaitingProps) {
   const question = open.find((request) => request.kind === 'question');
   if (question) {
     return (
@@ -78,13 +135,12 @@ export function BriefWaiting({ entry, brief, asked: call, open, onDecide, onGoTo
   }
   const asked = brief.pending.kind === 'question' ? questionsOf(call?.input) : [];
   if (asked.length === 0) return <p className="ses-brief__waiting">{whereWaiting(entry)}: {withCode(brief.pending.text)}</p>;
+  const choice = entry.live === 'external' ? null : choosable(asked);
   return (
     <section className="ses-brief-ask" aria-label="Claude's question">
       <p className="ses-brief-ask__where">{whereWaiting(entry)}</p>
-      <AskedList asked={asked} />
-      <p className="ses-brief__quiet">
-        {entry.live === 'external' ? 'Answer it in the terminal that is running this session.' : 'Continue the session here to answer it.'}
-      </p>
+      {choice ? <AskedChoice asked={choice} onAnswer={onAnswer} /> : <AskedList asked={asked} />}
+      <p className="ses-brief__quiet">{howToAnswer(entry, choice !== null)}</p>
     </section>
   );
 }

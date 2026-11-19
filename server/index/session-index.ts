@@ -87,6 +87,8 @@ export class SessionIndex extends EventEmitter {
   private readonly slots = new Map<string, Slot>();
   private readonly retained = new Map<string, Retained>();
   private detailed: string[] = [];
+  /** Sessions with a `detail` call under way, and how many: kept until answered, whatever the kept list says. */
+  private detailing: ReadonlyMap<string, number> = new Map();
   private readonly gate = new Gate(READ_CONCURRENCY);
   private readonly locks = new Map<string, Promise<unknown>>();
   private readonly briefWatch = new Set<string>();
@@ -188,7 +190,20 @@ export class SessionIndex extends EventEmitter {
 
   async detail(id: string): Promise<SessionDetailData | null> {
     if (!this.slots.has(id)) return null;
+    // Held for as long as the call runs: more sessions asked for together than the kept list
+    // holds would otherwise push each other out before they were read, and answer "not found".
+    this.detailing = new Map([...this.detailing, [id, (this.detailing.get(id) ?? 0) + 1]]);
     this.markDetailed(id);
+    try {
+      return await this.buildDetail(id);
+    } finally {
+      const left = (this.detailing.get(id) ?? 1) - 1;
+      this.detailing = new Map([...this.detailing].filter(([key]) => key !== id).concat(left > 0 ? [[id, left]] : []));
+      this.releaseIfFree(id);
+    }
+  }
+
+  private async buildDetail(id: string): Promise<SessionDetailData | null> {
     // A known session is never "not found" because its kept parts fell out of step: build, and
     // if a release or an overlapping rebuild left it half kept, build once more.
     for (const force of [!this.isKept(id), true]) {
@@ -219,7 +234,7 @@ export class SessionIndex extends EventEmitter {
   }
 
   private isRetained(id: string): boolean {
-    return this.briefWatch.has(id) || this.detailed.includes(id);
+    return this.briefWatch.has(id) || this.detailed.includes(id) || this.detailing.has(id);
   }
 
   private markDetailed(id: string): void {

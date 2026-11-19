@@ -330,6 +330,18 @@ describe('detail and recentDirs', () => {
     expect(index.stats()).toMatchObject({ retainedReaders: 1, retainedBriefs: 1 });
   });
 
+  it('more sessions asked for at once than are kept afterwards are all answered', async () => {
+    const ids = Array.from({ length: 16 }, (_, i) => `abcdef01-0000-4000-8000-${String(100 + i).padStart(12, '0')}`);
+    for (const id of ids) transcript().human('one').say('a').write(homes.claudeHome, id);
+    await index.start();
+    // The palette's turn search asks about eight sessions together; the kept list holds six.
+    const found = await Promise.all(ids.map((id) => index.detail(id)));
+    expect(found.filter((d) => d === null)).toHaveLength(0);
+    expect(found.every((d) => d?.brief.stations.length === 1)).toBe(true);
+    // Once answered, only the kept ones still hold a reader and a brief.
+    expect(index.stats()).toMatchObject({ retainedReaders: 6, retainedBriefs: 6 });
+  });
+
   it('subscribing to a session in that state rebuilds it too', async () => {
     transcript().human('one').say('a').write(homes.claudeHome, ID_A);
     await index.start();

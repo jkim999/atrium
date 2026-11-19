@@ -72,7 +72,7 @@
 
 .new-session__form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 12rem;
+  grid-template-columns: minmax(0, 1fr) 12rem 12rem;
   gap: var(--s-3) var(--s-4);
   max-width: 56rem;
 }

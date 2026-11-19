@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setApiForTests } from '../api/client';
 import { type SocketHandle, setSocketFactoryForTests } from '../api/socket';
 import type { LineProps } from '../network/Line';
-import { canvasFor, resetCanvasForTests, sessionSlice } from '../state/canvas';
+import { canvasFor, resetCanvasForTests, sessionSlice, useCanvasStore } from '../state/canvas';
 import { liveSocket, startLive } from '../state/live';
 import { resetOpenSessionForTests, useOpenSession } from '../state/open-session';
 import { resetSessionsForTests } from '../state/sessions';
@@ -153,6 +153,27 @@ describe('canvas in the conversation and the side panel', () => {
     await waitFor(() => expect((screen.getByRole('textbox', { name: 'Message Claude' }) as HTMLTextAreaElement).value).toBe(''));
     await arrive(makeVisual(id(), 'v_new', 'Fresh plan'));
     expect(selected(/Canvas/)).toBe(true);
+  });
+
+  it('on the Canvas tab, a visual drawn for the first time takes the place of the one showing; a redraw or unsent edits do not', async () => {
+    const user = userEvent.setup();
+    await show();
+    act(() => canvasFor(id()).hydrate([makeVisual(id(), 'v_plan01', 'Rollout plan'), makeVisual(id(), 'v_other', 'Other')]));
+    await user.click(tab(/Canvas/));
+    act(() => canvasFor(id()).select('v_plan01'));
+    await arrive(makeVisual(id(), 'v_other', 'Other', { revision: 2 }));
+    expect(sessionSlice(id()).selectedId).toBe('v_plan01');
+    await arrive(makeVisual(id(), 'v_new', 'Cache choice'));
+    expect(sessionSlice(id()).selectedId).toBe('v_new');
+
+    act(() => {
+      canvasFor(id()).select('v_plan01');
+      useCanvasStore.setState((state) => ({
+        sessions: { ...state.sessions, [id()]: { ...sessionSlice(id()), pendingEdits: { v_plan01: 1 } } },
+      }));
+    });
+    await arrive(makeVisual(id(), 'v_newer', 'Another'));
+    expect(sessionSlice(id()).selectedId).toBe('v_plan01');
   });
 
   it('leaves a hidden panel hidden and puts the count on its control', async () => {

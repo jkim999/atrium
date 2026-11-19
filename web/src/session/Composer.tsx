@@ -231,21 +231,22 @@ export function Composer(props: ComposerProps) {
     setClosedFork(true);
     onForking(false);
   };
+  const dock = useRef<HTMLDivElement>(null);
   // One hand-back per close: the note's own effect has run by now, so a later remount takes no focus.
+  // In a running session the fork field was opened from the palette, and the message field takes focus back.
   useEffect(() => {
-    if (closedFork) setClosedFork(false);
-  }, [closedFork]);
-  const note = forking
-    ? <ForkField onFork={onFork} onCancel={closeFork} />
-    : <ComposerNote entry={entry} onContinue={onContinue} onForking={onForking} returnFocus={closedFork} />;
+    if (!closedFork) return;
+    if (canType) dock.current?.querySelector<HTMLElement>('.ses-composer__input')?.focus();
+    setClosedFork(false);
+  }, [closedFork, canType]);
+  const note = <ComposerNote entry={entry} onContinue={onContinue} onForking={onForking} returnFocus={closedFork} />;
+  const field = <ComposerField entry={entry} onSend={onSend} onInterrupt={onInterrupt} cardWaiting={cardWaiting} />;
   return (
-    <div className="ses-composer-dock">
+    <div className="ses-composer-dock" ref={dock}>
       {entry.attention === 'failed' && failure !== null && (
         <Failure text={failure} retryPrompt={canType && entry.alsoOpenPid === undefined ? retryPrompt : null} onSend={onSend} />
       )}
-      {canType
-        ? <ComposerField entry={entry} onSend={onSend} onInterrupt={onInterrupt} cardWaiting={cardWaiting} />
-        : note}
+      {forking ? <ForkField onFork={onFork} onCancel={closeFork} /> : canType ? field : note}
     </div>
   );
 }

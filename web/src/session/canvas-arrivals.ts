@@ -38,6 +38,18 @@ export function useCanvasArrivals(sessionId: string, panel: PanelState): void {
     return Date.now() - now.manualTabAt() >= MANUAL_TAB_GRACE_MS;
   };
 
+  /**
+   * The Canvas is already showing another visual. A visual drawn for the first time takes its
+   * place (the owner asked for it a moment ago, and a dot on a tab is easy to miss); a redraw of
+   * one they are not looking at only marks its tab. Never while they have unsent edits or are typing.
+   */
+  const welcomeBesideAnother = (revision: number): boolean => {
+    const now = latest.current;
+    if (now.collapsed || now.tab !== 'canvas' || revision !== 1 || isWriting()) return false;
+    const { selectedId, pendingEdits } = sessionSlice(sessionId);
+    return selectedId === null || (pendingEdits[selectedId] ?? 0) === 0;
+  };
+
   // The new-session flow: the first prompt drew something, and it may already have been
   // there when this view opened (in the session detail) rather than arriving as an event.
   const unviewed = useCanvas(sessionId).unviewed;
@@ -55,9 +67,12 @@ export function useCanvasArrivals(sessionId: string, panel: PanelState): void {
   useEffect(
     () => onServerEvent((event) => {
       if (event.type !== 'visual.changed' || event.sessionId !== sessionId || event.visual.origin !== 'agent') return;
-      if (!welcome()) return;
-      canvasFor(sessionId).select(event.visual.id);
-      latest.current.showTab('canvas');
+      if (welcome()) {
+        canvasFor(sessionId).select(event.visual.id);
+        latest.current.showTab('canvas');
+      } else if (welcomeBesideAnother(event.visual.revision)) {
+        canvasFor(sessionId).select(event.visual.id);
+      }
     }),
     // `welcome` reads refs only.
     // eslint-disable-next-line react-hooks/exhaustive-deps

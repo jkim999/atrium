@@ -16,6 +16,17 @@ const MODES: ReadonlyArray<{ value: PermissionMode; label: string }> = [
   { value: 'plan', label: 'Plan' },
 ];
 
+/**
+ * Claude Code's own model aliases, so the list does not go stale with each release.
+ * The empty value sends no model: the session uses whatever Claude Code is set to.
+ */
+const MODELS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: '', label: 'Claude Code default' },
+  { value: 'opus', label: 'Opus' },
+  { value: 'sonnet', label: 'Sonnet' },
+  { value: 'haiku', label: 'Haiku' },
+];
+
 type Errors = { cwd?: string; prompt?: string; form?: string };
 
 export type NewSessionProps = { onClose: () => void };
@@ -54,6 +65,7 @@ export function NewSession({ onClose }: NewSessionProps) {
   const [cwd, setCwd] = useState('');
   const [prompt, setPrompt] = useState('');
   const [mode, setMode] = useState<PermissionMode>('default');
+  const [model, setModel] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [starting, setStarting] = useState(false);
 
@@ -74,7 +86,7 @@ export function NewSession({ onClose }: NewSessionProps) {
     setErrors({});
     setStarting(true);
     try {
-      const data = await api.post<unknown>('/sessions', { cwd: cwd.trim(), prompt: prompt.trim(), permissionMode: mode });
+      const data = await api.post<unknown>('/sessions', { cwd: cwd.trim(), prompt: prompt.trim(), permissionMode: mode, ...(model !== '' && { model }) });
       const entry = SessionEntrySchema.parse(data);
       useSessions.getState().apply({ type: 'sessions.changed', entries: [entry], removed: [] });
       noteStartedHere(entry.id);
@@ -120,6 +132,14 @@ export function NewSession({ onClose }: NewSessionProps) {
           />
           {errors.cwd && <p id={`${ids}-cwd`} className="new-session__error">{errors.cwd}</p>}
         </div>
+        <label className="new-session__field new-session__field--model">
+          <span className="new-session__label">Model</span>
+          <select className="net-field net-field--select" value={model} onChange={(event) => setModel(event.target.value)}>
+            {MODELS.map(({ value, label }) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </label>
         <label className="new-session__field new-session__field--mode">
           <span className="new-session__label">Permission mode</span>
           <select className="net-field net-field--select" value={mode} onChange={(event) => setMode(event.target.value as PermissionMode)}>

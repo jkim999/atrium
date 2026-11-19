@@ -165,7 +165,57 @@ describe('re-entry', () => {
       await h.show();
       expect(screen.queryByText(/Waiting in the terminal/)).toBeNull();
       expect(within(brief()).getByText('Left waiting on a question')).toBeTruthy();
-      expect(within(brief()).getByText('Continue the session here to answer it.')).toBeTruthy();
+      expect(within(brief()).getByText(/Choosing one continues the session here and sends it as your reply/)).toBeTruthy();
+    });
+
+    it('a question the session was left on is answered by choosing: the session continues here and the answer is sent', async () => {
+      const user = userEvent.setup();
+      h = sessionHarness(
+        makeDetail({ entry: { live: 'none' }, brief: { pending: { kind: 'question', text: 'Which database should it use?' } } }),
+        [...turns(), ask()],
+      );
+      await h.show();
+      const id = h.detail.entry.id;
+      await user.click(within(brief()).getByRole('button', { name: /Postgres/ }));
+      await waitFor(() => expect(h.post).toHaveBeenCalledWith(`/sessions/${id}/messages`, { text: 'Answer to "Which database should it use?": Postgres' }));
+      expect(h.post.mock.calls.map(([path]) => path as string).filter((path) => !path.endsWith('/seen'))).toEqual([`/sessions/${id}/continue`, `/sessions/${id}/messages`]);
+    });
+
+    it('says the answer was not sent when continuing fails, and a question with several parts is typed, not chosen', async () => {
+      const user = userEvent.setup();
+      h = sessionHarness(
+        makeDetail({ entry: { live: 'none' }, brief: { pending: { kind: 'question', text: 'Which database should it use?' } } }),
+        [...turns(), ask()],
+      );
+      h.post.mockRejectedValueOnce(new Error('boom'));
+      await h.show();
+      await user.click(within(brief()).getByRole('button', { name: /SQLite/ }));
+      expect((await within(brief()).findByRole('alert')).textContent).toMatch(/Your answer was not sent/);
+      h.restore();
+
+      const two = { questions: [...QUESTION.questions, { ...QUESTION.questions[0], question: 'And which cache?' }] };
+      h = sessionHarness(
+        makeDetail({ entry: { live: 'none' }, brief: { pending: { kind: 'question', text: 'Which database should it use?' } } }),
+        [...turns(), ask({ input: two })],
+      );
+      await h.show();
+      const briefs = screen.getAllByRole('tabpanel', { name: 'Brief' });
+      const last = briefs[briefs.length - 1] as HTMLElement;
+      expect(within(last).queryByRole('button', { name: /Postgres/ })).toBeNull();
+      expect(within(last).getByText('Continue the session here and type your answer.')).toBeTruthy();
+    });
+
+    it('opens on the Brief when nothing is drawn, even if the Canvas was the last tab chosen', async () => {
+      h = sessionHarness(unseen(), turns());
+      localStorage.setItem('atrium.panel', JSON.stringify({ tab: 'canvas' }));
+      await h.show();
+      expect(tab('Brief').getAttribute('aria-selected')).toBe('true');
+      h.restore();
+      h = sessionHarness({ ...unseen(), visuals: [makeVisual(unseen().entry.id, 'v_1', 'Plan')] }, turns());
+      localStorage.setItem('atrium.panel', JSON.stringify({ tab: 'canvas' }));
+      await h.show();
+      const tabs = screen.getAllByRole('tab', { name: /Canvas/ });
+      expect(tabs[tabs.length - 1]?.getAttribute('aria-selected')).toBe('true');
     });
 
     it('an Atrium-run question can be answered in the Brief, in step with the card in the conversation', async () => {

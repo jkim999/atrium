@@ -2,6 +2,7 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import {
   PatchSessionBodySchema,
+  PatchSettingsBodySchema,
   SeenBodySchema,
   type SessionDetail,
   type TimelineItem,
@@ -19,7 +20,7 @@ export const TIMELINE_MAX_LIMIT = 500;
 const IncludeSchema = z.array(z.enum(['programmatic', 'archived']));
 const LimitSchema = z.coerce.number().int().min(1).max(TIMELINE_MAX_LIMIT);
 
-const defaultRename: RenameFn = async (id, title) => {
+export const defaultRename: RenameFn = async (id, title) => {
   assertRealSdkAllowed('rename a session');
   const sdk = await import('@anthropic-ai/claude-agent-sdk');
   await sdk.renameSession(id, title);
@@ -92,6 +93,15 @@ export function registerSessionRoutes(app: Hono, deps: AppDeps): void {
     if (index.get(id) === null) throw notFound();
     await state.markSeen(id, body.stationUuid);
     return ok(c, await index.refresh(id));
+  });
+
+  // Atrium's own settings (today: whether summaries are written without being asked for).
+  app.get('/api/settings', (c) => ok(c, state.settings));
+
+  app.patch('/api/settings', async (c) => {
+    const body = await parseBody(c, PatchSettingsBodySchema);
+    if (Object.keys(body).length === 0) throw new HttpError(400, 'bad_request', 'Nothing to change.');
+    return ok(c, await state.setSettings(body));
   });
 
   app.patch('/api/sessions/:id', async (c) => {

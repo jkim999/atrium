@@ -1,3 +1,4 @@
+import { useOpenSession } from '../../state/open-session';
 import type { ToolCall } from '../groups';
 import { StationGlyph } from '../StationGlyph';
 import '../asked.css';
@@ -40,6 +41,23 @@ export function QuestionRecord({ item, turn }: QuestionRecordProps) {
   const answers = item.status === 'ok' ? answersIn(item.result, questions) : {};
   const answered = questions.length > 0 && questions.some((q) => answers[q.question] !== undefined);
   const { word, glyph } = stateOf(item, answered, turn);
+  // While the card for this question is open just below, the record does not repeat the
+  // question and its options above it: one line says it is waiting, the card carries the rest.
+  const first = questions[0]?.question;
+  const carded = useOpenSession((state) => glyph === 'waiting' && first !== undefined && state.permissions.some(
+    (request) => request.kind === 'question' && state.resolutions[request.id] === undefined && request.questions?.[0]?.question === first,
+  ));
+  if (carded) {
+    return (
+      <div className="ses-asked" data-state={glyph} data-carded>
+        <p className="ses-asked__head">
+          <StationGlyph outcome={glyph} />
+          <span className="ses-asked__what">Claude asked</span>
+          <span className="ses-asked__state">{word}, below</span>
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="ses-asked" data-state={glyph}>
       <p className="ses-asked__head">

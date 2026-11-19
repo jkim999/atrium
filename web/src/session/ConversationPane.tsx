@@ -27,6 +27,7 @@ export function ConversationPane({ brief, active, permissions, resolutions, ref 
   const answers = useOpenSession((state) => state.answers);
   const [olderError, setOlderError] = useState(false);
   const recorded = useMemo(() => answeredQuestions(items), [items]);
+  const turnStartedAt = useMemo(() => items.findLast((item) => item.type === 'user' && item.kind === 'prompt')?.at ?? 0, [items]);
   const loadOlder = () => {
     setOlderError(false);
     useOpenSession.getState().loadOlder().catch(() => setOlderError(true));
@@ -50,6 +51,7 @@ export function ConversationPane({ brief, active, permissions, resolutions, ref 
           onDecide={useOpenSession.getState().decide}
           answers={answers}
           recorded={recorded}
+          turnStartedAt={turnStartedAt}
         />
       </Conversation>
     </>

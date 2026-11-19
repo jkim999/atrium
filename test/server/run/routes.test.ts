@@ -182,6 +182,16 @@ describe('interrupts, failures, continue and fork', () => {
     expect((await entryOf(s.ids.plain)).stationCount).toBe(before);
   });
 
+  it('a fork is titled after its source, marked as a fork; a fork of a fork is not marked twice', async () => {
+    s = await startRunServer();
+    const source = (await entryOf(s.ids.plain)).title as string;
+    const fork = (await s.api(`/api/sessions/${s.ids.plain}/fork`, { body: { text: 'try another way' } })).body.data;
+    expect(fork.title).toBe(`${source} (fork)`);
+    expect((await entryOf(s.ids.plain)).title).toBe(source);
+    const again = (await s.api(`/api/sessions/${fork.id}/fork`, { body: { text: 'and another' } })).body.data;
+    expect(again.title).toBe(`${source} (fork)`);
+  });
+
   it('fork without a first message is refused: a fork has no transcript until it has a turn', async () => {
     s = await startRunServer();
     expect((await s.api(`/api/sessions/${s.ids.plain}/fork`, { body: {} })).status).toBe(400);

@@ -1,0 +1,67 @@
+/* The shortcut sheet: the palette's panel, holding a reference list instead of a field. */
+.shortcuts {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 14vh - 32px);
+  margin: 14vh auto 0;
+  padding: var(--s-4) var(--s-5) var(--s-4);
+  overflow-y: auto;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-lg);
+  background: var(--ground-2);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  outline: none; /* the dialog holds focus only so Escape reaches it */
+}
+
+.shortcuts::backdrop {
+  background: var(--scrim);
+}
+
+.shortcuts__title {
+  margin: 0 0 var(--s-4);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-medium);
+}
+
+.shortcuts__groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.shortcuts__heading {
+  margin: 0 0 var(--s-1);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+
+.shortcuts__list {
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.shortcuts__row {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: var(--s-3);
+  align-items: center;
+  min-height: 32px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.shortcuts__keys {
+  display: flex;
+  gap: var(--s-1);
+}
+
+.shortcuts__does {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.shortcuts__note {
+  margin: var(--s-4) 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}

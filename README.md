@@ -32,7 +32,8 @@ npm run demo       # a synthetic Claude home on the fake driver; no model is cal
 `npm run demo` writes the standard test sessions plus four invented ones (a session waiting
 on a question, one that failed, one finished with unseen turns, a long quiet one with a
 recap) into a fresh temp directory, prints that directory, and starts the server with
-`ATRIUM_DRIVER=fake`. Prompts the fake driver understands: `please ask permission`,
+`ATRIUM_DRIVER=fake`. Automatic summaries are off in the demo (the fake driver's summary is
+one filler sentence); "Write a summary" in a Brief still shows one. Prompts the fake driver understands: `please ask permission`,
 `ask me a question`, `draw a diagram`, `make a plan`, `give me options`, `go slow`,
 `please fail`, `crash`; anything else replies `Done: <prompt>`.
 
@@ -42,6 +43,22 @@ Other scripts: `npm run dev` (server with reload plus Vite on 5173), `npm run ty
 
 `start`, `dev` and `demo` run Node with `--max-semi-space-size=2` (through `NODE_OPTIONS`),
 which roughly halves the server's resident memory with hundreds of sessions indexed.
+
+## Finding your way
+
+Press `?` anywhere outside a text field for the keyboard shortcuts (also "Keyboard
+shortcuts" in the `⌘K` palette). While a session is open the palette also offers its
+actions (fork, rename, pin, archive, mark unseen, copy the resume command, continue here)
+and "Turn automatic summaries off/on". In a session, `g n` opens the next session that
+needs you.
+
+A new session takes a directory, a first message, a permission mode and a model. The
+model list is Claude Code's own aliases (`opus`, `sonnet`, `haiku`); "Claude Code default"
+sends none and the session uses whatever Claude Code is set to.
+
+A session that was left waiting on a question (in a terminal that has since closed, say)
+shows the question at the top of its Brief with its options as buttons. Choosing one
+continues the session in Atrium and sends `Answer to "<question>": <option>` as your reply.
 
 ## Environment
 
@@ -63,8 +80,9 @@ Summaries are written by `claude-haiku-5-5` on your account, one call each:
   turns, still for two minutes, active in the last 14 days, a few per 30 s sweep. That is
   about one call per finished turn per session.
 
-Both stop when `settings.autoSummary` is `false` in `ATRIUM_HOME/state.json` (there is no
-switch for it in the interface yet). Tests never reach a real model.
+Both stop when automatic summaries are turned off: "Turn automatic summaries off" in the
+`⌘K` palette, which sets `settings.autoSummary` to `false` in `ATRIUM_HOME/state.json`.
+"Write a summary" in a Brief still writes one when asked. Tests never reach a real model.
 
 A summary also says what the session is waiting on you for, if anything. While it covers
 the last turn and the session was active within a week, that raises the session to
@@ -91,7 +109,7 @@ choice is kept in this browser.
 Everything below was verified on the **fake driver** only (`server/run/fake-driver.ts`),
 which writes transcripts in the same shapes as the CLI and emits the same driver events.
 
-- Unit and integration: `npm run typecheck && npm test` — 1051 tests (server: HTTP and
+- Unit and integration: `npm run typecheck && npm test` — 1083 tests (server: HTTP and
   WebSocket against temp homes, runner hub, permissions, canvas store/tools/feedback,
   summaries, index; web: components and stores against stubs).
 - Line coverage of `shared/` and `server/` (excluding `server/run/sdk-driver.ts` and
@@ -110,7 +128,8 @@ which writes transcripts in the same shapes as the CLI and emits the same driver
   - the Network works by keyboard alone (`j`, `k`, `Enter`, `g h`): the first `j` lands on the top row, and focus returns to the row that was open;
   - the first prompt of a new session draws a visual, and the Canvas shows it without a click;
   - a visual drawn while the owner was elsewhere is badged on the Canvas tab and listed under "since you left", and its link opens it;
-  - a fork starts with its first message, keeps the canvas, and leaves the original alone.
+  - a fork starts with its first message, keeps the canvas, and leaves the original alone;
+  - a question a session was left waiting on is answered from the Brief: the session continues and the answer is sent.
 
 The real Claude Agent SDK path (`server/run/sdk-driver.ts`) has **not** been run against a
 model in the integration task. The coordinator's separate live runs on 2026-11-10 (model
@@ -160,6 +179,18 @@ A second pass on 2026-11-10 (review run, `claude-haiku-5-5`, scratch directory, 
 - Files edited by subagents are read from `<session>/subagents/*.jsonl` and counted
   in the Brief (one real session went from 3 files to 86).
 
+A usage review on 2026-11-12 (`docs/reviews/2026-11-12-usage-review.md`) walked the
+product on the fake driver as a first-time user and as an experienced one, and changed
+what is listed there. Three of its changes were then checked on a real model
+(`claude-haiku-5-5`, scratch directory, temp `ATRIUM_HOME` with automatic summaries off):
+
+- A new session started with the model `haiku` ran as `claude-haiku-5-5`.
+- A session left on an `AskUserQuestion` across a server restart, continued and sent
+  `Answer to "<question>": Postgres`: Claude took Postgres as the answer and carried on.
+  The unanswered call is recorded as interrupted, and the session no longer waits on it.
+- A fork was titled "<source title> (fork)" through the SDK's `renameSession` on the
+  real `~/.claude`.
+
 Not exercised live: "always allow" (it writes a permission rule to your settings)
 and long-running sessions over hours.
 
@@ -180,8 +211,7 @@ Against the real SDK, as built (the live check list from the runner task):
 11. `query.close()` ends the iterator without throwing. A killed child surfaces as an iterator throw or end, and stderr's last line is meaningful.
 12. `createSdkMcpServer` with `alwaysLoad: true` makes the `draw_*` tools available on turn 1.
 
-Also not verified: `PATCH title`
-through the SDK's `renameSession` on the real `~/.claude`, the SDK driver with a
+Also not verified: the SDK driver with a
 non-default `ATRIUM_CLAUDE_HOME` (it does not set `CLAUDE_CONFIG_DIR`), and the light
 colour scheme.
 

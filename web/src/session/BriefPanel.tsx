@@ -49,6 +49,7 @@ export function BriefPanel(props: BriefPanelProps) {
       <SummaryBlock
         summary={brief.summary}
         recap={brief.recap}
+        turnsSinceRecap={brief.recap === null ? 0 : brief.stations.filter((station) => station.at > (brief.recap?.at ?? 0)).length}
         state={summaryState}
         offer={!deltaSnapshot && brief.stations.length > 0}
         onRefresh={onSummary}

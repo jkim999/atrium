@@ -405,3 +405,45 @@
   color: var(--text-2);
   font-size: var(--fs-sm);
 }
+
+/* A question nothing holds any more: its options are the reply. Rows in the starter grammar. */
+.ses-brief-ask__choices {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.ses-brief-ask__choice {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: var(--s-2);
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ses-brief-ask__choice:hover:not(:disabled) {
+  background: var(--ground-2);
+}
+
+.ses-brief-ask__choice:active:not(:disabled) {
+  background: var(--ground-3);
+}
+
+.ses-brief-ask__choice:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ses-brief__error {
+  color: var(--scarlet);
+  font-size: var(--fs-sm);
+}

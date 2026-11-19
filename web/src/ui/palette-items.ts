@@ -15,7 +15,8 @@ export type SessionHit = {
   station?: { uuid: string; label: string };
 };
 
-export type ActionId = 'new-session' | 'theme-light' | 'theme-dark' | 'theme-system' | 'look-graphite' | 'look-transit' | 'batch-runs' | 'network' | 'notify';
+export type ActionId = 'new-session' | 'theme-light' | 'theme-dark' | 'theme-system' | 'look-graphite' | 'look-transit' | 'batch-runs' | 'network' | 'notify' | 'shortcuts' | 'session' | 'auto-summary';
+/** `id: 'session'` is an action of the open session; its `key` names it in the session-actions store. */
 export type ActionHit = { kind: 'action'; key: string; id: ActionId; label: string; current?: boolean };
 export type Hit = SessionHit | ActionHit;
 
@@ -90,9 +91,9 @@ export function sessionsToPeek(query: string, ordered: readonly SessionEntry[]):
   return [...byProject, ...rest].slice(0, PEEK_LIMIT);
 }
 
-export type ActionContext = { theme: ThemePref; look?: Look; batchRuns: boolean; /** Desktop notifications; the action is left out where the browser has none or blocks them. */ notify?: 'on' | 'off' | 'blocked' | 'unsupported'; /** Already on the Network: going there is not offered. */ onNetwork?: boolean };
+export type ActionContext = { theme: ThemePref; look?: Look; batchRuns: boolean; /** Desktop notifications; the action is left out where the browser has none or blocks them. */ notify?: 'on' | 'off' | 'blocked' | 'unsupported'; /** Already on the Network: going there is not offered. */ onNetwork?: boolean; /** What the open session offers, listed first. */ session?: readonly { key: string; label: string }[]; /** Whether summaries are written unasked; left out until the server has said. */ autoSummary?: boolean | null };
 
-function allActions({ theme, look, batchRuns, onNetwork, notify }: ActionContext): ActionHit[] {
+function allActions({ theme, look, batchRuns, onNetwork, notify, session = [], autoSummary }: ActionContext): ActionHit[] {
   const looked = (id: Look, label: string): ActionHit => ({
     kind: 'action', key: `look-${id}`, id: `look-${id}`, label: `Look: ${label}`, current: look === id,
   });
@@ -100,6 +101,7 @@ function allActions({ theme, look, batchRuns, onNetwork, notify }: ActionContext
     kind: 'action', key: `theme-${pref}`, id: `theme-${pref}`, label: `Theme: ${pref}`, current: theme === pref,
   });
   return [
+    ...session.map(({ key, label }): ActionHit => ({ kind: 'action', key: `session:${key}`, id: 'session', label })),
     { kind: 'action', key: 'new-session', id: 'new-session', label: 'New session' },
     themed('light'),
     themed('dark'),
@@ -110,7 +112,11 @@ function allActions({ theme, look, batchRuns, onNetwork, notify }: ActionContext
     ...(notify === 'on' || notify === 'off'
       ? [{ kind: 'action', key: 'notify', id: 'notify', label: notify === 'on' ? 'Turn notifications off' : 'Turn notifications on' } as const]
       : []),
+    ...(typeof autoSummary === 'boolean'
+      ? [{ kind: 'action', key: 'auto-summary', id: 'auto-summary', label: autoSummary ? 'Turn automatic summaries off' : 'Turn automatic summaries on' } as const]
+      : []),
     ...(onNetwork ? [] : [{ kind: 'action', key: 'network', id: 'network', label: 'Go to Network' } as const]),
+    { kind: 'action', key: 'shortcuts', id: 'shortcuts', label: 'Keyboard shortcuts' },
   ];
 }
 

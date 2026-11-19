@@ -205,3 +205,20 @@ describe('brief watches follow subscriptions, not reads', () => {
     ws.close();
   });
 });
+
+describe('/api/settings', () => {
+  it('reads the settings, turns automatic summaries off, and keeps that across a read', async () => {
+    s = await startTestServer();
+    expect((await s.api('/api/settings')).body.data).toEqual({ autoSummary: true });
+    const off = await s.api('/api/settings', { method: 'PATCH', body: { autoSummary: false } });
+    expect(off.status).toBe(200);
+    expect(off.body.data).toEqual({ autoSummary: false });
+    expect((await s.api('/api/settings')).body.data).toEqual({ autoSummary: false });
+  });
+
+  it('refuses a body that is not a setting', async () => {
+    s = await startTestServer();
+    expect((await s.api('/api/settings', { method: 'PATCH', body: { autoSummary: 'no' } })).status).toBe(400);
+    expect((await s.api('/api/settings', { method: 'PATCH', body: {} })).status).toBe(400);
+  });
+});
