@@ -1,4 +1,6 @@
 import type { Summarizer } from '../brief/summarizer';
+import type { BuildStore } from '../build/store';
+import type { ReviewService } from '../review/service';
 import type { CanvasStore } from '../canvas/store';
 import type { Config } from '../config';
 import type { SessionIndex } from '../index/session-index';
@@ -41,6 +43,9 @@ export type AppDeps = {
   /** The canvas store; with `runner`, enables the canvas routes and `visual.changed` pushes. */
   canvasStore?: CanvasStore;
   summarizer?: SummarizerLike;
+  /** Builds and reviews; the build routes exist only when both are given. */
+  builds?: BuildStore;
+  reviews?: ReviewService;
   /** The WebSocket hub; created by `createApp` when not given. */
   sockets?: Sockets;
 };

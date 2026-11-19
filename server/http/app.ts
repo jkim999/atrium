@@ -5,6 +5,7 @@ import { ZodError } from 'zod';
 import { isDevMode } from './auth';
 import type { AppDeps } from './deps';
 import { HttpError, fail } from './envelope';
+import { registerBuildRoutes } from './routes-builds';
 import { registerCanvasRoutes } from './routes-canvas';
 import { hubCall, registerRunRoutes } from './routes-run';
 import { registerSessionRoutes } from './routes-sessions';
@@ -60,6 +61,9 @@ export function createSockets(token: string, index: AppDeps['index']): Sockets {
 function registerOptionalRoutes(app: Hono, deps: AppDeps, sockets: Sockets): void {
   const { runner, canvasStore, summarizer } = deps;
   if (summarizer !== undefined) registerSummaryRoutes(app, { summarizer, index: deps.index });
+  if (deps.builds !== undefined && deps.reviews !== undefined) {
+    registerBuildRoutes(app, { builds: deps.builds, reviews: deps.reviews, index: deps.index, state: deps.state, runner });
+  }
   if (canvasStore === undefined || runner === undefined) return;
   registerCanvasRoutes(app, {
     canvas: canvasStore,

@@ -6,6 +6,7 @@ import { getRequestListener } from '@hono/node-server';
 import { homedir } from 'node:os';
 import { BackgroundSummaries } from './brief/background-summaries';
 import { Summarizer } from './brief/summarizer';
+import { BuildStore } from './build/store';
 import { appendCustomTitle } from './claude/rename';
 import { CANVAS_GUIDE } from './canvas/guide';
 import { CanvasStore } from './canvas/store';
@@ -14,9 +15,13 @@ import { loadConfig, type Config } from './config';
 import { DEFAULT_WEB_ROOT, createApp, createSockets } from './http/app';
 import { ensureToken } from './http/auth';
 import type { AppDeps } from './http/deps';
+import { connectBuilds } from './http/routes-builds';
 import { connectRunner } from './http/routes-run';
 import type { Sockets } from './http/ws';
-import { SessionIndex } from './index/session-index';
+import { SessionIndex, type ChangedEvent } from './index/session-index';
+import type { Reviewers } from './review/reviewer';
+import { reviewersFor } from './review/reviewers';
+import { ReviewService } from './review/service';
 import type { AgentDriver } from './run/driver';
 import { FakeDriver } from './run/fake-driver';
 import { RunnerHub, type HubOptions } from './run/runner-hub';
@@ -34,6 +39,10 @@ export type ServerOptions = Partial<Pick<AppDeps, 'webRoot' | 'dev' | 'rename' |
   run?: Partial<Omit<HubOptions, 'driver' | 'index' | 'state' | 'claudeHome'>>;
   /** Summarise idle sessions the owner has not opened (on for the real process, off in tests). */
   backgroundSummaries?: boolean;
+  /** Reviewers for builds; default from `config.driver` (scripted ones with the fake driver). */
+  reviewers?: Reviewers;
+  /** Time limit of one review (tests use a short one). */
+  reviewTimeoutMs?: number;
 };
 
 export type RunningServer = {
@@ -50,6 +59,8 @@ export type RunningServer = {
   runner: RunnerHub;
   canvas: CanvasStore;
   summarizer: Summarizer;
+  builds: BuildStore;
+  reviews: ReviewService;
   sockets: Sockets;
   server: Server;
 };
@@ -65,6 +76,35 @@ function defaultDriver(config: Config): AgentDriver {
 function defaultRename(config: Config): AppDeps['rename'] {
   const sdkHome = config.driver === 'sdk' && config.claudeHome === join(homedir(), '.claude');
   return sdkHome ? undefined : (id, title) => appendCustomTitle(config, id, title);
+}
+
+type StaleWatch = { index: SessionIndex; builds: BuildStore; reviews: ReviewService; state: AtriumState };
+
+/**
+ * A review goes stale when the code moves on. That is checked when a member session stops working
+ * (it may have just edited files), and running reviews are stopped when builds are switched off.
+ */
+function watchForStaleReviews({ index, builds, reviews, state }: StaleWatch): () => void {
+  const working = new Set<string>();
+  const onChanged = (e: ChangedEvent): void => {
+    for (const entry of e.entries) {
+      const was = working.has(entry.id);
+      if (entry.attention === 'working' || entry.running !== undefined) working.add(entry.id);
+      else working.delete(entry.id);
+      const build = was && !working.has(entry.id) ? builds.buildOf(entry.id) : null;
+      if (build !== null) void reviews.refreshOutdated(build.id).catch(() => undefined);
+    }
+    for (const id of e.removed) working.delete(id);
+  };
+  const onState = (change: { kind: string }): void => {
+    if (change.kind === 'settings' && !state.settings.builds) reviews.cancelAll();
+  };
+  index.on('changed', onChanged);
+  state.on('changed', onState);
+  return () => {
+    index.off('changed', onChanged);
+    state.off('changed', onState);
+  };
 }
 
 function listen(server: Server, port: number): Promise<number> {
@@ -94,14 +134,21 @@ export async function startServer(
   const token = await ensureToken(config.atriumHome);
   const state = new AtriumState(config.atriumHome);
   await state.load();
-  const index = new SessionIndex(config, state, { registryPollMs: options.registryPollMs });
+  const builds = new BuildStore(config.atriumHome);
+  await builds.load();
+  const index = new SessionIndex(config, state, { registryPollMs: options.registryPollMs, builds });
   await index.start();
   const driver = options.driver ?? defaultDriver(config);
   const canvas = new CanvasStore(config.atriumHome);
   const runner = new RunnerHub({
     toolsFor: (sessionIdRef) => canvasTools(canvas, sessionIdRef),
     systemAppend: CANVAS_GUIDE,
-    onFork: (sourceId, forkId) => canvas.copyTo(sourceId, forkId),
+    onFork: async (sourceId, forkId) => {
+      await canvas.copyTo(sourceId, forkId);
+      // A fork carries on its source's work: it joins the same build.
+      const build = builds.buildOf(sourceId);
+      if (build !== null) await builds.setMember(build.id, forkId, true);
+    },
     ...options.run,
     driver,
     index,
@@ -110,6 +157,16 @@ export async function startServer(
   });
   index.setHubView(runner);
   const sockets = createSockets(token, index);
+  const buildPush = connectBuilds(builds, sockets, index);
+  const reviews = new ReviewService({
+    store: builds,
+    reviewers: options.reviewers ?? reviewersFor(config),
+    enabled: () => state.settings.builds,
+    onActivity: buildPush.activity,
+    ...(options.reviewTimeoutMs !== undefined && { timeoutMs: options.reviewTimeoutMs }),
+    log: (line) => console.info(`[atrium] ${line}`),
+  });
+  const stopReviewWatch = watchForStaleReviews({ index, builds, reviews, state });
   const summarizer = new Summarizer({ oneShot: (o) => driver.oneShot(o), state, index, sockets });
   const background = new BackgroundSummaries({ index, state, summarizer: options.summarizer ?? summarizer });
   if (options.backgroundSummaries === true) background.start();
@@ -135,6 +192,8 @@ export async function startServer(
     canvas: options.canvas,
     canvasStore: canvas,
     summarizer: options.summarizer ?? summarizer,
+    builds,
+    reviews,
     sockets,
   });
   server.on('request', getRequestListener(app.fetch));
@@ -146,6 +205,9 @@ export async function startServer(
   const close = (): Promise<void> => {
     closing ??= (async () => {
       background.stop();
+      stopReviewWatch();
+      reviews.shutdown();
+      buildPush.disconnect();
       runner.shutdown();
       disconnectRunner();
       disconnect();
@@ -157,7 +219,7 @@ export async function startServer(
   };
   const url = `http://${LOOPBACK}:${port}`;
   return {
-    url, launchUrl: `${url}/?t=${token}`, token, port, close, state, index, runner, canvas, summarizer, sockets, server,
+    url, launchUrl: `${url}/?t=${token}`, token, port, close, state, index, runner, canvas, summarizer, builds, reviews, sockets, server,
   };
 }
 
