@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-do
 import { getToken } from './api/client';
 import './app.css';
 import { Network } from './network';
+import { Pond } from './pond/Pond';
 import { SessionView } from './session';
 import { retryLive, startLive } from './state/live';
 import { startNotifications } from './state/notify';
@@ -82,6 +83,7 @@ export function Shell() {
         <Routes>
           <Route path="/" element={<Network />} />
           <Route path="/s/:id" element={<SessionView />} />
+          <Route path="/pond" element={<Pond />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

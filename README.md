@@ -77,6 +77,15 @@ when the code has changed since it ran.
 `ATRIUM_HOME/state.json`) hides all of it and refuses new reviews. Nothing is deleted;
 turning it back on restores every build and review.
 
+## The pond
+
+The fish in the Network's top bar (or "Go to the pond" in the palette) opens the pond: every
+session as a koi drawn in ASCII. Markings take the session's state colour; a working session
+swims fast, a quiet one drifts, a stopped one barely moves, one that needs you waits near
+the top. Point at a koi to see which session it is and click to open it. Click the water to
+feed them, double-click to startle them. `Esc` goes back. It makes no model calls and stops
+drawing while the tab is hidden or reduced motion is on.
+
 A new session takes a directory, a first message, a permission mode and a model. The
 model list is Claude Code's own aliases (`opus`, `sonnet`, `haiku`); "Claude Code default"
 sends none and the session uses whatever Claude Code is set to.
@@ -152,7 +161,7 @@ choice is kept in this browser.
 Everything below was verified on the **fake driver** only (`server/run/fake-driver.ts`),
 which writes transcripts in the same shapes as the CLI and emits the same driver events.
 
-- Unit and integration: `npm run typecheck && npm test` — 1227 tests (server: HTTP and
+- Unit and integration: `npm run typecheck && npm test` — 1246 tests (server: HTTP and
   WebSocket against temp homes, runner hub, permissions, canvas store/tools/feedback,
   summaries, index; web: components and stores against stubs).
 - Line coverage of `shared/` and `server/` (excluding `server/run/sdk-driver.ts` and

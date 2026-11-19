@@ -4,7 +4,7 @@
  * one modal in the app, a native <dialog>: the owner asked for it, and it must
  * hold the keyboard until it is dismissed.
  */
-import { ArrowLeft, Bell, Check, ChevronRight, Contrast, FileText, Keyboard, Layers, type LucideIcon, Milestone, Monitor, Moon, Plus, Search, Sun } from 'lucide-react';
+import { ArrowLeft, Bell, Check, ChevronRight, Contrast, FileText, Fish, Keyboard, Layers, type LucideIcon, Milestone, Monitor, Moon, Plus, Search, Sun } from 'lucide-react';
 import {
   type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent,
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
@@ -40,6 +40,7 @@ const ACTION_ICONS: Record<ActionId, LucideIcon> = {
   session: ChevronRight,
   'auto-summary': FileText,
   builds: Milestone,
+  pond: Fish,
 };
 
 /** Navigation state the Network reads to open its New session panel. */
@@ -82,6 +83,8 @@ function useRun(): (hit: Hit) => void {
         return navigate('/', { state: { newSession: Date.now() } satisfies NetworkIntent });
       case 'network':
         return navigate('/');
+      case 'pond':
+        return navigate('/pond');
       case 'batch-runs':
         return void sessions.setFilters({ programmatic: !sessions.filters.programmatic });
       case 'theme-light':

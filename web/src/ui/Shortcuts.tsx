@@ -33,6 +33,13 @@ export function shortcutGroups(): Group[] {
       ],
     },
     {
+      title: 'Pond',
+      shortcuts: [
+        { keys: ['Tab'], does: 'Step through the sessions; Enter opens the one in focus' },
+        { keys: ['Esc'], does: 'Back to the Network' },
+      ],
+    },
+    {
       title: 'Session',
       shortcuts: [
         { keys: ['r'], does: 'Write a message' },

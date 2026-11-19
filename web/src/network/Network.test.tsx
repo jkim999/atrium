@@ -64,7 +64,8 @@ describe('Network', () => {
   it('shows skeleton rows while the index loads', () => {
     show([], false);
     expect(screen.getByLabelText('Loading sessions').getAttribute('aria-busy')).toBe('true');
-    expect(screen.queryByRole('link')).toBeNull();
+    // No session rows yet: the only link is the top bar's way to the pond.
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/pond']);
   });
 
   it('explains itself on first run and offers a new session', async () => {

@@ -1,6 +1,6 @@
-import { Plus } from 'lucide-react';
+import { Fish, Plus } from 'lucide-react';
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { lastSessionOpened } from '../state/last-session';
 import { type SessionGroup, useGroupedSessions, useSessions } from '../state/sessions';
 import { focusKeepsKeys } from '../ui/keys';
@@ -174,6 +174,9 @@ export function Network() {
         <Filters projectRef={projectFilter} />
         {stale && <span className="topbar__stale" title="The server is unreachable; this is the last data received.">Stale</span>}
         <div className="topbar__search">
+          <Link className="btn btn--icon" data-variant="quiet" data-size="md" to="/pond" aria-label="The pond: your sessions as koi" title="The pond: your sessions as koi">
+            <Fish size={16} aria-hidden="true" />
+          </Link>
           <NotifyToggle />
           <PaletteTrigger />
         </div>

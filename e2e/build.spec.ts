@@ -93,3 +93,29 @@ test('(u) builds and reviews switch off from the palette and come back', async (
   await open('/');
   await expect(mark).toContainText('Review');
 });
+
+test('(v) the pond shows the sessions as koi, names the one pointed at through its link, and opens it', async ({ page, open, problems }) => {
+  await open('/');
+  await page.getByRole('link', { name: /The pond/ }).click();
+  await expect(page.getByRole('heading', { name: 'Pond' })).toBeVisible();
+  const canvas = page.locator('.pond__canvas');
+  await expect(canvas).toBeVisible();
+  // Something is drawn: the canvas is not blank.
+  await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) => {
+    const data = el.getContext('2d')?.getImageData(0, 0, el.width, el.height).data ?? new Uint8ClampedArray();
+    let inked = 0;
+    for (let i = 3; i < data.length; i += 4) if ((data[i] ?? 0) > 0) inked += 1;
+    return inked;
+  })).toBeGreaterThan(2000);
+  await canvas.click({ position: { x: 40, y: 40 } });
+  const link = page.getByRole('navigation', { name: 'Sessions in the pond' }).getByRole('link', { name: new RegExp(DEMO_TITLES.question) });
+  await link.focus();
+  await expect(page.locator('.pond__label-title')).toContainText(DEMO_TITLES.question);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/s/${DEMO_IDS.question}`));
+  await page.goBack();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Atrium' })).toBeVisible();
+  expect(problems.console).toEqual([]);
+  expect(problems.csp).toEqual([]);
+});

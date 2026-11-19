@@ -148,6 +148,27 @@ a second line of turns.
   line saying what is sent to whom; there is no dialog.
 - Everything a reviewer wrote is plain text.
 
+## The pond
+
+`web/src/pond/`. The one surface that is there to be looked at, and the one exception to
+"motion explains a state change": every session as a koi drawn in characters on a canvas.
+It is a place the owner goes to (`/pond`, the fish in the Network's top bar, "Go to the
+pond" in the palette), never something laid over the working surfaces.
+
+- A koi's markings take its session's state ink, and how it moves says how the session is
+  doing: a working one swims with purpose, a quiet one drifts, a stopped one barely moves,
+  one that needs the owner idles near the top of the water.
+- A session with more turns is a bigger fish. At most 24 are shown, the ones that need the
+  owner first; with no sessions a few strays keep the water moving.
+- Pointing at a koi lights it, dims the rest and shows its title and standing sentence;
+  clicking opens the session. Clicking the water drops food the nearby koi come to;
+  double-clicking startles them. Ripples spread and thin out.
+- The canvas is decoration. The same sessions are a list of links in the tab order; the
+  link in focus is shown and lights its koi. `Esc` goes back to the Network.
+- Thirty frames a second, none while the tab is hidden. Under `prefers-reduced-motion`
+  the pond is a still picture: the koi can be opened, and nothing moves.
+- Inks come from the look's tokens, so the pond follows both looks and both schemes.
+
 ## Surfaces
 
 - **Network** (home): rows grouped by attention — Needs you, Stopped, Working, Ready

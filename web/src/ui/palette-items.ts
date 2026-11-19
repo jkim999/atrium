@@ -15,7 +15,7 @@ export type SessionHit = {
   station?: { uuid: string; label: string };
 };
 
-export type ActionId = 'new-session' | 'theme-light' | 'theme-dark' | 'theme-system' | 'look-graphite' | 'look-transit' | 'batch-runs' | 'network' | 'notify' | 'shortcuts' | 'session' | 'auto-summary' | 'builds';
+export type ActionId = 'new-session' | 'theme-light' | 'theme-dark' | 'theme-system' | 'look-graphite' | 'look-transit' | 'batch-runs' | 'network' | 'notify' | 'shortcuts' | 'session' | 'auto-summary' | 'builds' | 'pond';
 /** `id: 'session'` is an action of the open session; its `key` names it in the session-actions store. */
 export type ActionHit = { kind: 'action'; key: string; id: ActionId; label: string; current?: boolean };
 export type Hit = SessionHit | ActionHit;
@@ -119,6 +119,7 @@ function allActions({ theme, look, batchRuns, onNetwork, notify, session = [], a
       ? [{ kind: 'action', key: 'builds', id: 'builds', label: builds ? 'Turn builds and reviews off' : 'Turn builds and reviews on' } as const]
       : []),
     ...(onNetwork ? [] : [{ kind: 'action', key: 'network', id: 'network', label: 'Go to Network' } as const]),
+    { kind: 'action', key: 'pond', id: 'pond', label: 'Go to the pond' },
     { kind: 'action', key: 'shortcuts', id: 'shortcuts', label: 'Keyboard shortcuts' },
   ];
 }

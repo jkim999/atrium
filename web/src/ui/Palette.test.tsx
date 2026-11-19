@@ -78,7 +78,7 @@ describe('Palette', () => {
       rate.title, ledger.title, forecast.title, docs.title,
     ]);
     expect(names.slice(4)).toEqual([
-      'New session', 'Theme: light', 'Theme: dark', 'Theme: system, current', 'Look: Graphite, current', 'Look: Transit', 'Show batch runs', 'Keyboard shortcuts',
+      'New session', 'Theme: light', 'Theme: dark', 'Theme: system, current', 'Look: Graphite, current', 'Look: Transit', 'Show batch runs', 'Go to the pond', 'Keyboard shortcuts',
     ]);
   });
 

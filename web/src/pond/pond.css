@@ -1,0 +1,136 @@
+/*
+ * The pond. The one place in Atrium that is there to be looked at: every session as a koi in
+ * characters. It borrows the looks' tokens, so it is graphite in Graphite and enamel in Transit.
+ */
+
+.pond {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--ground);
+}
+
+.pond__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  align-items: baseline;
+  padding: var(--s-3) var(--gutter, var(--s-4));
+  border-bottom: 1px solid var(--rule);
+}
+
+.pond__back {
+  display: inline-flex;
+  gap: var(--s-1);
+  align-items: center;
+  align-self: center;
+  height: var(--control-sm);
+  padding: 0 var(--s-2);
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  transition: color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .pond__back:hover {
+    background: var(--ground-3);
+    color: var(--text);
+  }
+}
+
+.pond__title {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-medium);
+}
+
+.pond__count {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.pond__hint {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.pond__water {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.pond__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  font-family: var(--mono);
+  touch-action: manipulation;
+}
+
+.pond__canvas[data-lit] {
+  cursor: pointer;
+}
+
+/* Which session a koi is: its title and standing sentence, riding just above it. */
+.pond__label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 320px;
+  padding: var(--s-1) var(--s-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--ground-2);
+  font-size: var(--fs-sm);
+  pointer-events: none;
+}
+
+.pond__label[hidden] {
+  display: none;
+}
+
+.pond__label-title {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}
+
+.pond__label-standing {
+  color: var(--text-2);
+}
+
+/* Out of sight, in the tab order: a link that takes focus is shown, top left, so the keyboard is never lost. */
+.pond__list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pond__list a {
+  position: absolute;
+  top: var(--s-2);
+  left: var(--s-2);
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--radius);
+  background: var(--ground-2);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pond__list a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  opacity: 1;
+}
