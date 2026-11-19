@@ -9,11 +9,11 @@
  * The root holds `claude/` (use as ATRIUM_CLAUDE_HOME) and `atrium/` (use as ATRIUM_HOME).
  */
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { hashChange } from '../server/build/git';
 import { sampleReview } from '../server/review/fake-reviewer';
 import { BuildSchema, ReviewSchema, type Build, type Review } from '../shared/schema';
 import { transcript, type TranscriptBuilder } from '../test/fixtures/builder';
@@ -151,7 +151,7 @@ function demoRepo(root: string, name: string): { dir: string; base: string; hash
   const base = git('rev-parse', 'HEAD');
   // The same hash `diffSince` gives this change (no untracked files), so a review written here is not outdated.
   const diff = execFileSync('git', ['diff', '--no-color', '--no-ext-diff', base, '--'], { cwd: dir });
-  return { dir, base, hash: createHash('sha256').update(diff.toString()).update('\0').update('').digest('hex') };
+  return { dir, base, hash: hashChange(diff.toString(), [], '') };
 }
 
 function building(now: number, cwd: string, title: string): TranscriptBuilder {

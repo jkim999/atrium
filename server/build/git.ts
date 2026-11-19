@@ -80,6 +80,11 @@ export async function defaultBaseRef(cwd: string, branch: string | undefined): P
   return head.stdout.trim();
 }
 
+/** One hash for a change: the diff, the names of new files, and what is in them. */
+export function hashChange(diff: string, added: readonly string[], blobs: string): string {
+  return createHash('sha256').update(diff).update('\0').update(added.join('\n')).update('\0').update(blobs).digest('hex');
+}
+
 function count(stat: string, word: string): number {
   return Number(new RegExp(`(\\d+) ${word}`).exec(stat)?.[1] ?? 0);
 }
@@ -100,7 +105,7 @@ export async function diffSince(cwd: string, baseRef: string): Promise<Diff> {
   // New files are not in the diff, so their contents are hashed too: editing one makes a review outdated.
   const blobs = added.length === 0 ? '' : (await git(cwd, ['hash-object', '--', ...added.slice(0, MAX_UNTRACKED_HASHED)])).stdout;
   const summary = stat.stdout.trimEnd().split('\n').at(-1) ?? '';
-  const hash = createHash('sha256').update(text.stdout).update('\0').update(added.join('\n')).update('\0').update(blobs).digest('hex');
+  const hash = hashChange(text.stdout, added, blobs);
   return {
     text: text.stdout,
     stat: stat.stdout.trimEnd(),
