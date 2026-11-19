@@ -1,9 +1,9 @@
 import { basename } from 'node:path';
-import { MAX_TAIL, type Brief, type SessionEntry, type Summary } from '../../shared/schema';
+import { MAX_TAIL, type Brief, type EntryBuild, type SessionEntry, type Summary } from '../../shared/schema';
 import { collapseWhitespace, truncateWords } from '../../shared/text';
 import type { AgentEdits } from '../brief/agent-edits';
 import { buildBrief } from '../brief/digest';
-import { deriveAttention } from '../brief/attention';
+import { deriveAttention, type ReviewNeed } from '../brief/attention';
 import { toolSummary } from '../brief/timeline';
 import { trailingToolCall } from '../brief/stations';
 import { activeChain, metaOf, type TranscriptMeta } from '../claude/chain';
@@ -38,6 +38,10 @@ export type EntryInput = {
   now: number;
   /** Files edited by subagents (only loaded for a session whose brief is being kept). */
   agentEdits?: AgentEdits;
+  /** The session's build, as its entry carries it. */
+  build?: EntryBuild;
+  /** Set only for the member a finished review's open findings go to. */
+  review?: ReviewNeed | null;
 };
 
 /** The unanswered trailing tool call of a chain, as the attention hint needs it. */
@@ -113,6 +117,7 @@ export function buildSession(input: EntryInput): Built | null {
     busy: live.busy,
     now: input.now,
     failed: standingFailure(input.failed ?? null, brief.stations.at(-1)),
+    ...(input.review != null && { review: input.review }),
     ...(tool !== null && { lastToolPendingSince: tool.at, lastToolName: tool.name, lastToolSummary: tool.summary }),
   });
   const last = brief.stations.at(-1);
@@ -141,6 +146,7 @@ export function buildSession(input: EntryInput): Built | null {
     ...(last?.outcome === 'running' && { running: { startedAt: last.at, toolCalls: last.toolCalls } }),
     pinned: input.pinned,
     archived: input.archived,
+    ...(input.build !== undefined && { build: input.build }),
   };
   return { entry, brief, chain, tool };
 }

@@ -2,7 +2,7 @@
  * Attention and the standing sentence (spec §6.2). `ATTENTION_RULES` is the spec's
  * table, row for row and in order; the first row whose `when` holds wins.
  */
-import type { Attention, Brief, Station, StandingSource } from '../../shared/schema';
+import type { Attention, Brief, ReviewerId, Station, StandingSource } from '../../shared/schema';
 import { collapseWhitespace, truncateWords } from '../../shared/text';
 import { displayText } from './ansi';
 import { EXCERPT_JOIN } from './digest';
@@ -18,7 +18,12 @@ export type AttentionInput = {
   lastToolSummary?: string;
   /** A driver error the hub saw end the last turn (crash or driver error), until the next message. */
   failed?: string | null;
+  /** Findings of a finished review that wait on the owner, when this is the session they go to. */
+  review?: ReviewNeed | null;
 };
+
+/** A finished review's untriaged findings, counted by weight. */
+export type ReviewNeed = { reviewer: ReviewerId; blockers: number; majors: number; others: number };
 
 export type AttentionResult = {
   attention: Attention;
@@ -227,14 +232,38 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
   },
 ];
 
+const REVIEWERS: Record<ReviewerId, string> = { codex: 'Codex', claude: 'Claude' };
+const counted = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** "Codex review: 2 blockers, 1 major to triage". */
+export function reviewSentence(need: ReviewNeed): string {
+  const heavy = [
+    ...(need.blockers > 0 ? [counted(need.blockers, 'blocker')] : []),
+    ...(need.majors > 0 ? [counted(need.majors, 'major')] : []),
+  ];
+  const parts = heavy.length === 0 ? [counted(need.others, 'finding')] : need.others > 0 ? [...heavy, `${need.others} more`] : heavy;
+  return `${REVIEWERS[need.reviewer]} review: ${parts.join(', ')} to triage`;
+}
+
+/**
+ * Findings that wait on the owner make their session need the owner, whatever else it is doing.
+ * A session that already needs them keeps its own sentence: a question or permission blocks it.
+ */
+export function withReview(base: AttentionResult, need: ReviewNeed | null | undefined): AttentionResult {
+  if (need == null || base.attention === 'needs_you') return base;
+  const also = base.attention === 'failed' ? ' · last turn failed' : '';
+  return { attention: 'needs_you', standing: cleanSentence(reviewSentence(need) + also), standingSource: 'review' };
+}
+
 export function deriveAttention(input: AttentionInput): AttentionResult {
   const ctx: Ctx = { ...input, last: input.brief.stations.at(-1) };
   const rule = ATTENTION_RULES.find((r) => r.when(ctx)) ?? (ATTENTION_RULES.at(-1) as AttentionRule);
   const { standing, standingSource, standingAt } = rule.standing(ctx);
-  return {
+  const base: AttentionResult = {
     attention: rule.attention,
     standing: cleanSentence(standing),
     standingSource,
     ...(standingAt !== undefined && { standingAt }),
   };
+  return withReview(base, input.review);
 }

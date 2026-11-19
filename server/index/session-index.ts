@@ -2,8 +2,11 @@ import { EventEmitter } from 'node:events';
 import type { Stats } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { watch, type FSWatcher } from 'chokidar';
-import type { Attention, Brief, SessionEntry } from '../../shared/schema';
+import type { Attention, Brief, Build, SessionEntry } from '../../shared/schema';
 import { agentEdits } from '../brief/agent-edits';
+import type { ReviewNeed } from '../brief/attention';
+import { implementingSession, latestDone } from '../build/phases';
+import type { BuildChange, BuildStore } from '../build/store';
 import { activeChain } from '../claude/chain';
 import { findTranscript, projectsDir, registryDir } from '../claude/paths';
 import { readRegistry, type LiveProc } from '../claude/registry';
@@ -44,7 +47,12 @@ export type ChangedEvent = { entries: SessionEntry[]; removed: string[] };
 export type BriefEvent = { sessionId: string; brief: Brief };
 export type SessionDetailData = { entry: SessionEntry; brief: Brief; chain: RawEntry[] };
 export type ListOptions = { programmatic: boolean; archived: boolean };
-export type IndexOptions = { now?: () => number; registryPollMs?: number };
+export type IndexOptions = {
+  now?: () => number;
+  registryPollMs?: number;
+  /** Builds; without a store no session carries one. */
+  builds?: BuildStore;
+};
 
 type Sig = { size: number; mtimeMs: number; inputs: string };
 /** Everything kept per session: the entry and what is needed to recompute it. `brief` only while retained. */
@@ -108,6 +116,8 @@ export class SessionIndex extends EventEmitter {
   private readonly now: () => number;
   private readonly pollMs: number;
   private readonly onState = (change: StateChange): void => this.stateChanged(change);
+  private readonly builds: BuildStore | null;
+  private readonly onBuild = (change: BuildChange): void => this.refreshAll(change.sessionIds);
 
   constructor(
     private readonly config: Pick<Config, 'claudeHome'>,
@@ -117,6 +127,7 @@ export class SessionIndex extends EventEmitter {
     super();
     this.now = options.now ?? Date.now;
     this.pollMs = options.registryPollMs ?? REGISTRY_POLL_MS;
+    this.builds = options.builds ?? null;
   }
 
   setHubView(view: HubView | null): void {
@@ -153,6 +164,7 @@ export class SessionIndex extends EventEmitter {
     await this.runPool(files.slice(0, INITIAL_SCAN));
     this.background = this.runPool(files.slice(INITIAL_SCAN));
     this.state.on('changed', this.onState);
+    this.builds?.on('changed', this.onBuild);
     await this.startWatchers();
     this.poll = setInterval(() => this.pollTick(), this.pollMs);
     this.poll.unref();
@@ -161,6 +173,7 @@ export class SessionIndex extends EventEmitter {
   async stop(): Promise<void> {
     this.stopped = true;
     this.state.off('changed', this.onState);
+    this.builds?.off('changed', this.onBuild);
     if (this.debounce) clearTimeout(this.debounce);
     if (this.poll) clearInterval(this.poll);
     this.debounce = null;
@@ -374,6 +387,29 @@ export class SessionIndex extends EventEmitter {
 
   private stateChanged(change: StateChange): void {
     if (change.id !== '' && this.slots.has(change.id)) void this.refreshId(change.id, true);
+    // Builds switched on or off: every member gains or loses its build.
+    if (change.kind === 'settings') this.refreshAll((this.builds?.list() ?? []).flatMap((b) => b.sessionIds));
+  }
+
+  private refreshAll(ids: readonly string[]): void {
+    for (const id of ids) if (this.slots.has(id)) void this.refreshId(id, true);
+  }
+
+  /** The session's build, while builds are switched on. */
+  private buildOf(id: string): Build | null {
+    return this.builds !== null && this.state.settings.builds ? this.builds.buildOf(id) : null;
+  }
+
+  /** The open findings of the build's last review, when this session is the one they go to. */
+  private reviewNeed(build: Build, id: string): ReviewNeed | null {
+    const present = (member: string): boolean => member === id || this.slots.get(member)?.entry != null;
+    if (build.closedAt !== null || implementingSession(build, present) !== id) return null;
+    const last = latestDone(this.builds?.reviewsOf(build.id) ?? []);
+    const open = last?.findings.filter((f) => f.state === 'open') ?? [];
+    if (last === null || open.length === 0) return null;
+    const blockers = open.filter((f) => f.severity === 'blocker').length;
+    const majors = open.filter((f) => f.severity === 'major').length;
+    return { reviewer: last.reviewer, blockers, majors, others: open.length - blockers - majors };
   }
 
   // ---- per-session recompute ----
@@ -446,8 +482,11 @@ export class SessionIndex extends EventEmitter {
     // Kept only with its reader: a rebuild that began before the session was retained read the
     // file once and holds no reader, and a brief without one cannot be served (see `detail`).
     const kept = this.isRetained(file.id) && this.retained.has(file.id);
-    // Only a kept brief shows files, so only then are the subagent transcripts read.
-    const edits = kept ? await agentEdits(file.path, file.id) : undefined;
+    const build = this.buildOf(file.id);
+    const buildView = build === null ? null : (this.builds?.entryView(build.id) ?? null);
+    // Only a kept brief shows files, so only then are the subagent transcripts read; a build
+    // member's are read as well, since a subagent's edits are evidence that the build began.
+    const edits = kept || build !== null ? await agentEdits(file.path, file.id) : undefined;
     const built = buildSession({
       id: file.id,
       slug: file.slug,
@@ -465,10 +504,15 @@ export class SessionIndex extends EventEmitter {
       archived: this.state.isArchived(file.id),
       now: this.now(),
       ...(edits !== undefined && { agentEdits: edits }),
+      ...(buildView !== null && { build: buildView }),
+      ...(build !== null && { review: this.reviewNeed(build, file.id) }),
     });
     const held = this.retained.get(file.id);
     if (held !== undefined) this.retained.set(file.id, { ...held, entries: read.entries.length });
     if (built === null) return this.drop(file.id, slot);
+    if (build !== null) {
+      void this.builds?.observe(file.id, built.brief).catch((err: unknown) => console.warn(`[atrium] build evidence for ${file.id}:`, err));
+    }
     const next: Slot = {
       file: { ...file, mtimeMs: st.mtimeMs },
       sig: { size: st.size, mtimeMs: st.mtimeMs, inputs: this.inputsKey(file.id, built.tool, live) },
@@ -492,6 +536,9 @@ export class SessionIndex extends EventEmitter {
 
   private drop(id: string, slot: Slot): null {
     this.retained.delete(id);
+    // Its build's findings may now belong to another member.
+    const siblings = slot.entry === null ? [] : (this.buildOf(id)?.sessionIds.filter((s) => s !== id) ?? []);
+    if (siblings.length > 0) setImmediate(() => this.refreshAll(siblings));
     if (slot.announced) {
       this.changedBatch.delete(id);
       this.removedBatch.add(id);
