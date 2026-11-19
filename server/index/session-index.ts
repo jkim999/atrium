@@ -527,6 +527,11 @@ export class SessionIndex extends EventEmitter {
 
   private publish(id: string, slot: Slot): SessionEntry | null {
     if (slot.entry === null) return this.drop(id, slot);
+    // A member seen for the first time may be the one its build's findings go to: the others are asked again.
+    if (this.slots.get(id)?.entry == null) {
+      const siblings = this.buildOf(id)?.sessionIds.filter((s) => s !== id) ?? [];
+      if (siblings.length > 0) setImmediate(() => this.refreshAll(siblings));
+    }
     this.slots.set(id, { ...slot, announced: true });
     this.changedBatch.set(id, slot.entry);
     this.removedBatch.delete(id);

@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as files from '../../../server/store/files';
 import { BuildStore, STOPPED_REVIEW, type BuildChange } from '../../../server/build/store';
 import { S1, S2, brief, finding, review } from './fixtures';
 
@@ -93,6 +94,17 @@ describe('BuildStore', () => {
     const again = await open();
     expect(again.review(made.id, r.id)?.findings.map((f) => f.state)).toEqual(['dismissed', 'dismissed', 'open']);
     expect(again.get(made.id)).toMatchObject({ title: 'A', specPath: 'SPEC.md' });
+  });
+
+  it('forgets a change that could not be written', async () => {
+    const store = await open();
+    const made = await store.create(input);
+    const write = vi.spyOn(files, 'writeJsonAtomic').mockRejectedValue(new Error('ENOSPC'));
+    await expect(store.patch(made.id, { title: 'Unsaved' })).rejects.toThrow('ENOSPC');
+    await expect(store.saveReview(review({ buildId: made.id, status: 'running' }))).rejects.toThrow('ENOSPC');
+    write.mockRestore();
+    expect(store.get(made.id)?.title).toBe('Rate limits');
+    expect(store.running(made.id)).toBeNull();
   });
 
   it('removes a build with its reviews and names its members', async () => {

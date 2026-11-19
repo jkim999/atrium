@@ -130,8 +130,10 @@ export class ReviewService {
         model: body.model ?? 'default', baseRef: base, diffHash: diff.hash, focus: body.focus ?? '', status: 'running',
         startedAt: this.now(), findings: [], outdated: false,
       });
-      const prior = (latestDone(before)?.findings ?? []).filter((f) => f.state === 'open' || f.state === 'sent');
-      void this.work(build, review, slot, { diff, prior, model: body.model });
+      const earlier = latestDone(before)?.findings ?? [];
+      const prior = earlier.filter((f) => f.state === 'open' || f.state === 'sent');
+      const dismissed = earlier.filter((f) => f.state === 'dismissed');
+      void this.work(build, review, slot, { diff, prior, dismissed, model: body.model });
       return review;
     } catch (err) {
       this.running.delete(buildId);
@@ -140,7 +142,7 @@ export class ReviewService {
   }
 
   private async work(
-    build: Build, review: Review, slot: Running, given: { diff: Diff; prior: Finding[]; model: string | undefined },
+    build: Build, review: Review, slot: Running, given: { diff: Diff; prior: Finding[]; dismissed: Finding[]; model: string | undefined },
   ): Promise<void> {
     const timeoutMs = this.o.timeoutMs ?? REVIEW_TIMEOUT_MS;
     let timedOut = false;
@@ -152,7 +154,7 @@ export class ReviewService {
     try {
       const [specText, planText] = await Promise.all([readDoc(build.cwd, build.specPath), readDoc(build.cwd, build.planPath)]);
       const input: ReviewInput = {
-        cwd: build.cwd, baseRef: review.baseRef, diff: given.diff, specText, planText, focus: review.focus, prior: given.prior,
+        cwd: build.cwd, baseRef: review.baseRef, diff: given.diff, specText, planText, focus: review.focus, prior: given.prior, dismissed: given.dismissed,
       };
       const { reply, model } = await this.o.reviewers[review.reviewer].review({
         input,
@@ -176,6 +178,7 @@ export class ReviewService {
       if (this.o.store.get(build.id) !== null) await this.o.store.saveReview({ ...review, ...end, endedAt });
     } catch (err) {
       console.warn(`[atrium] could not record review ${review.id}:`, (err as Error).message);
+      this.o.store.settleLocally({ ...review, status: 'failed', error: 'The review finished but could not be saved.', endedAt });
     }
     this.o.log?.(`review build=${build.id} reviewer=${review.reviewer} ms=${endedAt - review.startedAt} outcome=${end.status}`);
   }
@@ -209,6 +212,7 @@ export class ReviewService {
 
   /** Mark the latest finished review outdated when the code has changed since it ran (or current again when it has not). */
   async refreshOutdated(buildId: string): Promise<void> {
+    if (this.o.enabled?.() === false) return;
     const build = this.o.store.get(buildId);
     const last = build === null ? null : latestDone(this.o.store.reviewsOf(buildId));
     if (build === null || last === null) return;
@@ -219,7 +223,9 @@ export class ReviewService {
       return;
     }
     const outdated = hash !== last.diffHash;
-    if (outdated !== last.outdated) await this.o.store.saveReview({ ...last, outdated });
+    // The git call took a while: the review is changed as it stands now, so triage done meanwhile is kept.
+    const now = this.o.store.review(buildId, last.id);
+    if (now !== null && now.status === 'done' && now.outdated !== outdated) await this.o.store.patchReview(buildId, last.id, { outdated });
   }
 
   shutdown(): void {

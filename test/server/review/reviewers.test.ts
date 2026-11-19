@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { Diff } from '../../../server/build/git';
-import { CLAUDE_REVIEW_TOOLS, ClaudeReviewer, reviewOptions, type QueryFn } from '../../../server/review/claude-reviewer';
+import { CLAUDE_REVIEW_TOOLS, ClaudeReviewer, reviewOptions, reviewToolAllowed, type QueryFn } from '../../../server/review/claude-reviewer';
 import { CODEX_THREAD_OPTIONS, CodexReviewer, NOT_SIGNED_IN, commandActivity } from '../../../server/review/codex-reviewer';
 import { FakeReviewer } from '../../../server/review/fake-reviewer';
 import { ReviewParseError, type ReviewInput } from '../../../server/review/prompt';
@@ -83,9 +83,34 @@ describe('ClaudeReviewer', () => {
     const options = reviewOptions(run(), new AbortController());
     expect(options.tools).toEqual([...CLAUDE_REVIEW_TOOLS]);
     expect(options).toMatchObject({ cwd: '/repo', model: 'opus', settingSources: [], persistSession: false });
-    const ask = (tool: string) => options.canUseTool?.(tool, {}, { signal: new AbortController().signal } as never);
+    const ask = (tool: string) => options.canUseTool?.(tool, { file_path: '/repo/a.ts' }, { signal: new AbortController().signal } as never);
     expect(await ask('Read')).toMatchObject({ behavior: 'allow' });
     for (const tool of ['Bash', 'Edit', 'Write', 'WebFetch', 'mcp__x__y']) expect(await ask(tool)).toMatchObject({ behavior: 'deny' });
+  });
+
+  it('reads inside the repository only, whichever way a path tries to leave it', async () => {
+    const ok = (tool: string, input: unknown) => reviewToolAllowed('/repo', tool, input);
+    expect(ok('Read', { file_path: '/repo/src/a.ts' })).toBe(true);
+    expect(ok('Read', { file_path: 'src/a.ts' })).toBe(true);
+    expect(ok('Grep', { pattern: 'limit' })).toBe(true);
+    expect(ok('Glob', { pattern: '**/*.ts', path: '/repo/src' })).toBe(true);
+    for (const file_path of ['/Users/x/.ssh/id_rsa', '../secrets.env', '/repo/../etc/passwd', '/repository/a.ts']) {
+      expect(ok('Read', { file_path })).toBe(false);
+    }
+    expect(ok('Read', {})).toBe(false);
+    expect(ok('Grep', { pattern: 'key', path: '/Users/x' })).toBe(false);
+    expect(ok('Glob', { pattern: '/etc/*' })).toBe(false);
+    expect(ok('Glob', { pattern: '../../*' })).toBe(false);
+    expect(ok('Grep', { pattern: 'key', glob: '../*.pem' })).toBe(false);
+    expect(ok('Bash', { command: 'ls' })).toBe(false);
+
+    // Reading tools are approved without the permission callback, so the hook is what stops them.
+    const hook = reviewOptions(run(), new AbortController()).hooks?.PreToolUse?.[0]?.hooks[0];
+    const ask = (tool_name: string, tool_input: unknown) =>
+      hook?.({ hook_event_name: 'PreToolUse', tool_name, tool_input } as never, undefined, { signal: new AbortController().signal });
+    expect(await ask('Read', { file_path: '/repo/a.ts' })).toEqual({});
+    expect(await ask('Read', { file_path: '/Users/x/.ssh/id_rsa' })).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } });
+    expect(await ask('Bash', { command: 'cat /etc/passwd' })).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } });
   });
 
   it('reports what it reads and returns the review with the model that ran', async () => {

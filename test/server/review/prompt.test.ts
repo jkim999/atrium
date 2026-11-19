@@ -46,6 +46,13 @@ describe('reviewPrompt', () => {
     expect(reviewPrompt(input({ prior: [finding('f-earlier')] }))).toContain('"id": "f-earlier"');
   });
 
+  it('tells the reviewer what the owner dismissed, and not to repeat what is carried over', () => {
+    const prompt = reviewPrompt(input({ dismissed: [finding('d1', { title: 'Window length written twice' })] }));
+    expect(prompt).toContain('Findings the owner dismissed');
+    expect(prompt).toContain('Window length written twice');
+    expect(prompt).toContain('do not report it again');
+  });
+
   it('leaves out a spec that could not be read', () => {
     expect(reviewPrompt(input({ specText: null }))).not.toContain('The spec (');
   });
@@ -88,9 +95,9 @@ describe('reconcile and findingsMessage', () => {
   it('marks what the reviewer found fixed and opens the new findings', () => {
     const prior = [finding('p1'), finding('p2', { state: 'sent' })];
     const out = reconcile(prior, { ...parseReview(JSON.stringify(good)), fixed: ['p2', 'unknown'] });
-    expect(out.map((f) => f.state)).toEqual(['fixed', 'open']);
-    expect(out[0]?.id).toBe('p2');
-    expect(out[1]?.id).toMatch(/^[0-9a-f-]{36}$/);
+    // What the reviewer did not find fixed is carried over as it was, not dropped.
+    expect(out.map((f) => [f.id.length > 4 ? 'new' : f.id, f.state])).toEqual([['p1', 'open'], ['p2', 'fixed'], ['new', 'open']]);
+    expect(out[2]?.id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('words findings for a session as claims to check', () => {

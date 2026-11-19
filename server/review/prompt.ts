@@ -15,6 +15,8 @@ export type ReviewInput = {
   planText: string | null;
   focus: string;
   prior: Finding[];
+  /** Findings of the previous round the owner set aside; the reviewer is asked not to raise them again. */
+  dismissed?: Finding[];
 };
 
 /** A reviewer's answer: the review, and which of the earlier findings it found fixed. */
@@ -76,6 +78,8 @@ const CONTRACT = `Answer with one JSON object and nothing else:
   for behaviour the spec requires. minor: worth fixing, not a defect. note: an observation.
 - "file" is a path in the repository and "line" a line in the new version of that file.
 - "fixed" lists the ids of earlier findings that this change has resolved; leave the rest out of it.
+  An earlier finding that is not resolved is carried over as it is: do not report it again.
+- Do not raise again anything the owner dismissed, unless the change has made it worse.
 - At most ${MAX_FINDINGS} findings. No style or formatting remarks. If the change is sound, approve with no findings.`;
 
 export function reviewPrompt(input: ReviewInput): string {
@@ -92,6 +96,10 @@ export function reviewPrompt(input: ReviewInput): string {
   if (input.prior.length > 0) {
     const earlier = input.prior.map((f) => ({ id: f.id, severity: f.severity, title: f.title, file: f.file ?? null, detail: f.detail }));
     parts.push(fenced('Findings from the previous round, as JSON', JSON.stringify(earlier, null, 1)));
+  }
+  if ((input.dismissed ?? []).length > 0) {
+    const set = (input.dismissed ?? []).map((f) => ({ title: f.title, file: f.file ?? null }));
+    parts.push(fenced('Findings the owner dismissed, as JSON', JSON.stringify(set, null, 1)));
   }
   if (input.focus.trim() !== '') parts.push(fenced('What the owner asked you to look at in particular', input.focus.trim()));
   if (diff.bytes <= DIFF_PROMPT_MAX) {
@@ -168,11 +176,15 @@ export function parseReview(reply: string): ReviewReply {
   return { ...parsed.data, findings };
 }
 
-/** This round's findings: earlier ones the reviewer found fixed, kept as records, then the new ones, open. */
+/**
+ * This round's findings: the earlier ones, marked fixed where the reviewer found them so and otherwise
+ * carried over as they were (open stays open, sent stays sent), then the new ones, open. Nothing the
+ * owner has not settled drops out of the record between rounds.
+ */
 export function reconcile(prior: readonly Finding[], reply: ReviewReply): Finding[] {
-  const fixed = prior.filter((f) => reply.fixed.includes(f.id)).map((f): Finding => ({ ...f, state: 'fixed' }));
+  const carried = prior.map((f): Finding => (reply.fixed.includes(f.id) ? { ...f, state: 'fixed' } : f));
   const fresh = reply.findings.map((f): Finding => ({ ...f, id: randomUUID(), state: 'open' }));
-  return [...fixed, ...fresh];
+  return [...carried, ...fresh];
 }
 
 const REVIEWER_NAMES: Record<ReviewerId, string> = { codex: 'Codex', claude: 'Claude' };

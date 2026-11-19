@@ -155,9 +155,16 @@ export class BuildStore extends EventEmitter {
   private async put(build: Build, extraSessions: readonly string[] = []): Promise<Build> {
     const parsed = BuildSchema.parse(build);
     const path = this.buildPath(parsed.id);
+    const before = this.builds;
     // Memory first: a change made while this one is being written starts from it, not from before it.
-    this.builds = new Map([...this.builds, [parsed.id, parsed]]);
-    await writeJsonAtomic(path, parsed);
+    const next = new Map([...this.builds, [parsed.id, parsed]]);
+    this.builds = next;
+    try {
+      await writeJsonAtomic(path, parsed);
+    } catch (err) {
+      if (this.builds === next) this.builds = before;
+      throw err;
+    }
     this.announce('build', parsed.id, [...parsed.sessionIds, ...extraSessions]);
     return parsed;
   }
@@ -217,11 +224,37 @@ export class BuildStore extends EventEmitter {
     const path = this.reviewPath(build.id, parsed.id);
     const others = this.reviewsOf(build.id).filter((r) => r.id !== parsed.id);
     const next = [...others, parsed].sort((a, b) => a.startedAt - b.startedAt);
+    const before = this.reviews;
     // Memory first, as in `put`: two findings triaged at once must not undo each other.
     this.reviews = new Map([...this.reviews, [build.id, next]]);
-    await writeJsonAtomic(path, parsed);
+    try {
+      await writeJsonAtomic(path, parsed);
+    } catch (err) {
+      // Not on disk, so not in memory either, unless something newer has been saved since.
+      if (this.reviews.get(build.id) === next) this.reviews = before;
+      throw err;
+    }
     this.announce('review', build.id, build.sessionIds);
     return parsed;
+  }
+
+  /** Change some fields of a review as it stands now (never as it stood when the caller last read it). */
+  patchReview(buildId: string, reviewId: string, patch: Partial<Omit<Review, 'id' | 'buildId' | 'findings'>>): Promise<Review> {
+    const review = this.review(buildId, reviewId);
+    if (review === null) throw new BuildStoreError('not_found', 'Review not found.');
+    return this.saveReview({ ...review, ...patch });
+  }
+
+  /**
+   * Record a review's end in memory only, for when it could not be written: a review must never
+   * stay `running` with nothing running it. On the next start the file's `running` is failed by `load`.
+   */
+  settleLocally(review: Review): void {
+    const build = this.get(review.buildId);
+    if (build === null) return;
+    const others = this.reviewsOf(build.id).filter((r) => r.id !== review.id);
+    this.reviews = new Map([...this.reviews, [build.id, [...others, review].sort((a, b) => a.startedAt - b.startedAt)]]);
+    this.announce('review', build.id, build.sessionIds);
   }
 
   patchFindings(buildId: string, reviewId: string, ids: readonly string[], patch: Partial<Finding>): Promise<Review> {

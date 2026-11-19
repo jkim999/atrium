@@ -48,6 +48,8 @@ async function call<T>(fn: () => T | Promise<T>): Promise<T> {
 export function registerBuildRoutes(app: Hono, deps: BuildRouteDeps): void {
   const { builds, reviews, index } = deps;
   const present = (id: string): boolean => index.get(id) !== null;
+  /** Reviews whose findings are on their way to a session: a second send waits its turn by being refused. */
+  const sending = new Set<string>();
 
   const view = (id: string): BuildView => {
     const found = builds.view(id, present);
@@ -158,13 +160,19 @@ export function registerBuildRoutes(app: Hono, deps: BuildRouteDeps): void {
     const runner = deps.runner;
     if (runner === undefined) throw new HttpError(503, 'no_runner', 'Running sessions is not available.');
     const target = session(body.sessionId);
-    if (!runner.has(target.id)) await hubCall(() => runner.continue(target.id));
-    await hubCall(() => runner.send(target.id, findingsMessage(review.reviewer, review.model, chosen)));
-    // Marked only now: findings whose message did not go stay open.
-    const sent = await call(() => builds.patchFindings(id, rid, chosen.map((f) => f.id), {
-      state: 'sent', sentTo: target.id, sentAt: Date.now(),
-    }));
-    return ok(c, sent);
+    if (sending.has(rid)) throw new HttpError(409, 'sending', 'These findings are already being sent.');
+    sending.add(rid);
+    try {
+      if (!runner.has(target.id)) await hubCall(() => runner.continue(target.id));
+      await hubCall(() => runner.send(target.id, findingsMessage(review.reviewer, review.model, chosen)));
+      // Marked only now: findings whose message did not go stay open.
+      const sent = await call(() => builds.patchFindings(id, rid, chosen.map((f) => f.id), {
+        state: 'sent', sentTo: target.id, sentAt: Date.now(),
+      }));
+      return ok(c, sent);
+    } finally {
+      sending.delete(rid);
+    }
   });
 }
 

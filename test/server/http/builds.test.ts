@@ -192,6 +192,20 @@ describe('build routes', () => {
     expect((await view(build.id)).active).toBeNull();
   });
 
+  it('sends findings once when asked twice at the same moment', async () => {
+    s = await startRunServer({ standard: false });
+    const { sessionId, build } = await tracked();
+    const review = await reviewed(build.id);
+    const body = { findingIds: [review.findings[0]?.id], sessionId };
+    const turns = async (): Promise<number> => (await s.api(`/api/sessions/${sessionId}`)).body.data.entry.stationCount;
+    const before = await turns();
+    const both = await Promise.all([1, 2].map(() => s.api(`/api/builds/${build.id}/reviews/${review.id}/send`, { body })));
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    await idle(sessionId);
+    await until(async () => (await turns()) > before);
+    expect(await turns()).toBe(before + 1);
+  });
+
   it('continues a stopped session to deliver findings', async () => {
     s = await startRunServer({ standard: false });
     const { sessionId, build } = await tracked();

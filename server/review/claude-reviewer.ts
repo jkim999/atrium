@@ -2,7 +2,7 @@
  * Claude as a reviewer, through the Agent SDK: headless, not kept as a session,
  * and able to read the repository and nothing else.
  */
-import { relative } from 'node:path';
+import { isAbsolute, relative, resolve } from 'node:path';
 import type { Options, query } from '@anthropic-ai/claude-agent-sdk';
 import { assertRealSdkAllowed } from '../run/real-sdk-guard';
 import { parseReview, reviewPrompt, type ReviewReply } from './prompt';
@@ -16,16 +16,47 @@ export type QueryFn = typeof query;
 
 const allowed = (tool: string): boolean => (CLAUDE_REVIEW_TOOLS as readonly string[]).includes(tool);
 
-/** The options of a review run: three reading tools, every other tool refused, nothing persisted. */
+const OUTSIDE = 'A review reads only inside the repository being reviewed.';
+
+/** The path a reading tool is aimed at, or null when it is aimed at the working directory itself. */
+function targetOf(toolName: string, input: unknown): string | null {
+  const args = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>;
+  const raw = toolName === 'Read' ? args.file_path : args.path;
+  return typeof raw === 'string' && raw !== '' ? raw : null;
+}
+
+/** May this tool call go ahead? Only the three reading tools, and only on paths inside `cwd`. */
+export function reviewToolAllowed(cwd: string, toolName: string, input: unknown): boolean {
+  if (!allowed(toolName)) return false;
+  const target = targetOf(toolName, input);
+  if (target === null && toolName === 'Read') return false;
+  const rel = target === null ? '' : relative(resolve(cwd), resolve(cwd, target));
+  if (rel.startsWith('..') || isAbsolute(rel)) return false;
+  // A glob or grep pattern may not climb out either.
+  const args = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>;
+  const pattern = toolName === 'Glob' ? args.pattern : toolName === 'Grep' ? args.glob : undefined;
+  return !(typeof pattern === 'string' && (pattern.startsWith('/') || pattern.split(/[\\/]/).includes('..')));
+}
+
+/** The options of a review run: three reading tools kept inside the repository, every other tool refused, nothing persisted. */
 export function reviewOptions(run: ReviewRun, abortController: AbortController): Options {
   return {
     cwd: run.input.cwd,
     model: run.model ?? CLAUDE_REVIEW_MODEL,
     tools: [...CLAUDE_REVIEW_TOOLS],
     canUseTool: async (toolName, input) =>
-      allowed(toolName)
+      reviewToolAllowed(run.input.cwd, toolName, input)
         ? { behavior: 'allow', updatedInput: input }
-        : { behavior: 'deny', message: 'A review only reads: Read, Grep and Glob.' },
+        : { behavior: 'deny', message: allowed(toolName) ? OUTSIDE : 'A review only reads: Read, Grep and Glob.' },
+    // Reading tools are approved without the callback above being asked, so every call is checked here first.
+    hooks: {
+      PreToolUse: [{
+        hooks: [async (hook) => {
+          if (hook.hook_event_name !== 'PreToolUse' || reviewToolAllowed(run.input.cwd, hook.tool_name, hook.tool_input)) return {};
+          return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: OUTSIDE } };
+        }],
+      }],
+    },
     settingSources: [],
     persistSession: false,
     maxTurns: CLAUDE_REVIEW_MAX_TURNS,

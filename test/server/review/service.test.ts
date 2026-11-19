@@ -181,6 +181,53 @@ describe('ReviewService', () => {
     expect(store.reviewsOf(buildId).at(-1)?.outdated).toBe(false);
   });
 
+  it('keeps triage done while it was checking whether the code moved on', async () => {
+    const s = service();
+    await s.start(buildId, { reviewer: 'codex' });
+    const done = await settled();
+    writeFileSync(join(repo, 'a.ts'), 'export const a = 3;\n');
+    const checking = s.refreshOutdated(buildId);
+    await store.patchFindings(buildId, done.id, [done.findings[0]?.id ?? ''], { state: 'dismissed' });
+    await checking;
+    const after = store.review(buildId, done.id);
+    expect(after?.outdated).toBe(true);
+    expect(after?.findings[0]?.state).toBe('dismissed');
+  });
+
+  it('counts the contents of a new file: editing it makes the review outdated', async () => {
+    writeFileSync(join(repo, 'fresh.ts'), 'one\n');
+    const s = service();
+    await s.start(buildId, { reviewer: 'codex' });
+    await settled();
+    writeFileSync(join(repo, 'fresh.ts'), 'two\n');
+    await s.refreshOutdated(buildId);
+    expect(store.reviewsOf(buildId).at(-1)?.outdated).toBe(true);
+  });
+
+  it('never leaves a review running when its result cannot be saved', async () => {
+    const s = service({ reviewers: fakes({ codex: new FakeReviewer('codex', { delayMs: 10 }) }) });
+    await s.start(buildId, { reviewer: 'codex' });
+    const save = vi.spyOn(store, 'saveReview').mockRejectedValue(new Error('ENOSPC'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const failed = await settled();
+    expect(failed).toMatchObject({ status: 'failed', error: 'The review finished but could not be saved.' });
+    save.mockRestore();
+    warn.mockRestore();
+    expect(await code(s.start(buildId, { reviewer: 'codex' }))).toBe('resolved');
+    await settled();
+  });
+
+  it('does not check for stale reviews while builds are switched off', async () => {
+    let on = true;
+    const s = service({ enabled: () => on });
+    await s.start(buildId, { reviewer: 'codex' });
+    await settled();
+    writeFileSync(join(repo, 'a.ts'), 'export const a = 3;\n');
+    on = false;
+    await s.refreshOutdated(buildId);
+    expect(store.reviewsOf(buildId).at(-1)?.outdated).toBe(false);
+  });
+
   it('refuses while builds are switched off, and stops what runs on shutdown', async () => {
     expect(await code(service({ enabled: () => false }).start(buildId, { reviewer: 'codex' }))).toBe('builds_off');
     const s = service({ reviewers: fakes({ codex: new FakeReviewer('codex', { delayMs: 5000 }) }) });

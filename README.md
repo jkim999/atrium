@@ -120,10 +120,12 @@ A review is one run of the reviewer, started by you, on your account with that v
 - **Codex** (`@openai/codex-sdk`, your existing Codex sign-in in `~/.codex`): the diff since
   the build's base commit (up to 200 KB; beyond that the reviewer reads the files), the spec
   and the plan go to OpenAI. Codex runs in the repository with a read-only sandbox, no
-  network, no approvals and no web search. Codex keeps its own record of the run under
-  `~/.codex/sessions`.
+  network, no approvals and no web search. Read-only still means Codex can read files
+  outside the repository; it cannot write or send anything except its answer. Codex keeps
+  its own record of the run under `~/.codex/sessions`.
 - **Claude** (Agent SDK, default model `opus`): the same material goes to Anthropic. The run
-  may use Read, Grep and Glob and nothing else, and is not kept as a session.
+  may use Read, Grep and Glob, only on paths inside the repository, and nothing else, and is
+  not kept as a session.
 
 A review stops after 15 minutes, can be cancelled, and is never retried or started in the
 background. What a reviewer writes is shown as plain text and reaches a session only as the
@@ -150,7 +152,7 @@ choice is kept in this browser.
 Everything below was verified on the **fake driver** only (`server/run/fake-driver.ts`),
 which writes transcripts in the same shapes as the CLI and emits the same driver events.
 
-- Unit and integration: `npm run typecheck && npm test` — 1219 tests (server: HTTP and
+- Unit and integration: `npm run typecheck && npm test` — 1227 tests (server: HTTP and
   WebSocket against temp homes, runner hub, permissions, canvas store/tools/feedback,
   summaries, index; web: components and stores against stubs).
 - Line coverage of `shared/` and `server/` (excluding `server/run/sdk-driver.ts` and

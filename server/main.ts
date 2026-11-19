@@ -91,7 +91,7 @@ function watchForStaleReviews({ index, builds, reviews, state }: StaleWatch): ()
       const was = working.has(entry.id);
       if (entry.attention === 'working' || entry.running !== undefined) working.add(entry.id);
       else working.delete(entry.id);
-      const build = was && !working.has(entry.id) ? builds.buildOf(entry.id) : null;
+      const build = was && !working.has(entry.id) && state.settings.builds ? builds.buildOf(entry.id) : null;
       if (build !== null) void reviews.refreshOutdated(build.id).catch(() => undefined);
     }
     for (const id of e.removed) working.delete(id);

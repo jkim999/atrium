@@ -5,6 +5,7 @@ import { stat } from 'node:fs/promises';
 
 export const GIT_TIMEOUT_MS = 20_000;
 export const GIT_MAX_BUFFER = 64 * 1024 * 1024;
+const MAX_UNTRACKED_HASHED = 400;
 
 export type GitErrorCode = 'not_a_repo' | 'bad_ref' | 'no_cwd' | 'git_failed';
 
@@ -96,8 +97,10 @@ export async function diffSince(cwd: string, baseRef: string): Promise<Diff> {
   if (!text.ok || !stat.ok || !names.ok) throw new GitError('git_failed', 'git could not produce the diff.');
   const lines = (s: string): string[] => s.split('\n').filter((line) => line !== '');
   const added = lines(untracked.stdout);
+  // New files are not in the diff, so their contents are hashed too: editing one makes a review outdated.
+  const blobs = added.length === 0 ? '' : (await git(cwd, ['hash-object', '--', ...added.slice(0, MAX_UNTRACKED_HASHED)])).stdout;
   const summary = stat.stdout.trimEnd().split('\n').at(-1) ?? '';
-  const hash = createHash('sha256').update(text.stdout).update('\0').update(added.join('\n')).digest('hex');
+  const hash = createHash('sha256').update(text.stdout).update('\0').update(added.join('\n')).update('\0').update(blobs).digest('hex');
   return {
     text: text.stdout,
     stat: stat.stdout.trimEnd(),
