@@ -25,7 +25,7 @@ async function fresh(): Promise<AtriumState> {
 describe('AtriumState', () => {
   it('has defaults', async () => {
     const s = await fresh();
-    expect(s.settings).toEqual({ autoSummary: true });
+    expect(s.settings).toEqual({ autoSummary: true, builds: true });
     expect(s.seenOf(ID)).toBeNull();
     expect(s.isAtriumSession(ID)).toBe(false);
     expect(await s.summaryOf(ID)).toBeNull();

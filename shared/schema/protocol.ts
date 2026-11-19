@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { BriefSchema, SummarySchema } from './brief';
+import { BuildViewSchema } from './build';
 import { SessionEntrySchema } from './session';
 import { TimelineItemSchema } from './timeline';
 import { CanvasActionSchema, PositionsSchema, VisualSchema } from './visual';
@@ -50,6 +51,9 @@ export const ServerEventSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('summary.ready'), sessionId: z.string(), summary: SummarySchema }),
   z.object({ type: z.literal('summary.failed'), sessionId: z.string(), message: z.string() }),
+  z.object({ type: z.literal('build.changed'), build: BuildViewSchema }),
+  z.object({ type: z.literal('build.removed'), buildId: z.string(), sessionIds: z.array(z.string()) }),
+  z.object({ type: z.literal('review.activity'), buildId: z.string(), reviewId: z.string(), text: z.string(), elapsedMs: z.number() }),
 ]);
 export type ServerEvent = z.infer<typeof ServerEventSchema>;
 
@@ -95,9 +99,9 @@ export const PatchSessionBodySchema = z.object({
 });
 export type PatchSessionBody = z.infer<typeof PatchSessionBodySchema>;
 
-export const SettingsSchema = z.object({ autoSummary: z.boolean() });
+export const SettingsSchema = z.object({ autoSummary: z.boolean(), builds: z.boolean().default(true) });
 export type Settings = z.infer<typeof SettingsSchema>;
-export const PatchSettingsBodySchema = SettingsSchema.partial().strict();
+export const PatchSettingsBodySchema = z.object({ autoSummary: z.boolean(), builds: z.boolean() }).partial().strict();
 export type PatchSettingsBody = z.infer<typeof PatchSettingsBodySchema>;
 
 export const PutVisualBodySchema = z.object({

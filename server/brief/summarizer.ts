@@ -148,7 +148,7 @@ export class Summarizer {
  */
 export function maybeAutoSummarize(
   summarizer: Pick<Summarizer, 'request'>,
-  state: Pick<AtriumState, 'settings'>,
+  state: { settings: { autoSummary: boolean } },
   entry: Pick<SessionEntry, 'id' | 'origin'>,
   brief: Brief,
 ): void {

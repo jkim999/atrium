@@ -6,13 +6,13 @@ import { SESSION_ID_RE } from '../../shared/text';
 import { readJson, writeJsonAtomic } from './files';
 
 const SeenSchema = z.object({ at: z.number(), stationUuid: z.string() });
-const SettingsSchema = z.object({ autoSummary: z.boolean().default(true) });
+const SettingsSchema = z.object({ autoSummary: z.boolean().default(true), builds: z.boolean().default(true) });
 const StateSchema = z.object({
   seen: z.record(z.string(), SeenSchema).default({}),
   atriumSessions: z.array(z.string()).default([]),
   pins: z.array(z.string()).default([]),
   archived: z.array(z.string()).default([]),
-  settings: SettingsSchema.default({ autoSummary: true }),
+  settings: SettingsSchema.default({ autoSummary: true, builds: true }),
 });
 
 export type SeenMark = z.infer<typeof SeenSchema>;
@@ -22,7 +22,7 @@ type StateData = z.infer<typeof StateSchema>;
 /** Emitted as `'changed'` after every persisted mutation; `id` is '' for settings. */
 export type StateChange = { kind: 'seen' | 'atrium' | 'pin' | 'archive' | 'summary' | 'settings'; id: string };
 
-const EMPTY: StateData = { seen: {}, atriumSessions: [], pins: [], archived: [], settings: { autoSummary: true } };
+const EMPTY: StateData = { seen: {}, atriumSessions: [], pins: [], archived: [], settings: { autoSummary: true, builds: true } };
 
 function toggled(list: readonly string[], id: string, on: boolean): string[] {
   const rest = list.filter((x) => x !== id);

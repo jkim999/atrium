@@ -6,4 +6,5 @@ export * from './session';
 export * from './brief';
 export * from './timeline';
 export * from './visual';
+export * from './build';
 export * from './protocol';

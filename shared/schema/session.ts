@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EntryBuildSchema } from './build';
 import { MAX_TAIL } from './limits';
 
 export const AttentionSchema = z.enum(['needs_you', 'failed', 'working', 'ready', 'quiet']);
@@ -20,7 +21,7 @@ export const StationMarkSchema = z.object({
 export type StationMark = z.infer<typeof StationMarkSchema>;
 
 export const StandingSourceSchema = z.enum([
-  'pending', 'error', 'activity', 'question', 'inferred', 'summary', 'recap', 'label',
+  'pending', 'error', 'activity', 'question', 'inferred', 'summary', 'recap', 'label', 'review',
 ]);
 export type StandingSource = z.infer<typeof StandingSourceSchema>;
 
@@ -47,5 +48,7 @@ export const SessionEntrySchema = z.object({
   running: z.object({ startedAt: z.number(), toolCalls: z.number() }).optional(),
   pinned: z.boolean(),
   archived: z.boolean(),
+  /** Present while the session is in a build and builds are switched on. */
+  build: EntryBuildSchema.optional(),
 });
 export type SessionEntry = z.infer<typeof SessionEntrySchema>;
