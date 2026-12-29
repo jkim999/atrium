@@ -5,8 +5,10 @@ import { SessionEntrySchema } from './session';
 import { TimelineItemSchema } from './timeline';
 import { CanvasActionSchema, PositionsSchema, VisualSchema } from './visual';
 
-export const PermissionModeSchema = z.enum(['default', 'acceptEdits', 'plan']);
+export const PermissionModeSchema = z.enum(['auto', 'default', 'acceptEdits', 'plan']);
 export type PermissionMode = z.infer<typeof PermissionModeSchema>;
+/** What a session runs in unless the owner picks otherwise; `'default'` is the SDK's name for manual approval. */
+export const DEFAULT_PERMISSION_MODE: PermissionMode = 'auto';
 
 export const PermissionRequestSchema = z.object({
   id: z.string(),

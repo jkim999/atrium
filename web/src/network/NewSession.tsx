@@ -1,4 +1,4 @@
-import { type PermissionMode, SessionEntrySchema } from '@shared/schema';
+import { DEFAULT_PERMISSION_MODE, type PermissionMode, SessionEntrySchema } from '@shared/schema';
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ApiError, api, errorMessage } from '../api/client';
@@ -11,7 +11,8 @@ import { DirField } from './DirField';
 import './new-session.css';
 
 const MODES: ReadonlyArray<{ value: PermissionMode; label: string }> = [
-  { value: 'default', label: 'Default' },
+  { value: 'auto', label: 'Auto' },
+  { value: 'default', label: 'Manual' },
   { value: 'acceptEdits', label: 'Accept edits' },
   { value: 'plan', label: 'Plan' },
 ];
@@ -64,7 +65,7 @@ export function NewSession({ onClose }: NewSessionProps) {
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const [cwd, setCwd] = useState('');
   const [prompt, setPrompt] = useState('');
-  const [mode, setMode] = useState<PermissionMode>('default');
+  const [mode, setMode] = useState<PermissionMode>(DEFAULT_PERMISSION_MODE);
   const [model, setModel] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [starting, setStarting] = useState(false);

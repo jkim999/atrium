@@ -77,7 +77,7 @@ describe('NewSession', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'First message' }), 'Add the importer');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Model' }), 'Opus');
     await userEvent.click(screen.getByRole('button', { name: 'Start' }));
-    expect(post).toHaveBeenCalledWith('/sessions', { cwd: '/work/atlas', prompt: 'Add the importer', permissionMode: 'default', model: 'opus' });
+    expect(post).toHaveBeenCalledWith('/sessions', { cwd: '/work/atlas', prompt: 'Add the importer', permissionMode: 'auto', model: 'opus' });
   });
 
   it('posts cwd, prompt and permission mode, then opens the new session', async () => {
@@ -95,13 +95,13 @@ describe('NewSession', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('offers the three permission modes, Default first', () => {
+  it('offers the four permission modes, Auto first and chosen', () => {
     show();
     const select = screen.getByRole('combobox', { name: 'Permission mode' }) as HTMLSelectElement;
     expect([...select.options].map((o) => [o.textContent, o.value])).toEqual([
-      ['Default', 'default'], ['Accept edits', 'acceptEdits'], ['Plan', 'plan'],
+      ['Auto', 'auto'], ['Manual', 'default'], ['Accept edits', 'acceptEdits'], ['Plan', 'plan'],
     ]);
-    expect(select.value).toBe('default');
+    expect(select.value).toBe('auto');
   });
 
   it('shows a bad directory inline under the field', async () => {

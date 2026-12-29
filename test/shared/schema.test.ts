@@ -114,6 +114,8 @@ describe('session, protocol and bodies', () => {
   it('validates request bodies', () => {
     expect(CreateSessionBodySchema.safeParse({ cwd: '/x', prompt: '' }).success).toBe(false);
     expect(CreateSessionBodySchema.safeParse({ cwd: '/x', prompt: 'hi', permissionMode: 'plan' }).success).toBe(true);
+    expect(CreateSessionBodySchema.safeParse({ cwd: '/x', prompt: 'hi', permissionMode: 'auto' }).success).toBe(true);
+    expect(CreateSessionBodySchema.safeParse({ cwd: '/x', prompt: 'hi', permissionMode: 'bypassPermissions' }).success).toBe(false);
     expect(SendMessageBodySchema.safeParse({ text: 'x'.repeat(100001) }).success).toBe(false);
     expect(PatchSessionBodySchema.safeParse({ title: '' }).success).toBe(false);
     expect(PutVisualBodySchema.safeParse({ spec: {}, baseRevision: 1 }).success).toBe(true);

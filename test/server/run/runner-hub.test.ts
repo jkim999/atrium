@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerEvent, SessionEntry } from '../../../shared/schema';
 import type { LiveProc } from '../../../server/claude/registry';
 import { RunError } from '../../../server/run/errors';
@@ -171,6 +171,17 @@ describe('RunnerHub', () => {
     await h.continue(ids.plain);
     expect(seen).toMatchObject({ tools: ['draw_diagram'], append: 'CANVAS GUIDE' });
     expect((ref as (() => string) | null)?.()).toBe(ids.plain);
+  });
+
+  it('new, continued and forked sessions start in auto mode; a chosen mode wins', async () => {
+    const driver = new FakeDriver({ claudeHome: homes.claudeHome, stepMs: 3, slowMs: 600 });
+    const start = vi.spyOn(driver, 'start');
+    const h = makeHub({ driver });
+    await h.create({ cwd: '/work/alpha', prompt: 'hi' });
+    await h.continue(ids.plain);
+    await h.fork(ids.plain, 'try another way');
+    await h.create({ cwd: '/work/alpha', prompt: 'hi', permissionMode: 'default' });
+    expect(start.mock.calls.map(([o]) => o.permissionMode)).toEqual(['auto', 'auto', 'auto', 'default']);
   });
 
   it('interrupt / send on a session it does not hold -> not_live', async () => {

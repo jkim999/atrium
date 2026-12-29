@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
+import { DEFAULT_PERMISSION_MODE } from '../../shared/schema';
 import type {
   Brief, PermissionDecision, PermissionRequest, ServerEvent, SessionEntry, TimelineItem,
 } from '../../shared/schema';
@@ -92,7 +93,7 @@ export class RunnerHub extends EventEmitter {
     await this.o.state.addAtriumSession(id);
     // Re-checked with no await before open: parallel creates cannot all pass the first check.
     this.checkCap();
-    const init = this.open(id, { cwd: input.cwd, sessionId: id, model: input.model, permissionMode: input.permissionMode ?? 'default' });
+    const init = this.open(id, { cwd: input.cwd, sessionId: id, model: input.model, permissionMode: input.permissionMode ?? DEFAULT_PERMISSION_MODE });
     this.sendNow(id, input.prompt);
     await this.awaitInit(id, init, this.o.initTimeoutMs ?? INIT_TIMEOUT_MS, true);
     return id;
@@ -113,7 +114,7 @@ export class RunnerHub extends EventEmitter {
     if (await this.otherLive(id)) throw new RunError('live_elsewhere', 'This session is open in another process.');
     if (this.held.has(id)) return;
     this.checkCap();
-    this.open(id, { cwd: entry.cwd, resume: id, permissionMode: 'default' });
+    this.open(id, { cwd: entry.cwd, resume: id, permissionMode: DEFAULT_PERMISSION_MODE });
   }
 
   /**
@@ -127,7 +128,7 @@ export class RunnerHub extends EventEmitter {
     await this.o.state.addAtriumSession(forkId);
     await this.o.onFork?.(id, forkId);
     this.checkCap();
-    const init = this.open(forkId, { cwd: entry.cwd, resume: id, fork: true, sessionId: forkId, permissionMode: 'default' });
+    const init = this.open(forkId, { cwd: entry.cwd, resume: id, fork: true, sessionId: forkId, permissionMode: DEFAULT_PERMISSION_MODE });
     this.sendNow(forkId, text);
     await this.awaitInit(forkId, init, this.o.initTimeoutMs ?? INIT_TIMEOUT_MS, true);
     return forkId;

@@ -154,7 +154,7 @@ choice is kept in this browser.
 - A random 32-byte token in `ATRIUM_HOME/token` (mode 0600) is required on every `/api` call (`Authorization: Bearer`) and as the first WebSocket message; it is compared in constant time.
 - Every request body, transcript line, stored visual and tool input is validated with zod; session ids must be UUIDs before they touch a path, and a new session's directory must exist.
 - The page is served with `script-src 'self'` and no inline script; transcript and visual text is rendered as text or sanitised markdown, never as HTML.
-- Atrium adds no permissions of its own except auto-allowing its canvas tools; every other tool call goes through your Claude Code permission rules and your answers.
+- Atrium adds no permissions of its own except auto-allowing its canvas tools; every other tool call goes through your Claude Code permission rules, the session's permission mode and your answers. Sessions run in auto mode unless you pick another when starting one: Claude Code's classifier approves or denies each call and asks you only when it cannot decide. Continued and forked sessions always use auto.
 
 ## Verified
 

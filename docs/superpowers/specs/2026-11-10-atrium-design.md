@@ -340,6 +340,9 @@ the terminal (same CLAUDE.md, skills, permission rules).
   composer is replaced by a note naming the terminal pid. Atrium does not write
   to a session another process holds.
 - **Interrupt** — stops the current turn.
+- **Permission mode** — new sessions default to `auto` (Claude Code's classifier
+  decides, and asks through `canUseTool` when it cannot); the form also offers
+  manual (`default`), accept edits and plan. Continue and fork always use `auto`.
 - **Permissions** — `canUseTool` parks a promise and emits `permission.requested`.
   The client shows a card with the tool, a readable summary of the input, and
   *Allow once*, *Always allow* (returns the SDK's suggested permission updates),
@@ -552,8 +555,8 @@ built interface at the end, not before.
 - Transcript and visual text is rendered as text or sanitised markdown; no raw
   HTML is injected. Visual specs are data, never executed.
 - Atrium adds no permission of its own beyond auto-allowing its canvas tools; all
-  other tool permissions go through the same rules as the terminal plus the
-  owner's answers.
+  other tool permissions go through the same rules as the terminal, the
+  session's permission mode (`auto` by default) and the owner's answers.
 
 ## 10. Errors
 
