@@ -97,15 +97,13 @@ describe('PlanView', () => {
     });
   });
 
-  it('Approve posts approve_plan, with the note when one was written', async () => {
+  it('Approve is one button with no note field, and says it was sent', async () => {
     const api = acceptingApi();
     restore = api.restore;
     const user = show(planVisual());
-    await user.type(screen.getByRole('textbox', { name: 'Note for Claude (optional)' }), 'ship phase one first');
+    expect(screen.queryByRole('textbox')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Approve plan' }));
-    expect(api.post).toHaveBeenLastCalledWith(feedbackPath, {
-      visualId: 'v_plan', action: { type: 'approve_plan', note: 'ship phase one first' },
-    });
+    expect(api.post).toHaveBeenLastCalledWith(feedbackPath, { visualId: 'v_plan', action: { type: 'approve_plan' } });
     expect(screen.getByText('Sent to Claude')).toBeInTheDocument();
   });
 

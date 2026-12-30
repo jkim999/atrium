@@ -1,25 +1,25 @@
-/* Cards: a point on the line where the owner is needed. Amber line above, no box. */
+/* Cards: where the owner is needed. The same surface as the message field; the ring in its head says "yours". */
 
 .ses-cards {
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
   padding-top: var(--s-5);
-  padding-left: var(--s-5);
 }
 
 .ses-card {
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
-  padding: var(--s-3) var(--s-4) var(--s-4);
-  border-top: var(--line-w) solid var(--amber);
+  padding: var(--s-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-lg);
   background: var(--ground-2);
   scroll-margin: var(--s-4);
 }
 
 .ses-card:focus-visible {
-  border-radius: 0;
+  border-radius: var(--radius-lg);
 }
 
 .ses-card__head {
@@ -31,8 +31,8 @@
 /* A request is read at body size, so it keeps the text face and a firm weight in every look. */
 .ses-card__title {
   font-family: var(--font);
-  font-weight: var(--fw-strong);
-  font-size: var(--fs-lg);
+  font-weight: var(--fw-medium);
+  font-size: var(--fs-md);
   overflow-wrap: anywhere;
 }
 
@@ -76,7 +76,7 @@
 
 .ses-card__plan {
   max-height: 50vh;
-  padding: var(--s-3) var(--s-2) var(--s-3) 0;
+  padding: var(--s-2) var(--s-2) var(--s-2) 0;
   overflow: auto;
   border-block: 1px solid var(--rule);
 }
@@ -84,19 +84,14 @@
 .ses-card__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-2);
+  gap: var(--s-1);
   align-items: center;
 }
 
-.ses-card__deny {
-  display: flex;
-  flex: 1;
-  gap: var(--s-2);
-  min-width: min(100%, 260px);
-}
-
-.ses-card__deny .ses-field {
-  flex: 1;
+/* Opened by the pencil: a row of its own under the buttons. */
+.ses-card__note {
+  flex: 1 0 100%;
+  margin-top: var(--s-1);
 }
 
 .ses-card__hint {
@@ -215,17 +210,6 @@
 .ses-question:disabled .ses-choice {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-@media (max-width: 860px) {
-  .ses-cards {
-    padding-left: 0;
-  }
-
-  .ses-card__deny {
-    flex-basis: 100%;
-    padding-left: 0;
-  }
 }
 
 /*

@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { DEFAULT_PERMISSION_MODE } from '../../shared/schema';
 import type {
-  Brief, PermissionDecision, PermissionRequest, ServerEvent, SessionEntry, TimelineItem,
+  Brief, PermissionDecision, PermissionRequest, ServerEvent, SessionEntry, TimelineItem, TurnActivity,
 } from '../../shared/schema';
 import { readRegistry, type LiveProc } from '../claude/registry';
 import type { DriverEvent, DriverSession, StartOptions } from './driver';
@@ -213,7 +213,7 @@ export class RunnerHub extends EventEmitter {
     this.inits.set(id, init);
     this.held.set(id, {
       session, busy: false, station: null, queued: new Map(), errorShown: false, idleTimer: null,
-      ran: false, interrupting: false, interruptShown: false, lastUsed: Date.now(),
+      turnStartedAt: null, ran: false, interrupting: false, interruptShown: false, lastUsed: Date.now(),
     });
     void this.pump(id, session);
     void this.refreshOwnPids().then(() => this.touch(id));
@@ -237,6 +237,7 @@ export class RunnerHub extends EventEmitter {
       this.emitEvent({ type: 'timeline.items', sessionId: id, items: [{ ...item, pending: true }] });
     } else {
       this.update(id, { busy: true, station: uuid });
+      this.beginActivity(id);
       this.emitEvent({ type: 'timeline.items', sessionId: id, items: [item] });
       this.touch(id);
     }
@@ -267,6 +268,7 @@ export class RunnerHub extends EventEmitter {
       case 'init': return this.initArrived(id);
       case 'items': return this.itemsArrived(id, e.items);
       case 'delta': return this.emitEvent({ type: 'timeline.delta', sessionId: id, itemId: e.itemId, text: e.text });
+      case 'activity': return this.activityChanged(id, h, e.activity);
       case 'turn_started': return this.turnStarted(id, h, e.uuid);
       case 'state': return this.stateChanged(id, e.state);
       case 'error': return this.driverError(id, h, e.message);
@@ -312,14 +314,28 @@ export class RunnerHub extends EventEmitter {
     if (state === 'running') {
       this.clearIdle(id);
       this.update(id, { busy: true, ran: true, errorShown: false, interruptShown: false });
+      if (h.turnStartedAt === null) this.beginActivity(id);
     } else {
       // An idle with no turn behind it (the CLI reports one right after resuming) changes nothing.
       if (!h.ran) return;
       this.releaseQueued(id, h);
-      this.update(id, { busy: false, ran: false, interrupting: false, interruptShown: false });
+      this.emitEvent({ type: 'session.activity', sessionId: id, activity: null });
+      this.update(id, { busy: false, turnStartedAt: null, ran: false, interrupting: false, interruptShown: false });
       this.scheduleIdle(id);
     }
     this.touch(id);
+  }
+
+  /** A turn begins: its clock starts, and whatever the last one left on screen goes. */
+  private beginActivity(id: string): void {
+    const startedAt = Date.now();
+    this.update(id, { turnStartedAt: startedAt });
+    this.emitEvent({ type: 'session.activity', sessionId: id, activity: { startedAt, thinking: false, outputTokens: 0 } });
+  }
+
+  private activityChanged(id: string, h: Held, activity: Omit<TurnActivity, 'startedAt'>): void {
+    if (h.turnStartedAt === null) return;
+    this.emitEvent({ type: 'session.activity', sessionId: id, activity: { startedAt: h.turnStartedAt, ...activity } });
   }
 
   /** Messages folded into the turn that just ended never get their own turn_started: clear `pending`. */
@@ -344,6 +360,7 @@ export class RunnerHub extends EventEmitter {
   private dropHeld(id: string, h: Held): void {
     if (h.idleTimer !== null) clearTimeout(h.idleTimer);
     this.held.delete(id);
+    if (h.turnStartedAt !== null) this.emitEvent({ type: 'session.activity', sessionId: id, activity: null });
     this.inits.get(id)?.reject(new Error('The session ended before it started.'));
     this.inits.delete(id);
     this.broker.cancelAll(id, 'The session ended.');

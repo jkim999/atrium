@@ -69,6 +69,28 @@ describe('RunnerHub', () => {
     expect(streamedItems(events, ids.plain).at(-1)).toMatchObject({ text: 'Done: and then this' });
   });
 
+  it('times each turn from when it began, not when its message was queued, and clears when it ends', async () => {
+    const h = makeHub();
+    await h.continue(ids.plain);
+    await h.send(ids.plain, 'go slow');
+    await h.send(ids.plain, 'and then this');
+    const queuedAt = Date.now();
+    const activity = () => events.flatMap((e) => (e.type === 'session.activity' ? [e.activity] : []));
+    await until(() => activity().filter((a) => a === null).length === 2, 5000);
+    const second = activity().slice(activity().indexOf(null) + 1);
+    expect(second[0]).toMatchObject({ thinking: false, outputTokens: 0 });
+    expect(second[0]?.startedAt).toBeGreaterThan(queuedAt + 200);
+    expect(activity().at(-1)).toBeNull();
+  });
+
+  it('a session closed mid-turn leaves no activity behind', async () => {
+    const h = makeHub();
+    await h.continue(ids.plain);
+    await h.send(ids.plain, 'go slow');
+    h.shutdown();
+    expect(events.findLast((e) => e.type === 'session.activity')).toMatchObject({ activity: null });
+  });
+
   it('at the cap, the least recently used idle session is closed to make room', async () => {
     const h = makeHub({ maxRunning: 2 });
     await h.continue(ids.plain);

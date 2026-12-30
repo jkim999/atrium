@@ -1,11 +1,11 @@
 import { basename } from 'node:path';
-import { MAX_TAIL, type Brief, type EntryBuild, type SessionEntry, type Summary } from '../../shared/schema';
+import { MAX_TAIL, type Brief, type EntryBuild, type SessionEntry, type Station, type Summary } from '../../shared/schema';
 import { collapseWhitespace, truncateWords } from '../../shared/text';
 import type { AgentEdits } from '../brief/agent-edits';
 import { buildBrief } from '../brief/digest';
 import { deriveAttention, type ReviewNeed } from '../brief/attention';
 import { toolSummary } from '../brief/timeline';
-import { trailingToolCall } from '../brief/stations';
+import { cutStations, outputTokensOf, trailingToolCall } from '../brief/stations';
 import { activeChain, metaOf, type TranscriptMeta } from '../claude/chain';
 import type { RawEntry } from '../claude/transcript';
 import { standingFailure, type HubFailure } from '../run/hub-failure';
@@ -75,6 +75,18 @@ function modelOf(chain: RawEntry[]): string | undefined {
   return undefined;
 }
 
+/** The effort level Claude Code wrote on the newest reply that carries one. */
+function effortOf(chain: RawEntry[]): string | undefined {
+  const effort = chain.findLast((e) => e.type === 'assistant' && typeof e.effort === 'string' && e.effort !== '')?.effort;
+  return typeof effort === 'string' ? effort : undefined;
+}
+
+/** The turn in progress: when it began and what Claude has done and written in it so far. */
+function runningOf(last: Station, chain: RawEntry[], tool: ToolHint | null): NonNullable<SessionEntry['running']> {
+  const outputTokens = outputTokensOf(cutStations(chain).at(-1)?.entries ?? []);
+  return { startedAt: last.at, toolCalls: last.toolCalls, ...(outputTokens > 0 && { outputTokens }), ...(tool !== null && { tool: tool.name }) };
+}
+
 function toolHintOf(chain: RawEntry[]): ToolHint | null {
   const call = trailingToolCall(chain);
   return call === null ? null : { name: call.name, summary: toolSummary(call.name, call.input), at: call.at };
@@ -123,6 +135,7 @@ export function buildSession(input: EntryInput): Built | null {
   const last = brief.stations.at(-1);
   const { cwd, project } = projectOf(meta, input.slug);
   const model = modelOf(chain);
+  const effort = effortOf(chain);
   const entry: SessionEntry = {
     id: input.id,
     title: titleOf(meta, brief.goal, input.summary),
@@ -130,6 +143,7 @@ export function buildSession(input: EntryInput): Built | null {
     project,
     ...(meta.branch !== undefined && meta.branch !== 'HEAD' && { branch: meta.branch }),
     ...(model !== undefined && { model }),
+    ...(effort !== undefined && { effort }),
     createdAt: meta.firstAt ?? input.birthtimeMs,
     updatedAt: meta.lastAt ?? input.mtimeMs,
     origin: originOf(input, meta),
@@ -143,7 +157,7 @@ export function buildSession(input: EntryInput): Built | null {
     stationCount: brief.stations.length,
     unseenStations: brief.stations.filter((s) => !s.seen).length,
     tail: brief.stations.slice(-MAX_TAIL).map(({ uuid, index, outcome, seen, kind }) => ({ uuid, index, outcome, seen, kind })),
-    ...(last?.outcome === 'running' && { running: { startedAt: last.at, toolCalls: last.toolCalls } }),
+    ...(last?.outcome === 'running' && { running: runningOf(last, chain, tool) }),
     pinned: input.pinned,
     archived: input.archived,
     ...(input.build !== undefined && { build: input.build }),

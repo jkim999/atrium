@@ -58,6 +58,22 @@ export const messageIdOf = (entry: RawEntry): string | null => {
   return isObj(message) && typeof message.id === 'string' ? message.id : null;
 };
 
+/**
+ * Tokens Claude wrote across `entries`. Claude Code writes one entry per content block and repeats
+ * the message's usage on each, so a message counts once, at its largest figure.
+ */
+export function outputTokensOf(entries: readonly RawEntry[]): number {
+  const byMessage = new Map<string, number>();
+  for (const entry of entries) {
+    const id = messageIdOf(entry);
+    const usage = isObj(entry.message) ? entry.message.usage : undefined;
+    const tokens = isObj(usage) ? usage.output_tokens : undefined;
+    if (entry.type !== 'assistant' || id === null || typeof tokens !== 'number') continue;
+    byMessage.set(id, Math.max(byMessage.get(id) ?? 0, tokens));
+  }
+  return [...byMessage.values()].reduce((sum, n) => sum + n, 0);
+}
+
 export function toolUsesOf(entry: RawEntry): ToolUse[] {
   if (entry.type !== 'assistant') return [];
   return blocksOf(entry)

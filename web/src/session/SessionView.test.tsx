@@ -167,6 +167,34 @@ describe('SessionView', () => {
     expect(post).toHaveBeenCalledWith(`/sessions/${id()}/interrupt`, undefined);
   });
 
+  it('shows Stop alone while a turn runs, and Send beside it once there is something to queue', async () => {
+    const user = userEvent.setup();
+    working();
+    await show();
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: 'Message Claude' }), 'and then this');
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(post).toHaveBeenCalledWith(`/sessions/${id()}/messages`, { text: 'and then this' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Send' })).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message Claude' }));
+  });
+
+  it('says Claude is working, on what and how hard, until the turn ends', async () => {
+    working();
+    detail = { ...detail, entry: { ...detail.entry, effort: 'high' } };
+    await show();
+    const line = () => document.querySelector('.ses-working');
+    expect(screen.getByText('Claude is working')).toBeTruthy();
+    await emit({ type: 'session.activity', sessionId: id(), activity: { startedAt: 1, thinking: true, outputTokens: 4200 } });
+    expect(line()?.textContent).toContain('4.2k tokens · thinking with high effort');
+    await emit({ type: 'session.activity', sessionId: 'another', activity: { startedAt: 1, thinking: false, outputTokens: 9 } });
+    expect(line()?.textContent).toContain('thinking with high effort');
+    await emit({ type: 'sessions.changed', entries: [{ ...detail.entry, attention: 'quiet', running: undefined }], removed: [] });
+    expect(line()).toBeNull();
+  });
+
   it('renders a requested permission, moves focus to it, and Allow once posts allow', async () => {
     const user = userEvent.setup();
     working();
@@ -187,7 +215,8 @@ describe('SessionView', () => {
     await show();
     expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Always allow' })).toBeNull();
-    await user.type(screen.getByRole('textbox', { name: 'Note for Claude if you deny' }), 'use pnpm');
+    await user.click(screen.getByRole('button', { name: 'Say what to do instead' }));
+    await user.type(screen.getByRole('textbox', { name: 'What to do instead' }), 'use pnpm');
     await user.click(screen.getByRole('button', { name: 'Deny' }));
     expect(post).toHaveBeenCalledWith('/permissions/req-1', { decision: 'deny', note: 'use pnpm' });
   });
@@ -253,7 +282,7 @@ describe('SessionView', () => {
     await user.click(screen.getByRole('button', { name: 'Continue here' }));
     const box = await screen.findByRole('textbox', { name: 'Message Claude' });
     expect((box as HTMLTextAreaElement).disabled).toBe(true);
-    expect(screen.getByText('Also open in terminal (pid 77)')).toBeTruthy();
+    expect(screen.getByText(/^Also open in terminal \(pid 77\)/)).toBeTruthy();
     first.unmount();
   });
 

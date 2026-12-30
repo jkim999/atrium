@@ -46,7 +46,10 @@
 .btn[data-variant='primary'] {
   background: var(--amber);
   color: var(--amber-ink);
-  font-weight: var(--fw-strong);
+}
+
+.btn[data-variant='solid'] {
+  background: var(--ground-3);
 }
 
 .btn[data-variant='outline'] {
@@ -65,6 +68,10 @@
   .btn[data-variant='outline']:hover:not(:disabled, [aria-disabled='true']) {
     background: var(--ground-3);
     border-color: var(--text-3);
+  }
+
+  .btn[data-variant='solid']:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--rule);
   }
 
   .btn[data-variant='quiet']:hover:not(:disabled, [aria-disabled='true']) {

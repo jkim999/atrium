@@ -45,7 +45,16 @@ export const SessionEntrySchema = z.object({
   stationCount: z.number(),
   unseenStations: z.number(),
   tail: z.array(StationMarkSchema).max(MAX_TAIL),
-  running: z.object({ startedAt: z.number(), toolCalls: z.number() }).optional(),
+  /** The effort level of Claude's newest reply, as the transcript records it. */
+  effort: z.string().optional(),
+  running: z.object({
+    startedAt: z.number(),
+    toolCalls: z.number(),
+    /** Tokens Claude has written this turn, by the transcript (a message still being written is not in it yet). */
+    outputTokens: z.number().optional(),
+    /** The tool call the transcript is waiting on. */
+    tool: z.string().optional(),
+  }).optional(),
   pinned: z.boolean(),
   archived: z.boolean(),
   /** Present while the session is in a build and builds are switched on. */

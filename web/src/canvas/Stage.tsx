@@ -42,7 +42,7 @@ export type RendererProps<K extends VisualKind = VisualKind> = {
   /** Apply an owner edit (a whole next spec, optionally with node positions). */
   onEdit: (nextSpec: VisualSpec, positions?: Positions) => void;
   onChoose: (optionId: string, note?: string) => Promise<boolean>;
-  onApprove: (note?: string) => Promise<boolean>;
+  onApprove: () => Promise<boolean>;
   /** Plans: the owner approved the plan exactly as it stands. */
   approved?: boolean;
 };

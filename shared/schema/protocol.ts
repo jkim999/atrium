@@ -39,10 +39,24 @@ export const PermissionDecisionSchema = z.object({
 });
 export type PermissionDecision = z.infer<typeof PermissionDecisionSchema>;
 
+/**
+ * What a turn Atrium is running is doing right now, ahead of the transcript. Sessions run in a
+ * terminal have none: for those `SessionEntry.running` is all there is.
+ */
+export const TurnActivitySchema = z.object({
+  /** When the turn began: for a queued message, when its turn came, not when it was sent. */
+  startedAt: z.number(),
+  thinking: z.boolean(),
+  outputTokens: z.number(),
+});
+export type TurnActivity = z.infer<typeof TurnActivitySchema>;
+
 export const ServerEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('sessions.changed'), entries: z.array(SessionEntrySchema), removed: z.array(z.string()) }),
   z.object({ type: z.literal('timeline.items'), sessionId: z.string(), items: z.array(TimelineItemSchema) }),
   z.object({ type: z.literal('timeline.delta'), sessionId: z.string(), itemId: z.string(), text: z.string() }),
+  /** Null once the turn is over. */
+  z.object({ type: z.literal('session.activity'), sessionId: z.string(), activity: TurnActivitySchema.nullable() }),
   z.object({ type: z.literal('brief.changed'), sessionId: z.string(), brief: BriefSchema }),
   z.object({ type: z.literal('visual.changed'), sessionId: z.string(), visual: VisualSchema }),
   z.object({ type: z.literal('visual.removed'), sessionId: z.string(), visualId: z.string() }),

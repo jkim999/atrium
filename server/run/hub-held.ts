@@ -46,6 +46,8 @@ export type Held = {
   queued: ReadonlyMap<string, TimelineItem>;
   errorShown: boolean;
   idleTimer: NodeJS.Timeout | null;
+  /** When the current turn began; null between turns. */
+  turnStartedAt: number | null;
   /** A `state: running` was seen since the last idle (an idle before any turn means nothing). */
   ran: boolean;
   /** The owner asked to interrupt the current turn; its error result is not a failure. */

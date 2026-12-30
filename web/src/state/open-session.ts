@@ -5,7 +5,7 @@
  */
 import {
   type Brief, type PatchSessionBody, type PermissionDecision, type PermissionRequest, type ServerEvent,
-  type SessionDetail, SessionDetailSchema, type SessionEntry, type TimelineItem, TimelineItemSchema,
+  type SessionDetail, SessionDetailSchema, type SessionEntry, type TimelineItem, TimelineItemSchema, type TurnActivity,
 } from '@shared/schema';
 import { create } from 'zustand';
 import { ApiError, api, errorMessage } from '../api/client';
@@ -40,6 +40,8 @@ type Data = {
   permissions: PermissionRequest[];
   resolutions: Record<string, Resolution>;
   summaryState: SummaryState;
+  /** What the turn Atrium is running is doing, as it streams; null between turns and for sessions run elsewhere. */
+  activity: TurnActivity | null;
 };
 
 type Actions = {
@@ -66,6 +68,7 @@ export type OpenSessionState = Data & Actions;
 const EMPTY: Data = {
   id: null, status: 'idle', loadError: null, detail: null, items: [], hasMore: false, loadingOlder: false,
   deltaSnapshot: null, missedVisuals: [], answers: {}, permissions: [], resolutions: {}, summaryState: 'idle',
+  activity: null,
 };
 
 /* Per-visit bookkeeping that nothing renders from. */
@@ -164,6 +167,8 @@ function reduce(state: Data, event: ServerEvent): Partial<Data> | null {
       return event.sessionId === id ? { items: upsertItems(state.items, event.items) } : null;
     case 'timeline.delta':
       return event.sessionId === id ? { items: appendDelta(state.items, event.itemId, event.text, Date.now()) } : null;
+    case 'session.activity':
+      return event.sessionId === id ? { activity: event.activity } : null;
     case 'brief.changed':
       return event.sessionId === id ? { detail: withBrief(state.detail, event.brief) } : null;
     case 'permission.requested':
@@ -191,6 +196,8 @@ export const useOpenSession = create<OpenSessionState>((set, get) => {
     set((s) => ({
       status: 'ready',
       loadError: null,
+      // After a reconnect the turn it described may be over; the next event says what is true now.
+      activity: first ? s.activity : null,
       detail,
       items: first ? upsertItems(page, s.items) : mergeRefetched(s.items, page),
       hasMore: first ? page.length >= TIMELINE_PAGE : s.hasMore,

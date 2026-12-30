@@ -54,6 +54,9 @@ export class LiveMapper {
   /** Streamed text items no complete assistant message has finalised yet, with their text so far. */
   private open = new Map<string, Extract<TimelineItem, { type: 'assistant_text' }>>();
   private tools = new Map<string, ToolItem>();
+  /** Output tokens of this turn's finished messages, and of the one being written. */
+  private finishedTokens = 0;
+  private messageTokens = 0;
 
   setStation(uuid: string): void {
     this.station = uuid;
@@ -121,6 +124,8 @@ export class LiveMapper {
     this.ordinals = new Map();
     this.streamOrdinals = new Map();
     this.tools = new Map();
+    this.finishedTokens = 0;
+    this.messageTokens = 0;
     return [...unfinished, { type: 'state', state: 'idle' }];
   }
 
@@ -136,6 +141,7 @@ export class LiveMapper {
       return [{ type: 'init', sessionId: m.session_id, ...(typeof m.model === 'string' && { model: m.model }) }];
     }
     if (m.subtype === 'local_command_output') return this.localOutput(m);
+    if (m.subtype === 'thinking_tokens') return this.thinkingTokens(m);
     if (m.subtype !== 'session_state_changed') return [];
     if (m.state === 'running') return this.begin(m);
     if (m.state !== 'idle') return [];
@@ -143,6 +149,25 @@ export class LiveMapper {
     const folded = this.queue.map((uuid): DriverEvent => ({ type: 'turn_started', uuid }));
     this.queue = [];
     return [...folded, ...this.end()];
+  }
+
+  private activity(thinking: boolean): DriverEvent {
+    return { type: 'activity', activity: { thinking, outputTokens: this.finishedTokens + this.messageTokens } };
+  }
+
+  /** A running estimate while Claude thinks; the message's own usage replaces it when it arrives. */
+  private thinkingTokens(m: Obj): DriverEvent[] {
+    if (!this.inTurn || typeof m.estimated_tokens_delta !== 'number') return [];
+    this.messageTokens += Math.max(0, m.estimated_tokens_delta);
+    return [this.activity(true)];
+  }
+
+  /** `message_delta` carries the message's output tokens so far, thinking included. */
+  private messageDelta(event: Obj): DriverEvent[] {
+    const tokens = isObj(event.usage) ? event.usage.output_tokens : undefined;
+    if (typeof tokens !== 'number') return [];
+    this.messageTokens = tokens;
+    return [this.activity(false)];
   }
 
   /** `/cost` and other local commands: an info notice, as the transcript's echo renders. */
@@ -172,11 +197,14 @@ export class LiveMapper {
     const event = isObj(m.event) ? m.event : {};
     if (event.type === 'message_start' && isObj(event.message) && typeof event.message.id === 'string') {
       const unfinished = this.closeOpen();
+      this.finishedTokens += this.messageTokens;
+      this.messageTokens = 0;
       this.streamMsgId = event.message.id;
       this.blockIds = new Map();
       return unfinished;
     }
     if (event.type === 'content_block_start' && typeof event.index === 'number') return this.blockStart(event, atOf(m));
+    if (event.type === 'message_delta') return this.messageDelta(event);
     if (event.type === 'content_block_delta' && typeof event.index === 'number' && isObj(event.delta)) {
       const id = this.blockIds.get(event.index);
       const d = event.delta;
@@ -192,6 +220,8 @@ export class LiveMapper {
   private blockStart(event: Obj, at: number): DriverEvent[] {
     const block = isObj(event.content_block) ? event.content_block : {};
     const msgId = this.streamMsgId;
+    if (block.type === 'thinking' || block.type === 'redacted_thinking') return [this.activity(true)];
+    if (block.type === 'tool_use') return [this.activity(false)];
     if (block.type !== 'text' || msgId === null) return [];
     const id = `${msgId}:t${this.nextOrdinal(this.streamOrdinals, msgId)}`;
     this.blockIds.set(event.index as number, id);

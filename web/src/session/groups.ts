@@ -28,6 +28,8 @@ export type StationGroup = {
 
 /** More tool calls than this in one run collapse to a count with the last one visible. */
 export const TOOL_RUN_LIMIT = 6;
+/** In a turn that is over the calls are history: a run longer than this is one line. */
+export const ENDED_RUN_LIMIT = 2;
 
 function addToGroup(group: StationGroup, item: TimelineItem): StationGroup {
   const last = group.blocks[group.blocks.length - 1];

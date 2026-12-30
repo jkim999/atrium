@@ -11,6 +11,7 @@ export type EntryContext = { sessionId: string; cwd: string; entrypoint: string;
 export type Link = { uuid: string; parentUuid: string | null; at: number };
 
 export const FAKE_MODEL = 'claude-fake-1';
+export const FAKE_EFFORT = 'medium';
 export const INTERRUPT_TEXT = '[Request interrupted by user]';
 
 function common(ctx: EntryContext, type: string, link: Link): Entry {
@@ -45,6 +46,7 @@ function assistant(ctx: EntryContext, link: Link, messageId: string, block: Entr
       stop_sequence: null,
       usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
     },
+    ...(model !== '<synthetic>' && { effort: FAKE_EFFORT }),
     requestId: `req_${messageId.replace(/^msg_/, '')}`,
     ...extra,
   };

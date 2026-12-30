@@ -39,7 +39,7 @@ describe('creating and running a session', () => {
     expect(entry).toMatchObject({ origin: 'atrium', live: 'atrium' });
     await idle(entry.id);
     const kinds = s.events.filter((e) => 'sessionId' in e && e.sessionId === entry.id).map((e) => e.type);
-    expect(kinds[0]).toBe('timeline.items');
+    expect(kinds.filter((kind) => kind !== 'session.activity')[0]).toBe('timeline.items');
     expect(kinds).toContain('timeline.delta');
     expect(deltasOf(s.events, entry.id)).toBe('Done: hello');
     const timeline = await until(async () => {

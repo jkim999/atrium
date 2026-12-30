@@ -1,4 +1,4 @@
-import { type FormEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { MAX_PLAN_STEPS } from '@shared/schema';
 import { Button } from '../ui/Button';
 import { markFor } from './change';
@@ -7,25 +7,19 @@ import { AddStep, STATUS_LABEL, StepRow } from './PlanStep';
 import { type RendererProps, isSelected } from './Stage';
 import './plan.css';
 
-function ApproveFooter({ onApprove }: { onApprove: (note?: string) => Promise<boolean> }) {
-  const [note, setNote] = useState('');
+/** One small button: anything to say about the plan goes in the message field or on a step. */
+function ApproveFooter({ onApprove }: { onApprove: () => Promise<boolean> }) {
   const [sending, setSending] = useState(false);
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const approve = async () => {
     if (sending) return;
     setSending(true);
-    const sent = await onApprove(note.trim() || undefined);
+    await onApprove();
     setSending(false);
-    if (sent) setNote('');
   };
   return (
-    <form className="plan__footer" onSubmit={submit}>
-      <input
-        className="canvas-input" aria-label="Note for Claude (optional)" placeholder="Note for Claude (optional)"
-        maxLength={400} value={note} onChange={(event) => setNote(event.target.value)}
-      />
-      <Button type="submit" variant="primary" loading={sending}>Approve plan</Button>
-    </form>
+    <div className="plan__footer">
+      <Button variant="primary" size="sm" loading={sending} onClick={() => void approve()}>Approve plan</Button>
+    </div>
   );
 }
 

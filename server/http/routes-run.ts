@@ -135,7 +135,7 @@ export function registerRunRoutes(app: Hono, deps: AppDeps): void {
 /** Forward the hub's events: timeline to the session's subscribers, permissions to everyone. */
 export function connectRunner(runner: RunnerHub, sockets: Sockets): () => void {
   const forward = (e: ServerEvent): void => {
-    if (e.type === 'timeline.items' || e.type === 'timeline.delta') sockets.toSession(e.sessionId, e);
+    if (e.type === 'timeline.items' || e.type === 'timeline.delta' || e.type === 'session.activity') sockets.toSession(e.sessionId, e);
     else sockets.broadcast(e);
   };
   runner.on('event', forward);

@@ -3,12 +3,13 @@
  * the Agent SDK (`SdkDriver`) or a scripted stand-in that behaves like the CLI (`FakeDriver`).
  */
 import type { z } from 'zod';
-import type { PermissionMode, TimelineItem } from '../../shared/schema';
+import type { PermissionMode, TimelineItem, TurnActivity } from '../../shared/schema';
 
 export type DriverEvent =
   | { type: 'init'; sessionId: string; model?: string }
   | { type: 'items'; items: TimelineItem[] }
   | { type: 'delta'; itemId: string; text: string }
+  | { type: 'activity'; activity: Omit<TurnActivity, 'startedAt'> }
   | { type: 'state'; state: 'running' | 'idle' }
   /** The turn answering the sent message with this uuid has started (it is no longer queued). */
   | { type: 'turn_started'; uuid: string }

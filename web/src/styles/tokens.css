@@ -78,7 +78,7 @@
 
   /* Controls. */
   --control-sm: 24px;
-  --control-md: 32px;
+  --control-md: 28px;
 
   /* Motion: state changes only (ui/motion.ts holds the same values for scripted moves). */
   --ease-out: cubic-bezier(.23,1,.32,1);      /* entering, leaving, answering a press */

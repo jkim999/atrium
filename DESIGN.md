@@ -80,10 +80,11 @@ fixed size everywhere. Prose is capped at 72 characters.
 
 ## Layout and chrome
 
-- Hairline rules, not boxed cards. A row is separated from its neighbours by a rule
+- Hairline rules, not boxed cards, everywhere but the conversation (see The conversation). A row is separated from its neighbours by a rule
   and lifts to `--ground-2` on hover or focus.
 - Radius 4 px (8 px for popovers). Spacing steps 4, 8, 12, 16, 24, 32, 48, 64 px.
-- Controls are 24 or 32 px high and look like standard controls. A control that
+- Controls are 24 or 28 px high and look like standard controls. Keys are named in a control's
+  tooltip and in the `?` sheet, never printed beside it. A control that
   cannot act is dimmed and does not answer hover or press, whether it is disabled or
   only marked unavailable so its label can still say why (the notification bell when
   the browser blocks it).
@@ -117,6 +118,28 @@ labels, then 66 px with labels on alternating rows); a longer session keeps the
 66 px spacing and scrolls, newest turns in view, with the edge that has more
 turns beyond it faded. It never packs tighter: that fits more stations and leaves
 none of them readable. The header keeps one height throughout.
+
+## The conversation
+
+Reference: conductor.build (2026-12-29). The stations stay; the furniture around them went.
+
+- The owner's words sit at the right edge on `--ground-3`; Claude's run the full column. A
+  station heads its turn as a quiet label (glyph, number, time) with no rule across the page.
+- Tool calls in a turn that is over fold to one line from three up ("8 tool calls  Read, Edit").
+  While the turn runs, up to six show, then a count with the newest call under it.
+- The message field, the note that stands in for it, and a card that needs the owner are one
+  kind of surface: `--ground-2`, a 1 px border, 8 px radius. The field's card carries its focus.
+  Inside it: the model and effort of the last reply on the left, icon buttons on the right. While
+  a turn runs Stop stands alone; Send joins it once there is something to queue.
+- A card says yes or no in one press at 24 px. A note is behind the pencil, never a field on
+  every card. Approving a plan on the canvas is one button.
+- **The working line** (`WorkingLine.tsx`) sits above the field whenever a turn runs, so whether
+  Claude is still going never depends on the scroll position: a train on a stretch of line, a
+  verb kept for the whole turn, then time, tokens, and the step ("running Bash", "writing",
+  "thinking with high effort"). Each fact shows only when it is known. For a terminal session
+  all of it comes from the transcript by way of the index, never from the loaded conversation,
+  which does not move; "writing" and "thinking" are streamed, so only a session Atrium runs can
+  say them. Its row is kept when idle, so nothing moves.
 
 ## The phase track
 
@@ -201,6 +224,7 @@ choreography; nothing animates on high-frequency keys; hover is colour only.
 | Popover | Scales from 0.97 at its anchor; closes faster than it opens | 150 / 100 ms |
 | Side panel | Glides from the window's edge when shown or widened; narrowing and hiding are immediate | 220 ms |
 | Header line reaches an end | The faded edge eases to full strength (and back) while the owner scrolls it; not on load | 150 ms |
+| Claude is working | The train shuttles along its track: transform only, eased at each end. Under reduced motion it stays put and breathes | 900 ms, looping |
 | A phase completes | Its segment draws out, as a new station's does; only while the owner is looking, never on load | 180 ms |
 | Review findings arrive | The list rises 6 px in as one group, once, when a running review finishes in view | 220 ms |
 | Press | `scale(0.97)` | 100 ms |

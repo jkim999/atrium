@@ -302,7 +302,6 @@ function SessionLayout({ detail }: { detail: SessionDetail }) {
           onFork={fork}
           forking={forking}
           onForking={setForking}
-          cardWaiting={open.length > 0}
         />
         <CardAnnouncer open={open} />
       </section>

@@ -3,7 +3,7 @@ import { CanvasChip } from './CanvasChip';
 
 export type UserItemProps = { item: UserTurn };
 
-/** The owner's turn: plain text exactly as typed, set apart by ground and a rule, not a bubble. */
+/** The owner's turn: plain text exactly as typed, on its own ground at the right edge. */
 export function UserItem({ item }: UserItemProps) {
   const pending = item.pending === true;
   if (item.kind === 'canvas') return <CanvasChip text={item.text} pending={pending} />;

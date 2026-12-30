@@ -89,10 +89,10 @@ async function choose(sessionId: string, visualId: string, optionId: string, not
 }
 
 /** Approving with unsent edits sends the edits first, so Claude approves the plan the owner sees. */
-async function approvePlan(sessionId: string, visualId: string, note?: string): Promise<boolean> {
+async function approvePlan(sessionId: string, visualId: string): Promise<boolean> {
   await queues[`${sessionId}/${visualId}`];
   if ((sessionSlice(sessionId).pendingEdits[visualId] ?? 0) > 0 && !(await sendEdits(sessionId, visualId))) return false;
-  const sent = await feedback(sessionId, visualId, { type: 'approve_plan', ...(note ? { note } : {}) });
+  const sent = await feedback(sessionId, visualId, { type: 'approve_plan' });
   if (sent === null) return false;
   // Remembered against the revision approved, so the footer can say so until the plan changes.
   update(sessionId, (s) => {
@@ -219,7 +219,7 @@ export function canvasFor(sessionId: string) {
     setVisible: (visible: boolean) => setVisible(sessionId, visible),
     ask: (visualId: string, target: CanvasTarget, text: string) => ask(sessionId, visualId, target, text),
     choose: (visualId: string, optionId: string, note?: string) => choose(sessionId, visualId, optionId, note),
-    approvePlan: (visualId: string, note?: string) => approvePlan(sessionId, visualId, note),
+    approvePlan: (visualId: string) => approvePlan(sessionId, visualId),
     editSpec: (visualId: string, nextSpec: VisualSpec, positions?: Positions) => editSpec(sessionId, visualId, nextSpec, positions),
     sendEdits: (visualId: string) => sendEdits(sessionId, visualId),
     discardEdits: (visualId: string) => discardEdits(sessionId, visualId),

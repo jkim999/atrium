@@ -40,6 +40,8 @@ export class FakeCrash extends Error {
   }
 }
 
+const THINK_STEP_TOKENS = 140;
+
 const hex = (bytes: number): string => randomBytes(bytes).toString('hex');
 export const newMessageId = (): string => `msg_${hex(12)}`;
 
@@ -84,6 +86,15 @@ export class FakeTurn {
       };
       signal.addEventListener('abort', onAbort, { once: true });
     });
+  }
+
+  /** Think for `steps` gaps: a rising token estimate and nothing on the page, as extended thinking looks. */
+  async think(steps: number, gapMs: number): Promise<void> {
+    for (let i = 1; i <= steps; i += 1) {
+      this.d.emit({ type: 'activity', activity: { thinking: true, outputTokens: i * THINK_STEP_TOKENS } });
+      await this.sleep(gapMs);
+    }
+    this.d.emit({ type: 'activity', activity: { thinking: false, outputTokens: steps * THINK_STEP_TOKENS } });
   }
 
   say(text: string): Promise<void> {

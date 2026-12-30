@@ -2,8 +2,7 @@
 
 .ses-composer-dock {
   flex: none;
-  padding: var(--s-3) var(--s-5);
-  border-top: 1px solid var(--rule);
+  padding: 0 var(--s-5) var(--s-4);
 }
 
 .ses-composer-dock > * {
@@ -17,29 +16,40 @@
   gap: var(--s-2);
 }
 
-.ses-composer__field {
+/* One surface holds the words and what acts on them; the field inside it has no frame of its own. */
+.ses-composer__card {
   display: flex;
-  gap: var(--s-2);
-  align-items: flex-end;
-}
-
-.ses-composer__input {
-  flex: 1;
-  min-width: 0;
-  min-height: var(--control-md);
-  max-height: calc(8 * 1.5em + 12px);
-  padding: 5px var(--s-3);
-  overflow-y: auto;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius);
+  flex-direction: column;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
   background: var(--ground-2);
-  line-height: var(--lh);
-  resize: none;
   transition: border-color var(--dur-1) var(--ease-out);
 }
 
-.ses-composer__input:hover:not(:disabled) {
+@media (hover: hover) {
+  .ses-composer__card:hover:not(.ses-composer__card--note) {
+    border-color: var(--rule-strong);
+  }
+}
+
+/* The card is the field's frame, so the card carries its focus. */
+.ses-composer__card:has(.ses-composer__input:focus-visible) {
   border-color: var(--text-3);
+}
+
+.ses-composer__input {
+  width: 100%;
+  min-height: calc(2 * 1.5em + var(--s-3) + var(--s-1));
+  padding: var(--s-3) var(--s-3) var(--s-1);
+  overflow-y: auto;
+  border: 0;
+  background: none;
+  line-height: var(--lh);
+  resize: none;
+}
+
+.ses-composer__input:focus-visible {
+  outline: none;
 }
 
 .ses-composer__input:disabled {
@@ -47,31 +57,53 @@
   cursor: not-allowed;
 }
 
-.ses-composer__hint {
+.ses-composer__bar {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--s-1);
   align-items: center;
+  min-height: var(--control-md);
+  padding: 0 var(--s-2) var(--s-2) var(--s-3);
+  box-sizing: content-box;
+}
+
+.ses-composer__bar > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.ses-composer__model {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.ses-composer__effort {
+  display: inline-block;
+  margin-left: 6px;
   color: var(--text-3);
-  font-size: var(--fs-xs);
 }
 
-.ses-composer__hint .kbd:not(:first-child) {
-  margin-left: var(--s-2);
-}
-
-.ses-composer__hint .kbd + .kbd {
-  margin-left: 0;
+.ses-composer__effort::first-letter {
+  text-transform: uppercase;
 }
 
 .ses-composer__note {
   color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+/* Standing in for the field: one row, the state on the left and what can be done on the right. */
+.ses-composer__card--note {
+  flex-flow: row wrap;
+  gap: var(--s-1) var(--s-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3);
 }
 
 .ses-composer__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-2);
+  gap: var(--s-1);
   align-items: center;
 }
 

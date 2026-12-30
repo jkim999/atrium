@@ -113,7 +113,7 @@ export function VisualFrame({ visual, readOnly, pending, dismissedRevision, appr
           closeAsk={closeAsk}
           onEdit={(nextSpec, positions) => void canvas.editSpec(visual.id, nextSpec, positions)}
           onChoose={(optionId, note) => canvas.choose(visual.id, optionId, note)}
-          onApprove={(note) => canvas.approvePlan(visual.id, note)}
+          onApprove={() => canvas.approvePlan(visual.id)}
         />
       </div>
       <AskPopover

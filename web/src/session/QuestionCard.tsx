@@ -95,10 +95,10 @@ export function QuestionCard({ request, onDecide, takeFocus }: QuestionCardProps
         />
       ))}
       <div className="ses-card__actions">
-        <Button variant="primary" loading={busy === 'allow'} disabled={!complete || (busy !== null && busy !== 'allow')} onClick={submit}>
+        <Button variant="primary" size="sm" loading={busy === 'allow'} disabled={!complete || (busy !== null && busy !== 'allow')} onClick={submit}>
           Submit answers
         </Button>
-        <Button variant="quiet" loading={busy === 'deny'} disabled={busy !== null && busy !== 'deny'} onClick={() => run('deny', { decision: 'deny' })}>
+        <Button variant="quiet" size="sm" loading={busy === 'deny'} disabled={busy !== null && busy !== 'deny'} onClick={() => run('deny', { decision: 'deny' })}>
           Dismiss
         </Button>
         {!complete && questions.length > 1 && <span className="ses-card__hint">Answer every question to submit.</span>}

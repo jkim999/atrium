@@ -25,6 +25,7 @@ export const QUESTION_INPUT = {
 export const CANVAS_UNAVAILABLE = 'canvas tools not available';
 export const FAIL_CODE = 'simulated failure';
 const SLOW_CHUNKS = 30;
+const SLOW_THINKING = 10;
 
 export const SAMPLE_DIAGRAM: DiagramSpec = {
   direction: 'LR',
@@ -119,9 +120,11 @@ async function canvasScript(t: FakeTurn, s: CanvasScript): Promise<void> {
   return t.say(r.isError === true ? `Could not draw it: ${r.text}` : s.done);
 }
 
-function slowScript(t: FakeTurn): Promise<void> {
+async function slowScript(t: FakeTurn): Promise<void> {
+  const gap = t.slowMs / (SLOW_CHUNKS + SLOW_THINKING);
+  await t.think(SLOW_THINKING, gap);
   const chunks = Array.from({ length: SLOW_CHUNKS }, (_, i) => (i === 0 ? 'Working through it' : ' .'));
-  return t.stream(chunks, t.slowMs / SLOW_CHUNKS);
+  return t.stream(chunks, gap);
 }
 
 export async function runScript(t: FakeTurn): Promise<void> {

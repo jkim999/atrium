@@ -232,23 +232,18 @@
   position: sticky;
   bottom: 0;
   display: flex;
-  gap: var(--s-2);
+  justify-content: flex-end;
   margin-top: auto;
-  padding: var(--s-3) var(--s-4);
+  padding: var(--s-2) var(--s-4);
   border-top: 1px solid var(--rule);
   background: var(--ground);
-}
-.plan__footer .canvas-input {
-  max-width: 560px;
-}
-.plan__footer .btn {
-  flex: none;
 }
 
 /* The plan was approved as it stands; the form returns when the plan changes. */
 .plan__approved {
   align-items: center;
-  min-height: var(--control-md);
+  justify-content: flex-start;
+  min-height: 41px; /* as tall as the footer with its button, so nothing moves when it is pressed */
   color: var(--text-2);
   font-size: var(--fs-sm);
 }

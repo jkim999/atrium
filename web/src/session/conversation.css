@@ -36,8 +36,9 @@
 
 .ses-conv__jump {
   position: absolute;
-  bottom: var(--s-3);
+  bottom: var(--s-1);
   left: 50%;
+  border-color: var(--rule);
   background: var(--ground-2);
   translate: -50% 0;
 }
@@ -45,10 +46,10 @@
 /* ---------- A turn ---------- */
 
 .ses-turn {
-  padding-top: var(--s-5);
+  padding-top: var(--s-6);
 }
 
-/* The divider is a stretch of line with the station on it. */
+/* The station heads its turn as a quiet label; the space above it does the dividing. */
 .ses-station {
   display: flex;
   gap: var(--s-2);
@@ -80,9 +81,6 @@
 .ses-station__rule {
   flex: 1;
   min-width: var(--s-4);
-  height: var(--line-w);
-  border-radius: 1px;
-  background: var(--rule);
 }
 
 .ses-station__time {
@@ -93,17 +91,19 @@
 .ses-turn__body {
   display: flex;
   flex-direction: column;
-  gap: var(--s-3);
+  gap: var(--s-4);
   padding-top: var(--s-2);
-  padding-left: var(--s-5); /* under the turn number, clear of the glyph */
+  line-height: 1.6;
 }
 
-/* The owner's words: ground and a rule, not a bubble. */
+/* The owner's words sit at the right edge on their own ground; Claude's run the full column. */
 .ses-prompt,
 .ses-chip {
+  align-self: flex-end;
+  max-width: 85%;
   padding: var(--s-2) var(--s-3);
-  border-left: 2px solid var(--rule-strong);
-  background: var(--ground-2);
+  border-radius: var(--radius-lg);
+  background: var(--ground-3);
 }
 
 .ses-prompt__text {
@@ -231,6 +231,12 @@
   flex-direction: column;
 }
 
+.ses-tools__names {
+  margin-left: 6px;
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+
 .ses-tools__failed {
   margin-left: 6px;
   color: var(--scarlet);
@@ -332,10 +338,6 @@
 @media (max-width: 860px) {
   .ses-conv__col {
     padding-inline: var(--s-4);
-  }
-
-  .ses-turn__body {
-    padding-left: 0;
   }
 }
 

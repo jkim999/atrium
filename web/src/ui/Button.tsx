@@ -8,7 +8,7 @@ export type ButtonSize = 'sm' | 'md';
 export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & {
   /** primary: amber ground, one per view. outline: hairline (default). quiet: text only until hover. */
   variant?: ButtonVariant;
-  /** sm 24px, md 32px (default). */
+  /** sm 24px, md 28px (default). */
   size?: ButtonSize;
   /** Shows a spinner over the label, keeps the width, ignores clicks, stays focusable. */
   loading?: boolean;

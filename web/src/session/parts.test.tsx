@@ -66,14 +66,24 @@ describe('CanvasChip', () => {
 describe('Conversation', () => {
   const brief = makeBrief({ stations: [makeStation(0, { label: 'Set up the queue' })] });
 
-  it('collapses a long run of tool calls to a count with the last one visible', async () => {
+  it('while the turn runs, collapses a long run of tool calls to a count with the last one visible', async () => {
     const user = userEvent.setup();
     const tools = Array.from({ length: 8 }, (_, i) => toolItem(`t${i}`, 'st-0', { summary: `step ${i}` }));
-    render(<Conversation items={[userItem('st-0', 'Go'), ...tools]} brief={brief} hasMore={false} loadingOlder={false} onLoadOlder={() => {}} />);
+    render(<Conversation items={[userItem('st-0', 'Go'), ...tools]} brief={brief} active hasMore={false} loadingOlder={false} onLoadOlder={() => {}} />);
     expect(screen.queryByText('step 0')).toBeNull();
     expect(screen.getByText('step 7')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: '8 tool calls' }));
     expect(screen.getByText('step 0')).toBeTruthy();
+  });
+
+  it('once the turn is over, folds three calls or more to one line that names them', async () => {
+    const user = userEvent.setup();
+    const tools = ['Read', 'Edit', 'Bash'].map((name, i) => toolItem(`t${i}`, 'st-0', { name, summary: `step ${i}` }));
+    render(<Conversation items={[userItem('st-0', 'Go'), ...tools]} brief={brief} hasMore={false} loadingOlder={false} onLoadOlder={() => {}} />);
+    expect(screen.queryByText(/^step/)).toBeNull();
+    expect(screen.getByText('Read, Edit, Bash')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: '3 tool calls' }));
+    expect(screen.getAllByText(/^step/)).toHaveLength(3);
   });
 
   it('keeps a short run open and thinking closed', async () => {
@@ -148,6 +158,8 @@ describe('PlanCard', () => {
     expect(screen.getByRole('heading', { name: 'Steps' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Approve' }));
     expect(onDecide).toHaveBeenCalledWith({ decision: 'allow' });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Say what should change' }));
     await user.type(screen.getByRole('textbox', { name: 'What should change' }), 'split step 1');
     await user.click(screen.getByRole('button', { name: 'Keep planning' }));
     expect(onDecide).toHaveBeenLastCalledWith({ decision: 'deny', note: 'split step 1' });

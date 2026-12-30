@@ -4,6 +4,7 @@ import {
   type ReactNode, type Ref, type RefObject, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
 import { Button } from '../ui/Button';
+import { IconButton } from '../ui/IconButton';
 import { StationDivider } from './StationDivider';
 import { useLive, useSettleOnCollapse } from './conversation-motion';
 import './conversation.css';
@@ -235,9 +236,9 @@ export function Conversation(props: ConversationProps) {
         </div>
       </div>
       {away && (
-        <Button className="ses-conv__jump" size="sm" icon={<ArrowDown size={14} aria-hidden="true" />} onClick={jump}>
-          Jump to latest
-        </Button>
+        <IconButton className="ses-conv__jump" variant="outline" label="Jump to latest" onClick={jump}>
+          <ArrowDown size={14} aria-hidden="true" />
+        </IconButton>
       )}
     </div>
   );
