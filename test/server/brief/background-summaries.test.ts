@@ -7,7 +7,7 @@ import type { SessionEntry, Summary } from '../../../shared/schema';
 const NOW = 1_800_000_000_000;
 
 const entry = (over: Partial<SessionEntry> = {}): SessionEntry => ({
-  id: 'a', title: 'T', cwd: '/w', project: 'w', createdAt: 0, updatedAt: NOW - SETTLE_MS - 1, origin: 'terminal',
+  id: 'a', title: 'T', cwd: '/w', project: 'w', createdAt: 0, updatedAt: NOW - SETTLE_MS - 1, sortAt: 0, origin: 'terminal',
   live: 'none', attention: 'quiet', standing: 's', standingSource: 'label', stationCount: 2, unseenStations: 0,
   tail: [
     { uuid: 'u1', index: 0, outcome: 'done', seen: true, kind: 'prompt' },

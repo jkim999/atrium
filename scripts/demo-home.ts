@@ -200,6 +200,20 @@ export function writeLeftQuestion(claudeHome: string, id: string, title: string,
   question(now, title).write(claudeHome, id);
 }
 
+/**
+ * A session run in a terminal whose one turn ended a second before `now`, under an id and title
+ * of the caller's choosing: written while Atrium is running, it is a turn that finished while it
+ * watched. (The builder stamps its four entries ten seconds apart.)
+ */
+export function writeFinishedInTerminal(claudeHome: string, id: string, title: string, now: number = Date.now()): void {
+  transcript({ cwd: '/home/dev/harbor-api', branch: 'main', start: new Date(now - 31_000).toISOString() })
+    .customTitle(title)
+    .human('Add a health check endpoint')
+    .tool('Write', { file_path: '/home/dev/harbor-api/src/health.ts', content: 'export const ok = true;\n' }, 'written')
+    .say('The health check is in place and answers 200.')
+    .write(claudeHome, id);
+}
+
 /** Write the demo sessions and Atrium state under `root`; returns the two homes. */
 export function writeDemoHome(root: string, now: number = Date.now()): { claudeHome: string; atriumHome: string } {
   const claudeHome = join(root, 'claude');

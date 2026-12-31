@@ -15,7 +15,7 @@ export type SessionHit = {
   station?: { uuid: string; label: string };
 };
 
-export type ActionId = 'new-session' | 'theme-light' | 'theme-dark' | 'theme-system' | 'look-graphite' | 'look-transit' | 'batch-runs' | 'network' | 'notify' | 'shortcuts' | 'session' | 'auto-summary' | 'builds' | 'pond';
+export type ActionId = 'new-session' | 'theme-light' | 'theme-dark' | 'theme-system' | 'look-graphite' | 'look-transit' | 'batch-runs' | 'network' | 'notify' | 'shortcuts' | 'session' | 'auto-summary' | 'builds' | 'pond' | 'quiet-ready';
 /** `id: 'session'` is an action of the open session; its `key` names it in the session-actions store. */
 export type ActionHit = { kind: 'action'; key: string; id: ActionId; label: string; current?: boolean };
 export type Hit = SessionHit | ActionHit;
@@ -66,7 +66,7 @@ export function sessionHits(
     const needsYou = ordered.filter((entry) => entry.attention === 'needs_you');
     const recents = ordered
       .filter((entry) => entry.attention !== 'needs_you')
-      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .sort((a, b) => b.sortAt - a.sortAt)
       .slice(0, Math.max(0, EMPTY_QUERY_ROWS - needsYou.length));
     return [...needsYou, ...recents].map((entry) => ({ kind: 'session', key: entry.id, entry }));
   }
@@ -91,9 +91,9 @@ export function sessionsToPeek(query: string, ordered: readonly SessionEntry[]):
   return [...byProject, ...rest].slice(0, PEEK_LIMIT);
 }
 
-export type ActionContext = { theme: ThemePref; look?: Look; batchRuns: boolean; /** Desktop notifications; the action is left out where the browser has none or blocks them. */ notify?: 'on' | 'off' | 'blocked' | 'unsupported'; /** Already on the Network: going there is not offered. */ onNetwork?: boolean; /** What the open session offers, listed first. */ session?: readonly { key: string; label: string }[]; /** Whether summaries are written unasked; left out until the server has said. */ autoSummary?: boolean | null; /** Whether builds and reviews are shown; left out until the server has said. */ builds?: boolean | null };
+export type ActionContext = { theme: ThemePref; look?: Look; batchRuns: boolean; /** Desktop notifications; the action is left out where the browser has none or blocks them. */ notify?: 'on' | 'off' | 'blocked' | 'unsupported'; /** Already on the Network: going there is not offered. */ onNetwork?: boolean; /** What the open session offers, listed first. */ session?: readonly { key: string; label: string }[]; /** Whether summaries are written unasked; left out until the server has said. */ autoSummary?: boolean | null; /** Whether builds and reviews are shown; left out until the server has said. */ builds?: boolean | null; /** How many sessions are ready for the owner; the action is offered while there are any. */ ready?: number };
 
-function allActions({ theme, look, batchRuns, onNetwork, notify, session = [], autoSummary, builds }: ActionContext): ActionHit[] {
+function allActions({ theme, look, batchRuns, onNetwork, notify, session = [], autoSummary, builds, ready = 0 }: ActionContext): ActionHit[] {
   const looked = (id: Look, label: string): ActionHit => ({
     kind: 'action', key: `look-${id}`, id: `look-${id}`, label: `Look: ${label}`, current: look === id,
   });
@@ -103,6 +103,9 @@ function allActions({ theme, look, batchRuns, onNetwork, notify, session = [], a
   return [
     ...session.map(({ key, label }): ActionHit => ({ kind: 'action', key: `session:${key}`, id: 'session', label })),
     { kind: 'action', key: 'new-session', id: 'new-session', label: 'New session' },
+    ...(ready > 0
+      ? [{ kind: 'action', key: 'quiet-ready', id: 'quiet-ready', label: ready === 1 ? 'Move the ready session to Quiet' : `Move all ${ready} ready sessions to Quiet` } as const]
+      : []),
     themed('light'),
     themed('dark'),
     themed('system'),

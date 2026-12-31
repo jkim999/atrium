@@ -293,6 +293,29 @@
   background: var(--ground);
 }
 
+.ses-menu__item:disabled {
+  color: var(--text-3);
+  background: none;
+  cursor: default;
+}
+
+.ses-menu__group + .ses-menu__group {
+  margin-top: var(--s-1);
+  padding-top: var(--s-1);
+  border-top: 1px solid var(--rule);
+}
+
+.ses-menu__error {
+  max-width: 260px;
+  padding: var(--s-1) var(--s-2);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+.ses-menu__field {
+  width: 280px;
+}
+
 /* ---------- Narrow: one region at a time; the panel takes the conversation's place when shown ---------- */
 
 @media (max-width: 860px) {

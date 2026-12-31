@@ -24,6 +24,9 @@ export type PendingTool = ToolUse & { at: number };
 const INTERRUPT_PREFIX = '[Request interrupted by user';
 const CANVAS_PREFIX = '[canvas]';
 const COMMAND_TAG = '<command-name>';
+const BASH_INPUT_TAG = '<bash-input>';
+/** What a `!command` is shown as: the way the owner typed it. */
+const BASH_MARK = '! ';
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
@@ -105,8 +108,18 @@ export function isCommand(entry: RawEntry): boolean {
   return isUserText(entry) && !isInterruptMarker(entry) && textOf(entry).includes(COMMAND_TAG);
 }
 
+/**
+ * A `!command` the owner ran from the prompt (bash mode). Its echo carries no `origin`, and its
+ * output follows as a second user entry; neither is a prompt to Claude.
+ */
+export function isBashInput(entry: RawEntry): boolean {
+  return isUserText(entry) && textOf(entry).trimStart().startsWith(BASH_INPUT_TAG);
+}
+
 /** Machine-written user text that is never a prompt (command output and its caveat). */
-const MACHINE_TEXT_PREFIXES = ['<local-command-stdout>', '<local-command-stderr>', '<local-command-caveat>'];
+const MACHINE_TEXT_PREFIXES = [
+  '<local-command-stdout>', '<local-command-stderr>', '<local-command-caveat>', '<bash-stdout>', '<bash-stderr>',
+];
 
 /**
  * A typed prompt. Interactive prompts carry `origin: { kind: 'human' }`; SDK prompts
@@ -114,7 +127,7 @@ const MACHINE_TEXT_PREFIXES = ['<local-command-stdout>', '<local-command-stderr>
  * (peer messages, task notifications, channels) is injected, not typed.
  */
 export function isHumanPrompt(entry: RawEntry): boolean {
-  if (!isUserText(entry) || isInterruptMarker(entry) || isCommand(entry)) return false;
+  if (!isUserText(entry) || isInterruptMarker(entry) || isCommand(entry) || isBashInput(entry)) return false;
   const text = textOf(entry).trimStart();
   if (text.trim() === '' || MACHINE_TEXT_PREFIXES.some((p) => text.startsWith(p))) return false;
   const origin = entry.origin;
@@ -153,16 +166,77 @@ export function commandPrompt(entry: RawEntry): string {
   return `${name} ${tagValue(text, 'command-args')}`.trim();
 }
 
+const XML_ENTITIES: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'", '&amp;': '&' };
+
+/** The CLI XML-escapes what it wraps in its `<bash-…>` tags; this is the text as it was. */
+export const unescapeXml = (s: string): string => s.replace(/&(?:lt|gt|quot|apos|amp);/g, (m) => XML_ENTITIES[m] ?? m);
+
+const SECRET_MASK = '•••';
+/** A value: quoted (an unclosed quote runs to the end, an escaped quote does not end it) or bare. */
+const SECRET_VALUE = `(?:"(?:[^"\\\\]|\\\\.)*"?|'[^']*'?|[^\\s"']+)`;
+const SECRET_WORDS = ['key', 'token', 'secret', 'password', 'passwd', 'credential', 'credentials'];
+const upper = SECRET_WORDS.map((w) => w.toUpperCase()).join('|');
+const lower = SECRET_WORDS.join('|');
+const camel = SECRET_WORDS.map((w) => `${w[0]?.toUpperCase()}${w.slice(1)}`).join('|');
+/*
+ * A name is a credential's when one of the words is a whole part of it: API_KEY, db_password,
+ * apiKey; not monkey or KEYBOARD. Every quantifier before the value is bounded and every pattern
+ * starts on a word or option boundary, so none can be made to rescan a long line.
+ */
+const SECRET_NAME = [
+  `(?:[A-Za-z0-9_]{0,40}_)?(?:${upper})(?:_[A-Z0-9_]{0,40})?`,
+  `(?:[A-Za-z0-9_]{0,40}_)?(?:${lower})(?:_[a-z0-9_]{0,40})?`,
+  `[a-z][A-Za-z0-9]{0,40}(?:${camel})`,
+].join('|');
+// NAME=value (spaces round the `=` allowed).
+const SECRET_ASSIGN_RE = new RegExp(`\\b((?:${SECRET_NAME}) {0,3}= {0,3})${SECRET_VALUE}`, 'g');
+// --token value, --api-key=value, --with-token value.
+const SECRET_OPTION_RE = new RegExp(
+  `(--?(?:[a-z0-9]{1,20}-){0,4}(?:token|password|passwd|secret|api-?key|key)(?:=| {1,3}))(?!-)${SECRET_VALUE}`, 'g',
+);
+// A credential in a header: "Authorization: Bearer x", "authorization: basic x", or a bare "Bearer x".
+const SECRET_AUTH_RE = /\b(authorization {0,3}: {0,3}(?:bearer|basic|token) {1,3}|bearer {1,3})[A-Za-z0-9._~+/=-]{8,}/gi;
+// curl's -u user:password.
+const SECRET_USER_RE = /(\s-u {1,3}[^\s:"']{1,80}:)[^\s"']+/g;
+
+/**
+ * A command line with the value of anything that names itself a credential left out. Best effort:
+ * it knows the common shapes, not every tool's, and it does not touch what a command printed.
+ */
+export function maskSecrets(command: string): string {
+  return command
+    .replace(SECRET_AUTH_RE, `$1${SECRET_MASK}`)
+    .replace(SECRET_ASSIGN_RE, `$1${SECRET_MASK}`)
+    .replace(SECRET_OPTION_RE, `$1${SECRET_MASK}`)
+    .replace(SECRET_USER_RE, `$1${SECRET_MASK}`);
+}
+
+/** `! command` from a bash-mode echo, as typed, minus any secret it sets. */
+export function bashPrompt(entry: RawEntry): string {
+  return `${BASH_MARK}${maskSecrets(unescapeXml(tagValue(textOf(entry), 'bash-input')))}`.trimEnd();
+}
+
+/**
+ * Pasted text arrives wrapped in `<pasted_content id="…">`; the wrapper is the CLI's, not the
+ * owner's words. The tag and the line break after it go; the attribute part is bounded so an
+ * unclosed `<pasted_content` cannot make the pattern scan the rest of a long prompt each time.
+ */
+const PASTE_TAG_RE = /<\/?pasted_content\b[^>\n]{0,200}>\n?/g;
+
+const withoutPasteTags = (text: string): string => (text.includes('pasted_content>') || text.includes('<pasted_content') ? text.replace(PASTE_TAG_RE, '').trim() : text);
+
 /** The station kind an entry starts, or null when it starts none. */
 export function stationKindOf(entry: RawEntry): StationKind | null {
   if (entry.isSidechain === true) return null;
-  if (isCommand(entry)) return 'command';
+  if (isCommand(entry) || isBashInput(entry)) return 'command';
   if (!isHumanPrompt(entry)) return null;
   return textOf(entry).trimStart().startsWith(CANVAS_PREFIX) ? 'canvas' : 'prompt';
 }
 
-export const promptOf = (entry: RawEntry, kind: StationKind): string =>
-  kind === 'command' ? commandPrompt(entry) : textOf(entry);
+export function promptOf(entry: RawEntry, kind: StationKind): string {
+  if (kind !== 'command') return withoutPasteTags(textOf(entry));
+  return isBashInput(entry) ? bashPrompt(entry) : commandPrompt(entry);
+}
 
 function apiErrorText(entry: RawEntry): string {
   if (typeof entry.error === 'string' && entry.error !== '') return entry.error;

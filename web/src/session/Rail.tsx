@@ -12,6 +12,7 @@ import { type SessionFilters, groupEntries, useSessions } from '../state/session
 import { PaletteTrigger } from '../ui/PaletteTrigger';
 import { StateMark, attentionLabel } from '../ui/StateMark';
 import { type AnchorRect, placePopover } from '../ui/popover-position';
+import { sessionMenuHandler } from '../ui/session-menu-store';
 import { focusKeepsKeys } from '../ui/keys';
 import { plural } from './format';
 import './rail.css';
@@ -116,6 +117,10 @@ function RailMark({ entry, current, tabStop, tipId, onTip }: MarkProps) {
       aria-current={current ? 'page' : undefined}
       aria-describedby={tipId}
       tabIndex={tabStop ? 0 : -1}
+      onContextMenu={(event) => {
+        hide();
+        sessionMenuHandler(entry.id)(event);
+      }}
       onMouseEnter={show}
       onMouseLeave={hide}
       onFocus={show}

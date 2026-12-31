@@ -1,9 +1,12 @@
 import type { SessionEntry, StandingSource } from '@shared/schema';
-import { Pin, SquareTerminal } from 'lucide-react';
+import { Ellipsis, Moon, Pin, SquareTerminal } from 'lucide-react';
 import { memo, useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PhaseMark } from '../build/PhaseTrack';
+import { IconButton } from '../ui/IconButton';
+import { openSessionMenu, sessionMenuHandler } from '../ui/session-menu-store';
 import { withCode } from '../ui/with-code';
+import { useSessions } from '../state/sessions';
 import { Line } from './Line';
 import { Age } from './age';
 import { useStationDetails } from './station-details';
@@ -54,6 +57,29 @@ function Standing({ entry }: { entry: SessionEntry }) {
           </span>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Put it away, or open its menu. Shown on hover and focus; always there where nothing hovers. */
+function RowTools({ entry, active }: { entry: SessionEntry; active: boolean }) {
+  const canQuiet = entry.attention !== 'quiet' && entry.attention !== 'working';
+  return (
+    <div className="session-row__tools">
+      {canQuiet && (
+        <IconButton label="Move to Quiet" size="sm" tabIndex={active ? 0 : -1} onClick={() => void useSessions.getState().moveToQuiet([entry.id])}>
+          <Moon size={14} aria-hidden="true" />
+        </IconButton>
+      )}
+      <IconButton
+        label="Session menu"
+        size="sm"
+        tabIndex={active ? 0 : -1}
+        aria-haspopup="dialog"
+        onClick={(event) => openSessionMenu(entry.id, event.currentTarget)}
+      >
+        <Ellipsis size={14} aria-hidden="true" />
+      </IconButton>
     </div>
   );
 }
@@ -114,7 +140,7 @@ export const SessionRow = memo(function SessionRow({ entry, active, onActive }: 
   );
 
   return (
-    <li className="session-row" data-session={entry.id} data-attention={entry.attention}>
+    <li className="session-row" data-session={entry.id} data-attention={entry.attention} onContextMenu={sessionMenuHandler(entry.id)}>
       <TitleBlock entry={entry} active={active} onActive={onActive} />
       <div className="session-row__line" onPointerEnter={want} onFocus={want}>
         <Line
@@ -129,6 +155,7 @@ export const SessionRow = memo(function SessionRow({ entry, active, onActive }: 
         />
       </div>
       <Standing entry={entry} />
+      <RowTools entry={entry} active={active} />
       {/* Drawn once by RowFlow when this session comes to need the owner; otherwise invisible. */}
       <span className="session-row__flag" data-row-flag="" aria-hidden="true" />
     </li>

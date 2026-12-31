@@ -24,10 +24,10 @@ function Where() {
 const where = () => screen.getByTestId('where').textContent;
 const optionNames = () => screen.getAllByRole('option').map((option) => option.textContent ?? '');
 
-const rate = makeEntry({ title: 'Rate limits for the public API', project: 'harbor-api', attention: 'needs_you', updatedAt: 50 });
-const ledger = makeEntry({ title: 'Nightly ledger import', project: 'ledger-sync', attention: 'failed', updatedAt: 90 });
-const docs = makeEntry({ title: 'Rework the docs navigation', project: 'lantern-docs', attention: 'ready', updatedAt: 70 });
-const forecast = makeEntry({ title: 'Tune the forecast model features', project: 'orchard-ml', attention: 'quiet', updatedAt: 80 });
+const rate = makeEntry({ title: 'Rate limits for the public API', project: 'harbor-api', attention: 'needs_you', sortAt: 50 });
+const ledger = makeEntry({ title: 'Nightly ledger import', project: 'ledger-sync', attention: 'failed', sortAt: 90 });
+const docs = makeEntry({ title: 'Rework the docs navigation', project: 'lantern-docs', attention: 'ready', sortAt: 70 });
+const forecast = makeEntry({ title: 'Tune the forecast model features', project: 'orchard-ml', attention: 'quiet', sortAt: 80 });
 
 describe('Palette', () => {
   let restore = () => {};
@@ -78,7 +78,7 @@ describe('Palette', () => {
       rate.title, ledger.title, forecast.title, docs.title,
     ]);
     expect(names.slice(4)).toEqual([
-      'New session', 'Theme: light', 'Theme: dark', 'Theme: system, current', 'Look: Graphite, current', 'Look: Transit', 'Show batch runs', 'Go to the pond', 'Keyboard shortcuts',
+      'New session', 'Move the ready session to Quiet', 'Theme: light', 'Theme: dark', 'Theme: system, current', 'Look: Graphite, current', 'Look: Transit', 'Show batch runs', 'Go to the pond', 'Keyboard shortcuts',
     ]);
   });
 
@@ -290,6 +290,18 @@ describe('Palette', () => {
     get.mockImplementation(async (path: string) => (path === '/settings' ? { autoSummary: false } : []));
     await user.keyboard('{Meta>}k{/Meta}');
     await waitFor(() => expect(optionNames()).toContain('Turn automatic summaries on'));
+  });
+
+  it('offers to move the ready sessions to Quiet while there are any, and does it', async () => {
+    const user = userEvent.setup();
+    patch.mockResolvedValue({ ...docs, attention: 'quiet' });
+    mount();
+    await user.keyboard('{Meta>}k{/Meta}');
+    expect(optionNames()).toContain('Move the ready session to Quiet');
+    await user.keyboard('move the ready{Enter}');
+    expect(patch).toHaveBeenCalledWith(`/sessions/${docs.id}`, { place: 'quiet' });
+    expect(actionHits('', { theme: 'system', batchRuns: false }).map((hit) => hit.id)).not.toContain('quiet-ready');
+    expect(actionHits('', { theme: 'system', batchRuns: false, ready: 3 }).map((hit) => hit.label)).toContain('Move all 3 ready sessions to Quiet');
   });
 
   it('switches builds and reviews off and back on', async () => {

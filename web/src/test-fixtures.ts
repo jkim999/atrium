@@ -13,6 +13,7 @@ export function makeEntry(partial: Partial<SessionEntry> = {}): SessionEntry {
     project: 'example',
     createdAt: 1_000,
     updatedAt: 2_000 + counter,
+    sortAt: 2_000 + counter,
     origin: 'atrium',
     live: 'none',
     attention: 'quiet' as Attention,

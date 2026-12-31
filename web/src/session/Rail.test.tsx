@@ -17,9 +17,9 @@ const quiet = makeEntry({ title: 'Quiet one', attention: 'quiet', project: 'orch
 const ready = makeEntry({ title: 'Ready one', attention: 'ready' });
 const working = makeEntry({ title: 'Working one', attention: 'working' });
 const failed = makeEntry({ title: 'Failed one', attention: 'failed' });
-const older = makeEntry({ title: 'Asked earlier', attention: 'needs_you', updatedAt: 10 });
+const older = makeEntry({ title: 'Asked earlier', attention: 'needs_you', sortAt: 10 });
 const newer = makeEntry({
-  title: 'Asked just now', attention: 'needs_you', updatedAt: 20, unseenStations: 3, project: 'harbor-api',
+  title: 'Asked just now', attention: 'needs_you', sortAt: 20, unseenStations: 3, project: 'harbor-api',
   standing: 'Waiting for your answer: per key or per IP?',
 });
 const batch = makeEntry({ title: 'Batch run', origin: 'programmatic' });

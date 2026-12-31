@@ -97,9 +97,37 @@ describe('Network', () => {
     expect(screen.queryByText('Working')).toBeNull();
   });
 
+  it('the Ready group offers to move all of its sessions to Quiet, and no other group does', async () => {
+    const patch = vi.fn(async () => ({}));
+    restoreApi = setApiForTests({ patch: patch as never });
+    const ready = [makeEntry({ attention: 'ready' }), makeEntry({ attention: 'ready' })];
+    show([...ready, makeEntry({ attention: 'quiet' }), makeEntry({ attention: 'needs_you' })]);
+    await userEvent.click(screen.getByRole('button', { name: 'Move all to Quiet' }));
+    expect(patch.mock.calls.map((call) => call.slice(0, 2)).sort()).toEqual(ready.map((e) => [`/sessions/${e.id}`, { place: 'quiet' }]).sort());
+  });
+
+  it('a row has a button to put it away, except while it works or is already Quiet', () => {
+    show([
+      makeEntry({ title: 'Done', attention: 'ready' }), makeEntry({ title: 'Busy', attention: 'working' }), makeEntry({ title: 'Away', attention: 'quiet' }),
+    ]);
+    const has = (title: string) => within(screen.getByRole('link', { name: title }).closest('li')!).queryByRole('button', { name: 'Move to Quiet' }) !== null;
+    expect([has('Done'), has('Busy'), has('Away')]).toEqual([true, false, false]);
+  });
+
+  it('rows keep their order while sessions work, and move when the owner speaks to one', () => {
+    const a = makeEntry({ title: 'A', attention: 'working', sortAt: 20, updatedAt: 20 });
+    const b = makeEntry({ title: 'B', attention: 'working', sortAt: 10, updatedAt: 10 });
+    show([a, b]);
+    const titles = () => [...document.querySelectorAll('[data-row-link]')].map((el) => el.textContent);
+    act(() => useSessions.getState().apply({ type: 'sessions.changed', entries: [{ ...b, updatedAt: 99 }], removed: [] }));
+    expect(titles()).toEqual(['A', 'B']);
+    act(() => useSessions.getState().apply({ type: 'sessions.changed', entries: [{ ...b, updatedAt: 99, sortAt: 99 }], removed: [] }));
+    expect(titles()).toEqual(['B', 'A']);
+  });
+
   it('the first j lands on the top row, the next on the second; Enter opens it', async () => {
-    const first = makeEntry({ title: 'First', attention: 'needs_you', updatedAt: 9_000 });
-    const second = makeEntry({ title: 'Second', attention: 'working', updatedAt: 8_000 });
+    const first = makeEntry({ title: 'First', attention: 'needs_you', sortAt: 9_000 });
+    const second = makeEntry({ title: 'Second', attention: 'working', sortAt: 8_000 });
     show([second, first]);
     await userEvent.keyboard('j');
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'First' }));
@@ -116,7 +144,7 @@ describe('Network', () => {
   });
 
   it('coming back from a session, focus returns to its row and j continues from there', async () => {
-    const entries = ['A', 'B', 'C'].map((title, i) => makeEntry({ title, attention: 'quiet', updatedAt: 9_000 - i }));
+    const entries = ['A', 'B', 'C'].map((title, i) => makeEntry({ title, attention: 'quiet', sortAt: 9_000 - i }));
     noteSessionOpened(entries[1]!.id);
     show(entries);
     const linkB = screen.getByRole('link', { name: 'B' });
@@ -139,7 +167,7 @@ describe('Network', () => {
 
   it('moves the roving focus with k and the arrow keys, and into a row’s stations', async () => {
     const entries = ['A', 'B', 'C'].map((title, i) =>
-      makeEntry({ title, attention: 'quiet', updatedAt: 9_000 - i, tail: tail(3), stationCount: 3 }),
+      makeEntry({ title, attention: 'quiet', sortAt: 9_000 - i, tail: tail(3), stationCount: 3 }),
     );
     show(entries);
     await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');

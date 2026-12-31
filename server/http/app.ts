@@ -5,6 +5,7 @@ import { ZodError } from 'zod';
 import { isDevMode } from './auth';
 import type { AppDeps } from './deps';
 import { HttpError, fail } from './envelope';
+import { registerProofRoute } from './proof';
 import { registerBuildRoutes } from './routes-builds';
 import { registerCanvasRoutes } from './routes-canvas';
 import { hubCall, registerRunRoutes } from './routes-run';
@@ -39,6 +40,7 @@ export function createApp(deps: AppDeps): CreatedApp {
   const sockets = deps.sockets ?? createSockets(deps.token, deps.index);
   for (const register of ROUTE_GROUPS) register(app, deps);
   registerOptionalRoutes(app, deps, sockets);
+  registerProofRoute(app, deps.token);
   registerStaticRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT);
   return {
     app,

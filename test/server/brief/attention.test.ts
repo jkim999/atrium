@@ -109,11 +109,11 @@ describe('deriveAttention — spec §6.2 rows', () => {
     expect(out).toMatchObject({ attention: 'working', standingSource: 'activity', standing: 'Working — `make all`' });
   });
 
-  it('hint does not fire at 30 s, when not live, or for AskUserQuestion', async () => {
+  it('a tool call unanswered in a live terminal is Working from the start; the hint waits 30 s, and never fires when not live or for AskUserQuestion', async () => {
     const b = transcript().human('go').tool('Bash', { command: 'make' });
     const brief = briefFrom(b, { live: { busy: false } });
-    expect(derive(brief, { live: 'external', lastToolPendingSince: NOW - 30_000, lastToolName: 'Bash' }).attention)
-      .not.toBe('working');
+    expect(derive(brief, { live: 'external', lastToolPendingSince: NOW - 30_000, lastToolName: 'Bash' }))
+      .toMatchObject({ attention: 'working', standing: 'Working — `Bash`' });
     expect(derive(brief, { live: 'none', lastToolPendingSince: NOW - 60_000, lastToolName: 'Bash' }).attention)
       .not.toBe('working');
     const asking = await briefOf('asking', { live: { busy: false } });

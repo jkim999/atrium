@@ -1,28 +1,45 @@
 import { EventEmitter } from 'node:events';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { SummarySchema, type Summary } from '../../shared/schema';
+import { PlaceSchema, SummarySchema, type Place, type Summary } from '../../shared/schema';
 import { SESSION_ID_RE } from '../../shared/text';
 import { readJson, writeJsonAtomic } from './files';
 
 const SeenSchema = z.object({ at: z.number(), stationUuid: z.string() });
+/** Where the owner put a session. It speaks of one turn: the next prompt undoes it. */
+const PlacementSchema = z.object({
+  stationUuid: z.string(),
+  /** The group, and when it was chosen: work that lands later undoes it. */
+  group: z.object({ place: PlaceSchema, at: z.number() }).optional(),
+  sortAt: z.number().optional(),
+});
 const SettingsSchema = z.object({ autoSummary: z.boolean().default(true), builds: z.boolean().default(true) });
 const StateSchema = z.object({
+  /** When Atrium first kept watch on this home; turns that ended before it are not news (spec §6.3). */
+  since: z.number().optional(),
   seen: z.record(z.string(), SeenSchema).default({}),
+  /** Sessions the owner marked unseen, until they are next marked seen. */
+  unseen: z.array(z.string()).default([]),
   atriumSessions: z.array(z.string()).default([]),
   pins: z.array(z.string()).default([]),
   archived: z.array(z.string()).default([]),
+  /** When sessions began to stay on the list until moved to Quiet; what had ended by then starts out Quiet. */
+  keepSince: z.number().optional(),
+  /** Sessions that have been on the list since, however old their last turn is. */
+  kept: z.array(z.string()).default([]),
+  placements: z.record(z.string(), PlacementSchema).default({}),
   settings: SettingsSchema.default({ autoSummary: true, builds: true }),
 });
 
 export type SeenMark = z.infer<typeof SeenSchema>;
+export type Placement = z.infer<typeof PlacementSchema>;
 export type Settings = z.infer<typeof SettingsSchema>;
 type StateData = z.infer<typeof StateSchema>;
 
 /** Emitted as `'changed'` after every persisted mutation; `id` is '' for settings. */
-export type StateChange = { kind: 'seen' | 'atrium' | 'pin' | 'archive' | 'summary' | 'settings'; id: string };
+export type StateChange = { kind: 'seen' | 'atrium' | 'pin' | 'archive' | 'place' | 'summary' | 'settings'; id: string };
 
-const EMPTY: StateData = { seen: {}, atriumSessions: [], pins: [], archived: [], settings: { autoSummary: true, builds: true } };
+const EMPTY: StateData = { seen: {}, unseen: [], atriumSessions: [], pins: [], archived: [], kept: [], placements: {}, settings: { autoSummary: true, builds: true } };
 
 function toggled(list: readonly string[], id: string, on: boolean): string[] {
   const rest = list.filter((x) => x !== id);
@@ -48,7 +65,59 @@ export class AtriumState extends EventEmitter {
   }
 
   async load(): Promise<void> {
-    this.data = await readJson(this.statePath, StateSchema, EMPTY);
+    const read = await readJson(this.statePath, StateSchema, EMPTY);
+    this.data = read;
+    // First run, or a state file from before the watch start was kept: watching starts now.
+    if (read.since === undefined || read.keepSince === undefined) {
+      const now = Date.now();
+      this.data = { ...read, since: read.since ?? now, keepSince: read.keepSince ?? now };
+      await writeJsonAtomic(this.statePath, this.data);
+    }
+  }
+
+  /** When Atrium began keeping watch on this home. */
+  get watchingSince(): number {
+    return this.data.since ?? 0;
+  }
+
+  /** A session whose last turn ended after this stays on the list until the owner moves it to Quiet. */
+  get keepingSince(): number {
+    return this.data.keepSince ?? 0;
+  }
+
+  isKept(id: string): boolean {
+    return this.data.kept.includes(id);
+  }
+
+  /** Remember that a session is on the list. Says nothing about it changes, so nothing is emitted. */
+  async keep(id: string): Promise<void> {
+    if (this.isKept(id)) return;
+    this.data = { ...this.data, kept: [...this.data.kept, id] };
+    await writeJsonAtomic(this.statePath, this.data);
+  }
+
+  placementOf(id: string): Placement | null {
+    return this.data.placements[id] ?? null;
+  }
+
+  /** Put a session in a group, or at a place in its group. A part left out keeps what was chosen on the same turn. */
+  async setPlacement(id: string, stationUuid: string, patch: { place?: Place; sortAt?: number }, at: number = Date.now()): Promise<void> {
+    const before = this.placementOf(id);
+    const base = before?.stationUuid === stationUuid ? before : { stationUuid };
+    const next: Placement = {
+      ...base,
+      ...(patch.place !== undefined && { group: { place: patch.place, at } }),
+      ...(patch.sortAt !== undefined && { sortAt: patch.sortAt }),
+    };
+    await this.update({ ...this.data, placements: { ...this.data.placements, [id]: next } }, { kind: 'place', id });
+  }
+
+  /** Let go of the group the owner chose; its place within a group stays. */
+  async clearPlace(id: string): Promise<void> {
+    const before = this.placementOf(id);
+    if (before?.group === undefined) return;
+    const { group: _dropped, ...rest } = before;
+    await this.update({ ...this.data, placements: { ...this.data.placements, [id]: rest } }, { kind: 'place', id });
   }
 
   private async update(next: StateData, change: StateChange): Promise<void> {
@@ -70,13 +139,19 @@ export class AtriumState extends EventEmitter {
     return this.data.seen[id] ?? null;
   }
 
-  /** `null` clears the mark (mark unseen). Returns the new mark. */
+  /** `null` clears the mark and remembers the session as marked unseen. Returns the new mark. */
   async markSeen(id: string, stationUuid: string | null, at: number = Date.now()): Promise<SeenMark | null> {
     const { [id]: _dropped, ...rest } = this.data.seen;
     const mark = stationUuid === null ? null : { at, stationUuid };
     const seen = mark === null ? rest : { ...rest, [id]: mark };
-    await this.update({ ...this.data, seen }, { kind: 'seen', id });
+    const unseen = toggled(this.data.unseen, id, mark === null);
+    await this.update({ ...this.data, seen, unseen }, { kind: 'seen', id });
     return mark;
+  }
+
+  /** The owner marked it unseen and has not looked since. */
+  isMarkedUnseen(id: string): boolean {
+    return this.data.unseen.includes(id);
   }
 
   isAtriumSession(id: string): boolean {

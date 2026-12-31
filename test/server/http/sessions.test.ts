@@ -222,3 +222,21 @@ describe('/api/settings', () => {
     expect((await s.api('/api/settings', { method: 'PATCH', body: {} })).status).toBe(400);
   });
 });
+
+describe('PATCH /api/sessions/:id — moving', () => {
+  const patch = (id: string, body: unknown) => s.api(`/api/sessions/${id}`, { method: 'PATCH', body });
+
+  it('moves a session between groups and within one; marking it unseen brings it out of Quiet', async () => {
+    s = await startTestServer();
+    const id = s.ids.plain;
+    expect((await patch(id, { place: 'needs_you', sortAt: 12.5 })).body.data).toMatchObject({ attention: 'needs_you', sortAt: 12.5 });
+    expect((await patch(id, { place: 'quiet' })).body.data).toMatchObject({ attention: 'quiet', sortAt: 12.5, unseenStations: 0 });
+    const back = await s.api(`/api/sessions/${id}/seen`, { body: { stationUuid: null } });
+    expect(back.body.data).toMatchObject({ attention: 'ready', unseenStations: 1 });
+  });
+
+  it('refuses a group that cannot be chosen', async () => {
+    s = await startTestServer();
+    expect((await patch(s.ids.plain, { place: 'working' })).status).toBe(400);
+  });
+});

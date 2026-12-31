@@ -195,7 +195,10 @@ pond" in the palette), never something laid over the working surfaces.
 ## Surfaces
 
 - **Network** (home): rows grouped by attention — Needs you, Stopped, Working, Ready
-  for you, Quiet. Title block left, line centre, standing sentence right. Sentences
+  for you, Quiet. Title block left, line centre, standing sentence right. Rows hold still:
+  they are ordered by when the owner last spoke to each, never by activity, and only the
+  owner moves one to Quiet. A row's two controls (Move to Quiet, menu) show on hover and
+  focus in room that is always kept; right-click opens the same menu at the pointer. Sentences
   taken from a recap or a model summary are tagged as such with their age.
 - **Session**: header with the full line; conversation with a divider per station;
   composer; a side panel with **Brief** (since you left, summary or recap, goal,

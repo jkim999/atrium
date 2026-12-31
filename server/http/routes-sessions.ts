@@ -92,6 +92,8 @@ export function registerSessionRoutes(app: Hono, deps: AppDeps): void {
     const body = await parseBody(c, SeenBodySchema);
     if (index.get(id) === null) throw notFound();
     await state.markSeen(id, body.stationUuid);
+    // "Mark unseen" asks for the session back, also out of Quiet.
+    if (body.stationUuid === null && state.placementOf(id)?.group?.place === 'quiet') await state.clearPlace(id);
     return ok(c, await index.refresh(id));
   });
 
@@ -108,9 +110,16 @@ export function registerSessionRoutes(app: Hono, deps: AppDeps): void {
     const id = sessionIdParam(c.req.param('id'));
     const body = await parseBody(c, PatchSessionBodySchema);
     if (Object.keys(body).length === 0) throw new HttpError(400, 'bad_request', 'Nothing to change.');
-    if (index.get(id) === null) throw notFound();
+    const last = index.get(id)?.tail.at(-1);
+    if (last === undefined) throw notFound();
     if (body.pinned !== undefined) await state.setPinned(id, body.pinned);
     if (body.archived !== undefined) await state.setArchived(id, body.archived);
+    if (body.place !== undefined || body.sortAt !== undefined) {
+      const { place, sortAt } = body;
+      // Putting a session away says its last turn has been dealt with.
+      if (place === 'quiet') await state.markSeen(id, last.uuid);
+      await state.setPlacement(id, last.uuid, { ...(place !== undefined && { place }), ...(sortAt !== undefined && { sortAt }) });
+    }
     if (body.title !== undefined) await renameOrFail(rename, id, body.title);
     return ok(c, await index.refresh(id));
   });

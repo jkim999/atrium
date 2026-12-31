@@ -6,13 +6,22 @@ import type { TimelineItem } from '../../shared/schema';
 import { collapseWhitespace } from '../../shared/text';
 import type { RawEntry } from '../claude/transcript';
 import { displayText } from './ansi';
-import { between, isCommand, isCompactBoundary, textOf } from './stations';
+import { between, isCommand, isCompactBoundary, textOf, unescapeXml } from './stations';
 
 type Notice = Extract<TimelineItem, { type: 'notice' }>;
 
 const OUTPUT_OPEN = ['<local-command-stdout>', '<local-command-stderr>'] as const;
 const OUTPUT_CLOSE = ['</local-command-stdout>', '</local-command-stderr>'] as const;
 const COMPACT_ECHO_PREFIX = 'Compacted';
+const BASH_OUTPUT_PREFIXES = ['<bash-stdout>', '<bash-stderr>'] as const;
+
+/** What a `!command` printed: its stdout, then its stderr, as they were before the CLI escaped them. */
+function bashOutput(raw: string): string | null {
+  const text = raw.trimStart();
+  if (!BASH_OUTPUT_PREFIXES.some((p) => text.startsWith(p))) return null;
+  const part = (tag: string): string => between(text, [`<${tag}>`], [`</${tag}>`]) ?? '';
+  return [part('bash-stdout'), part('bash-stderr')].map((t) => unescapeXml(t).trim()).filter((t) => t !== '').join('\n');
+}
 
 /** `system` subtypes that show as an info notice when their cleaned text is non-empty. */
 export const NOTICE_SUBTYPES: ReadonlySet<string> = new Set(['informational', 'local_command']);
@@ -27,7 +36,7 @@ export function localOutput(entry: RawEntry): string | null {
   const isUserEcho = entry.type === 'user' && entry.isMeta !== true && entry.isCompactSummary !== true;
   if (!isSystemNotice && !isUserEcho) return null;
   const raw = textOf(entry);
-  const inner = between(raw, OUTPUT_OPEN, OUTPUT_CLOSE);
+  const inner = (isUserEcho ? bashOutput(raw) : null) ?? between(raw, OUTPUT_OPEN, OUTPUT_CLOSE);
   if (inner === null && !isSystemNotice) return null;
   const text = displayText(inner ?? raw).trim();
   return collapseWhitespace(text) === '' ? null : text;

@@ -57,6 +57,36 @@ describe('AtriumState', () => {
     expect(s.isPinned(ID)).toBe(false);
   });
 
+  it('notes when it first kept watch, once, and keeps that across reloads', async () => {
+    vi.useFakeTimers({ now: 5_000 });
+    try {
+      const s = await fresh();
+      expect(s.watchingSince).toBe(5_000);
+      vi.setSystemTime(9_000);
+      expect((await fresh()).watchingSince).toBe(5_000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a state file from before the watch start was kept gets one on load, and keeps its marks', async () => {
+    writeFileSync(join(home, 'state.json'), JSON.stringify({ seen: { [ID]: { at: 1, stationUuid: 'u1' } } }));
+    const s = await fresh();
+    expect(s.watchingSince).toBeGreaterThan(0);
+    expect(s.seenOf(ID)).toEqual({ at: 1, stationUuid: 'u1' });
+    expect(JSON.parse(readFileSync(join(home, 'state.json'), 'utf8')).since).toBe(s.watchingSince);
+  });
+
+  it('marking unseen is remembered until the session is next marked seen', async () => {
+    const s = await fresh();
+    expect(s.isMarkedUnseen(ID)).toBe(false);
+    await s.markSeen(ID, null);
+    expect(s.isMarkedUnseen(ID)).toBe(true);
+    expect((await fresh()).isMarkedUnseen(ID)).toBe(true);
+    await s.markSeen(ID, 'u1');
+    expect(s.isMarkedUnseen(ID)).toBe(false);
+  });
+
   it('addAtriumSession is idempotent', async () => {
     const s = await fresh();
     await s.addAtriumSession(ID);

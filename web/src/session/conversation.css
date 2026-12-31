@@ -327,6 +327,21 @@
   font-size: var(--fs-sm);
 }
 
+/* What a command printed: its own lines and columns, like a tool's output. */
+.ses-notice__output {
+  max-height: 280px;
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  overflow: auto;
+  border-radius: var(--radius);
+  background: var(--ground-2);
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .ses-notice[data-level='error'] {
   color: var(--text);
 }

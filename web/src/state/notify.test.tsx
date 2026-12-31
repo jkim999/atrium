@@ -6,7 +6,7 @@ import {
 import { resetSessionsForTests, useSessions } from './sessions';
 
 const entry = (over: Partial<SessionEntry> = {}): SessionEntry => ({
-  id: 'a', title: 'Upload worker', cwd: '/w', project: 'w', createdAt: 0, updatedAt: 0, origin: 'terminal',
+  id: 'a', title: 'Upload worker', cwd: '/w', project: 'w', createdAt: 0, updatedAt: 0, sortAt: 0, origin: 'terminal',
   live: 'external', attention: 'working', standing: 'Wants to run `npm test`', standingSource: 'activity',
   stationCount: 2, unseenStations: 0, tail: [], pinned: false, archived: false, ...over,
 });

@@ -13,6 +13,7 @@ import { CanvasStore } from './canvas/store';
 import { canvasTools } from './canvas/tools';
 import { loadConfig, type Config } from './config';
 import { DEFAULT_WEB_ROOT, createApp, createSockets } from './http/app';
+import { alreadyRunning, openInBrowser, shouldOpen } from './launch';
 import { ensureToken } from './http/auth';
 import type { AppDeps } from './http/deps';
 import { connectBuilds } from './http/routes-builds';
@@ -236,20 +237,30 @@ function isEntryModule(): boolean {
 async function run(): Promise<void> {
   const config = loadConfig();
   let running: RunningServer;
+  const open = shouldOpen(process.env, process.stdout);
   try {
     running = await startServer(config, { backgroundSummaries: true });
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE') {
-      console.error(`Port ${config.port} is in use. Set ATRIUM_PORT.`);
-    } else {
+    if ((err as NodeJS.ErrnoException).code !== 'EADDRINUSE') {
       console.error('atrium: failed to start', err);
+      process.exit(1);
     }
+    // The port is taken. By an Atrium on this same home? Then that is the one to use.
+    const token = await ensureToken(config.atriumHome);
+    if (await alreadyRunning(config.port, token)) {
+      const launchUrl = `http://${LOOPBACK}:${config.port}/?t=${token}`;
+      console.log(`Atrium is already running: ${launchUrl}`);
+      if (open) openInBrowser(launchUrl);
+      process.exit(0);
+    }
+    console.error(`Port ${config.port} is in use by something else. Set ATRIUM_PORT to another port.`);
     process.exit(1);
   }
   if (!existsSync(join(DEFAULT_WEB_ROOT, 'index.html'))) {
     console.error('Web app not built (dist/web/index.html missing). Run: npm run build');
   }
   console.log(`Atrium: ${running.launchUrl}`);
+  if (open) openInBrowser(running.launchUrl);
   const stop = (): void => {
     void running.close().then(() => process.exit(0));
   };

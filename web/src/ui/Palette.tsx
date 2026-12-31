@@ -13,7 +13,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useNotify, useNotifyStatus } from '../state/notify';
 import { usePrefs } from '../state/prefs';
 import { useSettings } from '../state/settings';
-import { groupEntries, useSessions } from '../state/sessions';
+import { groupEntries, readyIds, useSessions } from '../state/sessions';
 import { useStationIndex } from '../state/station-index';
 import { Kbd } from './Kbd';
 import { StateMark, attentionLabel } from './StateMark';
@@ -41,6 +41,7 @@ const ACTION_ICONS: Record<ActionId, LucideIcon> = {
   'auto-summary': FileText,
   builds: Milestone,
   pond: Fish,
+  'quiet-ready': Moon,
 };
 
 /** Navigation state the Network reads to open its New session panel. */
@@ -85,6 +86,8 @@ function useRun(): (hit: Hit) => void {
         return navigate('/');
       case 'pond':
         return navigate('/pond');
+      case 'quiet-ready':
+        return void sessions.moveToQuiet(readyIds(sessions.entries, sessions.filters));
       case 'batch-runs':
         return void sessions.setFilters({ programmatic: !sessions.filters.programmatic });
       case 'theme-light':
@@ -195,6 +198,7 @@ function useHits(query: string): Hit[] {
   const session = useSessionActions((state) => state.actions);
   const autoSummary = useSettings((state) => state.autoSummary);
   const builds = useSettings((state) => state.builds);
+  const ready = useSessions((state) => readyIds(state.entries, state.filters).length);
   // Asked for each time the palette opens: the setting can also be changed in the state file.
   useEffect(() => void useSettings.getState().load(), []);
 
@@ -206,8 +210,8 @@ function useHits(query: string): Hit[] {
   }, [query, ordered]);
 
   return useMemo(
-    () => [...sessionHits(query, ordered, known), ...actionHits(query, { theme, look, batchRuns, onNetwork, notify, session, autoSummary, builds })],
-    [query, ordered, known, theme, look, batchRuns, onNetwork, notify, session, autoSummary, builds],
+    () => [...sessionHits(query, ordered, known), ...actionHits(query, { theme, look, batchRuns, onNetwork, notify, session, autoSummary, builds, ready })],
+    [query, ordered, known, theme, look, batchRuns, onNetwork, notify, session, autoSummary, builds, ready],
   );
 }
 

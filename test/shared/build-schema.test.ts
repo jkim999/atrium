@@ -38,7 +38,7 @@ describe('build schemas', () => {
 
   it('keeps an entry without a build valid', () => {
     const entry = {
-      id: 'x', title: 't', cwd: '/r', project: 'r', createdAt: 1, updatedAt: 1, origin: 'atrium', live: 'none', attention: 'quiet',
+      id: 'x', title: 't', cwd: '/r', project: 'r', createdAt: 1, updatedAt: 1, sortAt: 1, origin: 'atrium', live: 'none', attention: 'quiet',
       standing: '', standingSource: 'review', stationCount: 0, unseenStations: 0, tail: [], pinned: false, archived: false,
     };
     expect(SessionEntrySchema.parse(entry).build).toBeUndefined();

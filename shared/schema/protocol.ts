@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { BriefSchema, SummarySchema } from './brief';
 import { BuildViewSchema } from './build';
-import { SessionEntrySchema } from './session';
+import { PlaceSchema, SessionEntrySchema } from './session';
 import { TimelineItemSchema } from './timeline';
 import { CanvasActionSchema, PositionsSchema, VisualSchema } from './visual';
 
@@ -112,6 +112,10 @@ export const PatchSessionBodySchema = z.object({
   title: z.string().min(1).max(200).optional(),
   pinned: z.boolean().optional(),
   archived: z.boolean().optional(),
+  /** Move it to this group, until the owner next speaks to it or more work lands in it. */
+  place: PlaceSchema.optional(),
+  /** Move it within its group (see `sortAt` on the entry), until the owner next speaks to it. */
+  sortAt: z.number().optional(),
 });
 export type PatchSessionBody = z.infer<typeof PatchSessionBodySchema>;
 

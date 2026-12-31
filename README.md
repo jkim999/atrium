@@ -28,8 +28,13 @@ npm install
 npm start          # builds the web app, then serves it on http://127.0.0.1:4317
 ```
 
-The server prints a launch link (`http://127.0.0.1:4317/?t=<token>`); open it. The token
-moves into session storage and leaves the address bar.
+The server prints a launch link (`http://127.0.0.1:4317/?t=<token>`) and, when you started it
+by hand in a terminal, opens it in your browser (`ATRIUM_OPEN=0` stops that). The token moves
+into session storage and leaves the address bar. Starting it a second time while it is running
+prints the same link, opens it and exits; nothing is started twice.
+
+To start it from any directory, run `npm link` once in this repository; after that the command
+is `atrium`.
 
 ```sh
 npm run demo       # a synthetic Claude home on the fake driver; no model is called
@@ -49,6 +54,28 @@ Other scripts: `npm run dev` (server with reload plus Vite on 5173), `npm run ty
 
 `start`, `dev` and `demo` run Node with `--max-semi-space-size=2` (through `NODE_OPTIONS`),
 which roughly halves the server's resident memory with hundreds of sessions indexed.
+
+## Where a session sits
+
+**Quiet is a place you put a session.** Reading a session, closing its terminal or leaving it
+alone does not move it there. When a turn ends, its session goes to **Ready for you**, or to
+**Needs you** if Claude ended on a question, and stays there until you speak to it again or
+move it: the moon button on its row, "Move all to Quiet" on the group (also in the `⌘K`
+palette), or the menu. A session you put away comes back when you speak to it or when more work
+lands in it (a background task reporting back). Sessions that had ended before Atrium kept this
+list start out in Quiet, and batch runs stay there.
+
+**Rows keep their order.** Within a group they go by when you last spoke to each session, never
+by what Claude is doing. A row moves only when its state changes, you speak to it, or you move it.
+
+**Right-click a session** on the Network or the rail (or use `…` on its row) to rename it, move
+it to another group, move it up, down or to the top, pin, archive, mark unseen, or copy its
+resume command. A working session stays under Working until its turn ends. Shift and right-click
+opens the browser's own menu.
+
+Turns that finished since you last looked are in amber, with a count. Three seconds on screen
+marks them seen; "Mark unseen" brings the last one back. Nothing that finished before Atrium
+first ran on this machine counts as unseen.
 
 ## Finding your way
 
@@ -87,8 +114,25 @@ feed them, double-click to startle them. `Esc` goes back. It makes no model call
 drawing while the tab is hidden or reduced motion is on.
 
 A new session takes a directory, a first message, a permission mode and a model. The
-model list is Claude Code's own aliases (`opus`, `sonnet`, `haiku`); "Claude Code default"
-sends none and the session uses whatever Claude Code is set to.
+directory field suggests where your own sessions have worked, most recent first (batch-run
+directories come after them). The model list is Claude Code's own aliases (`opus`, `sonnet`,
+`haiku`); "Claude Code default" sends none and the session uses whatever Claude Code is set to.
+
+## How a session is read
+
+- **Its project** is the directory it worked in most (subfolders count towards the folder they
+  are in), not the directory its shell stood in last. A session started in your home directory
+  that worked in `~/Desktop/app` is listed under `app`, and "Continue here" starts there.
+- **A `!command`** typed at Claude Code's prompt is one turn, shown as `! command` with what it
+  printed under it. The value of anything that names itself a credential (`…_KEY=`, `--token …`,
+  `Authorization: Bearer …`, `curl -u user:…`) is left out of the command's text. This is best
+  effort on common shapes; what the command printed is shown as printed, and the transcript
+  itself is not changed.
+- **Pasted text** is shown without the `<pasted_content>` wrapper Claude Code puts round it.
+- **A transcript over 64 MB** is read in two parts: the last 8 MB as any other, and everything
+  before it as a skeleton kept in memory (prompts and replies whole; tool output, images and
+  long tool inputs dropped). Every turn is counted and the goal is the real first prompt; the
+  early turns show their tool calls without output.
 
 A session that was left waiting on a question (in a terminal that has since closed, say)
 shows the question at the top of its Brief with its options as buttons. Choosing one
@@ -98,10 +142,11 @@ continues the session in Atrium and sends `Answer to "<question>": <option>` as 
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ATRIUM_PORT` | `4317` | Port on 127.0.0.1. If it is taken the server exits with a message. |
+| `ATRIUM_PORT` | `4317` | Port on 127.0.0.1. If it is taken by an Atrium on the same `ATRIUM_HOME`, that one's link is printed; by anything else, the server exits with a message. |
 | `ATRIUM_CLAUDE_HOME` | `~/.claude` | The Claude Code home whose transcripts and live registry are read. |
 | `ATRIUM_HOME` | `~/.atrium` | Atrium's own state: token, seen marks, pins, summaries, canvas visuals. |
 | `ATRIUM_DRIVER` | `sdk` | `sdk` runs sessions through the Claude Agent SDK; `fake` uses a scripted stand-in that calls no model. |
+| `ATRIUM_OPEN` | unset | Unset: the browser opens when Atrium is started in a terminal (not in dev, not in CI). `0` never opens it, `1` always does. |
 
 Tests and the demo always point both homes at temp directories.
 
@@ -152,6 +197,7 @@ choice is kept in this browser.
 
 - The server binds `127.0.0.1` only and rejects requests whose `Host` or `Origin` is not that loopback address and port (DNS rebinding).
 - A random 32-byte token in `ATRIUM_HOME/token` (mode 0600) is required on every `/api` call (`Authorization: Bearer`) and as the first WebSocket message; it is compared in constant time.
+- One route besides the static files needs no token: `GET /atrium/proof?nonce=<32 hex>` answers with the HMAC-SHA256 of the nonce under the token. A second `npm start` uses it to recognise the Atrium already serving this home without sending the token to whatever holds the port. It is behind the same `Host`/`Origin` check and reveals nothing about the token.
 - Every request body, transcript line, stored visual and tool input is validated with zod; session ids must be UUIDs before they touch a path, and a new session's directory must exist.
 - The page is served with `script-src 'self'` and no inline script; transcript and visual text is rendered as text or sanitised markdown, never as HTML.
 - Atrium adds no permissions of its own except auto-allowing its canvas tools; every other tool call goes through your Claude Code permission rules, the session's permission mode and your answers. Sessions run in auto mode unless you pick another when starting one: Claude Code's classifier approves or denies each call and asks you only when it cannot decide. Continued and forked sessions always use auto.
@@ -161,11 +207,11 @@ choice is kept in this browser.
 Everything below was verified on the **fake driver** only (`server/run/fake-driver.ts`),
 which writes transcripts in the same shapes as the CLI and emits the same driver events.
 
-- Unit and integration: `npm run typecheck && npm test` — 1246 tests (server: HTTP and
+- Unit and integration: `npm run typecheck && npm test` — 1320 tests (server: HTTP and
   WebSocket against temp homes, runner hub, permissions, canvas store/tools/feedback,
   summaries, index; web: components and stores against stubs).
 - Line coverage of `shared/` and `server/` (excluding `server/run/sdk-driver.ts` and
-  `server/main.ts`): 97% lines, 84% branches.
+  `server/main.ts`): 97% lines, 86% branches.
 - End to end (`npm run e2e`, Playwright, Chromium, reduced motion), passing three times in a
   row with `--repeat-each=3`:
   - the Network groups sessions with needs-you first and puts the count in the tab title; `j` and `Enter` open a session;
@@ -181,7 +227,9 @@ which writes transcripts in the same shapes as the CLI and emits the same driver
   - the first prompt of a new session draws a visual, and the Canvas shows it without a click;
   - a visual drawn while the owner was elsewhere is badged on the Canvas tab and listed under "since you left", and its link opens it;
   - a fork starts with its first message, keeps the canvas, and leaves the original alone;
-  - a question a session was left waiting on is answered from the Brief: the session continues and the answer is sent.
+  - a question a session was left waiting on is answered from the Brief: the session continues and the answer is sent;
+  - a terminal session that finishes a turn while Atrium is running shows under Ready for you with "Finished — …", stays there once read, and "Move to Quiet" puts it away;
+  - right-clicking a session renames it and moves it between groups, and it stays there across a reload.
 
 The real Claude Agent SDK path (`server/run/sdk-driver.ts`) has **not** been run against a
 model in the integration task. The coordinator's separate live runs on 2026-11-10 (model

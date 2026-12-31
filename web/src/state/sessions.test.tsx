@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, setApiForTests } from '../api/client';
 import { makeEntry } from '../test-fixtures';
-import { groupEntries, resetSessionsForTests, useSessions } from './sessions';
+import { groupEntries, resetSessionsForTests, sortAtFor, useSessions } from './sessions';
 
 const store = () => useSessions.getState();
 
@@ -24,10 +24,45 @@ describe('sessions store', () => {
     expect(groups[0]!.entries).toHaveLength(2);
   });
 
-  it('orders a group pinned first, then most recently updated', () => {
-    const old = makeEntry({ attention: 'ready', updatedAt: 10 });
-    const recent = makeEntry({ attention: 'ready', updatedAt: 30 });
-    const pinned = makeEntry({ attention: 'ready', updatedAt: 5, pinned: true });
+  it('moveToQuiet moves each session given, adopts the replies and carries on past a failure', async () => {
+    const [a, b, untouched] = [makeEntry({ attention: 'ready' }), makeEntry({ attention: 'ready' }), makeEntry({ attention: 'ready' })];
+    store().apply({ type: 'sessions.changed', entries: [a, b, untouched], removed: [] });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const patch = vi.fn(async (path: string) => {
+      if (path.includes(a.id)) throw new ApiError({ code: 'not_found', message: 'gone', status: 404 });
+      return { ...b, attention: 'quiet' };
+    });
+    restore = setApiForTests({ patch: patch as never });
+    await store().moveToQuiet([a.id, b.id]);
+    expect(patch.mock.calls).toEqual([[`/sessions/${a.id}`, { place: 'quiet' }], [`/sessions/${b.id}`, { place: 'quiet' }]]);
+    expect([a, b, untouched].map((e) => store().entries[e.id]?.attention)).toEqual(['ready', 'quiet', 'ready']);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('sortAtFor moves a row one place or to the top, among rows pinned alike', () => {
+    const [p, a, b, c] = [
+      makeEntry({ attention: 'ready', pinned: true, sortAt: 5 }), makeEntry({ attention: 'ready', sortAt: 30 }),
+      makeEntry({ attention: 'ready', sortAt: 20 }), makeEntry({ attention: 'ready', sortAt: 10 }),
+    ];
+    const entries = Object.fromEntries([p, a, b, c].map((e) => [e.id, e]));
+    const groups = groupEntries(entries, store().filters);
+    const after = (id: string, step: 'up' | 'down' | 'top') => {
+      const sortAt = sortAtFor(groups, id, step);
+      return sortAt === null ? null : groupEntries({ ...entries, [id]: { ...entries[id]!, sortAt } }, store().filters)[0]!.entries.map((e) => e.id);
+    };
+    expect(after(c.id, 'up')).toEqual([p.id, a.id, c.id, b.id]);
+    expect(after(b.id, 'up')).toEqual([p.id, b.id, a.id, c.id]);
+    expect(after(a.id, 'down')).toEqual([p.id, b.id, a.id, c.id]);
+    expect(after(b.id, 'down')).toEqual([p.id, a.id, c.id, b.id]);
+    expect(after(c.id, 'top')).toEqual([p.id, c.id, a.id, b.id]);
+    expect([after(a.id, 'up'), after(a.id, 'top'), after(c.id, 'down'), after(p.id, 'up'), after(p.id, 'down')]).toEqual([null, null, null, null, null]);
+  });
+
+  it('orders a group pinned first, then by when the owner last spoke to each, whatever has been active since', () => {
+    const old = makeEntry({ attention: 'ready', sortAt: 10, updatedAt: 99 });
+    const recent = makeEntry({ attention: 'ready', sortAt: 30 });
+    const pinned = makeEntry({ attention: 'ready', sortAt: 5, pinned: true });
     const groups = groupEntries({ [old.id]: old, [recent.id]: recent, [pinned.id]: pinned }, store().filters);
     expect(groups[0]!.entries.map((e) => e.id)).toEqual([pinned.id, recent.id, old.id]);
   });

@@ -2,7 +2,7 @@
  * Attention and the standing sentence (spec §6.2). `ATTENTION_RULES` is the spec's
  * table, row for row and in order; the first row whose `when` holds wins.
  */
-import type { Attention, Brief, ReviewerId, Station, StandingSource } from '../../shared/schema';
+import type { Attention, Brief, Place, ReviewerId, Station, StandingSource } from '../../shared/schema';
 import { collapseWhitespace, truncateWords } from '../../shared/text';
 import { displayText } from './ansi';
 import { EXCERPT_JOIN } from './digest';
@@ -20,6 +20,10 @@ export type AttentionInput = {
   failed?: string | null;
   /** Findings of a finished review that wait on the owner, when this is the session they go to. */
   review?: ReviewNeed | null;
+  /** On the owner's list: it does not go to Quiet by being read, finished or left alone. */
+  kept?: boolean;
+  /** The group the owner moved it to, while that holds. */
+  place?: Place;
 };
 
 /** A finished review's untriaged findings, counted by weight. */
@@ -61,6 +65,8 @@ const stripEmphasis = (s: string): string =>
 
 const isBusy = (c: Ctx): boolean => c.live !== 'none' && c.busy;
 const lastUnseen = (c: Ctx): boolean => c.last !== undefined && !c.last.seen;
+/** The owner still has it on their list, or has not looked at how it ended. */
+const stays = (c: Ctx): boolean => c.kept === true || lastUnseen(c);
 const lastLabel = (c: Ctx): string => c.last?.label || c.brief.goal || 'No prompts yet';
 
 const SENTENCE_MIN = 20;
@@ -110,11 +116,15 @@ export function inferredQuestion(c: Pick<Ctx, 'last'>): string | null {
   return sentence === '' ? null : sentence;
 }
 
-/** Live in a terminal, not reported busy, and a trailing tool call unanswered for over 30 s. */
-function pendingToolHint(c: Ctx): boolean {
-  if (c.live !== 'external' || c.busy || c.lastToolPendingSince === undefined || c.lastToolName === ASK_TOOL) return false;
-  return c.now - c.lastToolPendingSince > PERMISSION_HINT_MS;
+/**
+ * Live in a terminal, not reported busy, and a trailing tool call unanswered. The turn is not over,
+ * so it stays Working from the first moment; after 30 s it is likely a permission prompt.
+ */
+function midTool(c: Ctx): boolean {
+  return c.live === 'external' && !c.busy && c.lastToolPendingSince !== undefined && c.lastToolName !== ASK_TOOL;
 }
+
+const maybePermission = (c: Ctx): boolean => c.now - (c.lastToolPendingSince ?? c.now) > PERMISSION_HINT_MS;
 
 /**
  * What a summary says the session is waiting on the owner for. It counts only while the summary
@@ -204,9 +214,9 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
     standing: (c) => ({ standing: `Asked: ${c.brief.pending?.text ?? ''}`, standingSource: 'question' }),
   },
   {
-    attention: 'working', row: 'Live terminal session, not busy, trailing tool call unanswered for over 30 s (hint)',
-    when: pendingToolHint,
-    standing: hintStanding,
+    attention: 'working', row: 'Live terminal session, not busy, trailing tool call unanswered (after 30 s, with a permission hint)',
+    when: midTool,
+    standing: (c) => (maybePermission(c) ? hintStanding(c) : { standing: `Working — ${workingOn(c)}`, standingSource: 'activity' }),
   },
   {
     attention: 'needs_you', row: 'Not busy, and a summary covering the last turn says the session waits on the owner',
@@ -216,13 +226,13 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
     }),
   },
   {
-    attention: 'needs_you', row: 'Not busy, last station unseen, last assistant text ends in a question',
-    when: (c) => !isBusy(c) && lastUnseen(c) && inferredQuestion(c) !== null,
+    attention: 'needs_you', row: 'Not busy, on the list or last station unseen, last assistant text ends in a question',
+    when: (c) => !isBusy(c) && stays(c) && inferredQuestion(c) !== null,
     standing: (c) => ({ standing: `Asked: ${inferredQuestion(c) ?? ''}`, standingSource: 'inferred' }),
   },
   {
-    attention: 'ready', row: 'Not busy, last station unseen',
-    when: (c) => !isBusy(c) && lastUnseen(c),
+    attention: 'ready', row: 'Not busy, on the list or last station unseen',
+    when: (c) => !isBusy(c) && stays(c),
     standing: (c) => restingStanding(c, (s) => s.headline, (x) => `Finished — ${lastSaid(x)}`),
   },
   {
@@ -255,6 +265,15 @@ export function withReview(base: AttentionResult, need: ReviewNeed | null | unde
   return { attention: 'needs_you', standing: cleanSentence(reviewSentence(need) + also), standingSource: 'review' };
 }
 
+/**
+ * The group the owner chose, over the derived one. Its sentence stays: that is still what happened.
+ * It cannot hide a turn that is running or a request Claude is stopped on right now.
+ */
+function withPlace(base: AttentionResult, c: Ctx): AttentionResult {
+  const blocked = c.live === 'atrium' && c.brief.pending !== null;
+  return c.place === undefined || isBusy(c) || midTool(c) || blocked ? base : { ...base, attention: c.place };
+}
+
 export function deriveAttention(input: AttentionInput): AttentionResult {
   const ctx: Ctx = { ...input, last: input.brief.stations.at(-1) };
   const rule = ATTENTION_RULES.find((r) => r.when(ctx)) ?? (ATTENTION_RULES.at(-1) as AttentionRule);
@@ -265,5 +284,5 @@ export function deriveAttention(input: AttentionInput): AttentionResult {
     standingSource,
     ...(standingAt !== undefined && { standingAt }),
   };
-  return withReview(base, input.review);
+  return withPlace(withReview(base, input.review), ctx);
 }

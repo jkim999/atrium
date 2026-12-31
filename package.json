@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "atrium": "bin/atrium.mjs"
+  },
   "scripts": {
     "dev": "concurrently -n server,web -c blue,green \"ATRIUM_DEV=1 NODE_OPTIONS=--max-semi-space-size=2 tsx watch server/main.ts\" \"vite\"",
     "build": "vite build",

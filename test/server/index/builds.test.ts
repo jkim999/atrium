@@ -81,7 +81,6 @@ describe('builds in the session index', () => {
 
   it('raises the implementing session, and only it, while findings wait', async () => {
     const id = await tracked();
-    const before = entry(ID_A)?.attention;
     const r = await builds.saveReview(review({ buildId: id, findings: [finding('f1', { severity: 'blocker' }), finding('f2')] }));
     await until(() => entry(ID_A)?.attention === 'needs_you');
     expect(entry(ID_A)).toMatchObject({ standing: 'Codex review: 1 blocker, 1 major to triage', standingSource: 'review' });
@@ -90,7 +89,7 @@ describe('builds in the session index', () => {
     expect(entry(ID_B)?.build?.openFindings).toBe(2);
     await builds.patchFindings(id, r.id, ['f1'], { state: 'sent' });
     await builds.patchFindings(id, r.id, ['f2'], { state: 'dismissed' });
-    await until(() => entry(ID_A)?.attention === before);
+    await until(() => entry(ID_A)?.attention === 'ready');
     expect(entry(ID_A)?.build).toMatchObject({ openFindings: 0, active: null });
   });
 

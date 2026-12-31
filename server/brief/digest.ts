@@ -24,6 +24,15 @@ export type BriefInput = {
   entries?: RawEntry[];
   /** Files edited by subagents, keyed by the Agent call that started each one. */
   agentEdits?: AgentEdits;
+  /** When the stored seen mark was made. */
+  seenAt?: number | null;
+  /**
+   * When Atrium began keeping watch. Given for sessions the owner runs in a terminal: a last
+   * turn that finished after it, and after any mark on it, has not been looked at here.
+   */
+  newsSince?: number;
+  /** The owner asked for the session to read as unseen. */
+  markedUnseen?: boolean;
 };
 
 export const LABEL_MAX = 60;
@@ -207,12 +216,53 @@ function markIndex(seenUuid: string | null, cuts: StationCut[], entries: RawEntr
   return -1;
 }
 
-/** Effective seen index: the mark, or for non-Atrium sessions the later of it and the last typed station. */
-function seenIndex(input: BriefInput, cuts: StationCut[]): number {
+/**
+ * When the turn's own work last moved: its newest reply or tool result. A recap, a notice or a
+ * compaction written into the turn later is not work.
+ */
+export function workedAt(cut: StationCut): number | null {
+  const times = cut.entries
+    .filter((e) => e.type === 'assistant' || toolResultsOf(e).length > 0)
+    .map(atOf)
+    .filter((t): t is number => t !== null);
+  return times.length === 0 ? null : Math.max(...times);
+}
+
+/** Outcomes that are an end the owner may have missed. An interrupt is theirs; a running turn is not over. */
+const ENDED: ReadonlySet<Outcome> = new Set<Outcome>(['done', 'error']);
+
+/**
+ * Did the last turn finish after the owner last looked? Typing a prompt proves they saw what came
+ * before it, not the reply to it: that reply is news until a mark on the turn is made after its
+ * work ended. For a terminal session nothing before Atrium kept watch counts as news.
+ */
+function endedUnlooked(input: BriefInput, last: StationCut, markOnLast: boolean): boolean {
+  const worked = workedAt(last);
+  if (worked === null) return false;
+  const looked = markOnLast ? (input.seenAt ?? null) : null;
+  if (input.originAtrium) return looked !== null && worked > looked;
+  if (input.markedUnseen === true) return true;
+  if (input.newsSince === undefined) return false;
+  return worked > Math.max(input.newsSince, looked ?? 0);
+}
+
+type SeenThrough = { mark: number; implicit: number };
+
+/** The stored mark's station, and for non-Atrium sessions the later of it and the last typed station. */
+function seenThrough(input: BriefInput, cuts: StationCut[]): SeenThrough {
   const mark = markIndex(input.seenUuid, cuts, input.entries);
-  if (input.originAtrium) return mark;
+  if (input.originAtrium) return { mark, implicit: mark };
   const lastTyped = cuts.reduce((acc, c, i) => (c.kind === 'canvas' ? acc : i), -1);
-  return Math.max(mark, lastTyped);
+  return { mark, implicit: Math.max(mark, lastTyped) };
+}
+
+/** Effective seen index (spec §6.1, amended): the last station steps back out when it ended unlooked. */
+function seenIndex(input: BriefInput, cuts: StationCut[], lastOutcome: Outcome | undefined): number {
+  const { mark, implicit } = seenThrough(input, cuts);
+  const lastIdx = cuts.length - 1;
+  const last = cuts[lastIdx];
+  if (last === undefined || implicit < lastIdx || lastOutcome === undefined || !ENDED.has(lastOutcome)) return implicit;
+  return endedUnlooked(input, last, mark === lastIdx) ? lastIdx - 1 : implicit;
 }
 
 function deltaOf(stations: Station[], from: number): Brief['delta'] {
@@ -231,8 +281,9 @@ export function buildBrief(input: BriefInput): Brief {
   const ctx = (i: number): OutcomeCtx => ({
     isLast: i === cuts.length - 1, live: input.live, pending: input.pending, asking, cutOff,
   });
-  const seen = seenIndex(input, cuts);
-  const stations = cuts.map((cut, i) => ({ ...toStation(cut, i, ctx(i), input.summary, input.agentEdits), seen: i <= seen }));
+  const unmarked = cuts.map((cut, i) => toStation(cut, i, ctx(i), input.summary, input.agentEdits));
+  const seen = seenIndex(input, cuts, unmarked.at(-1)?.outcome);
+  const stations = unmarked.map((station, i) => ({ ...station, seen: i <= seen }));
   const goalCut = cuts.find((c) => c.kind !== 'command') ?? cuts[0];
   return {
     sessionId: input.sessionId,

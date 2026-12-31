@@ -110,12 +110,31 @@ function useReturnFocus(current: string | null): void {
 
 type GroupsProps = { groups: SessionGroup[]; current: string | null; onActive: (id: string) => void };
 
+/** Clears the group in one go: nothing leaves Ready for you by itself. */
+function QuietGroup({ group }: { group: SessionGroup }) {
+  const [moving, setMoving] = useState(false);
+  const move = () => {
+    setMoving(true);
+    void useSessions.getState().moveToQuiet(group.entries.map((entry) => entry.id)).finally(() => setMoving(false));
+  };
+  return (
+    <Button variant="quiet" size="sm" loading={moving} onClick={move}>
+      {group.entries.length === 1 ? 'Move to Quiet' : 'Move all to Quiet'}
+    </Button>
+  );
+}
+
 function Groups({ groups, current, onActive }: GroupsProps) {
   return (
     <>
       {groups.map((group) => (
         <section key={group.attention} className="network__group" aria-labelledby={`group-${group.attention}`}>
-          <GroupHeading id={`group-${group.attention}`} attention={group.attention} count={group.entries.length} />
+          <GroupHeading
+            id={`group-${group.attention}`}
+            attention={group.attention}
+            count={group.entries.length}
+            {...(group.attention === 'ready' && { action: <QuietGroup group={group} /> })}
+          />
           <ul className="network__rows">
             {group.entries.map((entry) => (
               <SessionRow key={entry.id} entry={entry} active={entry.id === current} onActive={onActive} />

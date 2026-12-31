@@ -110,9 +110,9 @@ function hatch(source: Source, w: number, h: number): Koi {
 const ORDER: readonly Attention[] = ['needs_you', 'failed', 'working', 'ready', 'quiet'];
 
 /** The sessions the pond shows: those that matter most first, at most `MAX_KOI`. */
-export function choose<T extends Source & { updatedAt: number }>(entries: readonly T[]): T[] {
+export function choose<T extends Source & { sortAt: number }>(entries: readonly T[]): T[] {
   return [...entries]
-    .sort((a, b) => ORDER.indexOf(a.attention) - ORDER.indexOf(b.attention) || b.updatedAt - a.updatedAt)
+    .sort((a, b) => ORDER.indexOf(a.attention) - ORDER.indexOf(b.attention) || b.sortAt - a.sortAt)
     .slice(0, MAX_KOI);
 }
 

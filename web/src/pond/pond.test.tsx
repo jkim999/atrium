@@ -45,7 +45,7 @@ describe('the pond simulation', () => {
   });
 
   it('shows the sessions that matter most, and no more than it can hold', () => {
-    const many = Array.from({ length: 40 }, (_, i) => ({ ...source(`s${i}`, { attention: i === 39 ? 'needs_you' : 'quiet' }), updatedAt: i }));
+    const many = Array.from({ length: 40 }, (_, i) => ({ ...source(`s${i}`, { attention: i === 39 ? 'needs_you' : 'quiet' }), sortAt: i }));
     const chosen = choose(many);
     expect(chosen).toHaveLength(MAX_KOI);
     expect(chosen[0]?.id).toBe('s39');

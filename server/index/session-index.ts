@@ -189,7 +189,7 @@ export class SessionIndex extends EventEmitter {
     return [...this.slots.values()]
       .flatMap((s) => (s.entry === null ? [] : [s.entry]))
       .filter((e) => (opts.programmatic || e.origin !== 'programmatic') && (opts.archived || !e.archived))
-      .sort((a, b) => rank(a) - rank(b) || b.updatedAt - a.updatedAt);
+      .sort((a, b) => rank(a) - rank(b) || b.sortAt - a.sortAt || a.id.localeCompare(b.id));
   }
 
   get(id: string): SessionEntry | null {
@@ -264,9 +264,16 @@ export class SessionIndex extends EventEmitter {
     if (slot?.brief) this.slots.set(id, { ...slot, brief: null });
   }
 
+  /**
+   * Directories to offer for a new session: where the owner's own sessions worked, newest first,
+   * then those of batch runs. Batch runs are many and recent, and would otherwise fill the list
+   * with scratch directories nobody starts a session in.
+   */
   recentDirs(): string[] {
-    const entries = this.list({ programmatic: true, archived: true }).sort((a, b) => b.updatedAt - a.updatedAt);
-    return [...new Set(entries.map((e) => e.cwd))].slice(0, RECENT_DIRS_MAX);
+    const newestFirst = this.list({ programmatic: true, archived: true }).sort((a, b) => b.updatedAt - a.updatedAt);
+    const own = newestFirst.filter((e) => e.origin !== 'programmatic');
+    const batch = newestFirst.filter((e) => e.origin === 'programmatic');
+    return [...new Set([...own, ...batch].map((e) => e.cwd))].slice(0, RECENT_DIRS_MAX);
   }
 
   watchBrief(id: string): void {
@@ -495,6 +502,12 @@ export class SessionIndex extends EventEmitter {
       entries: read.entries,
       unreadable: read.unreadable,
       seenUuid: this.state.seenOf(file.id)?.stationUuid ?? null,
+      seenAt: this.state.seenOf(file.id)?.at ?? null,
+      watchingSince: this.state.watchingSince,
+      markedUnseen: this.state.isMarkedUnseen(file.id),
+      keepingSince: this.state.keepingSince,
+      kept: this.state.isKept(file.id),
+      placement: this.state.placementOf(file.id),
       originAtrium: this.state.isAtriumSession(file.id),
       live,
       pending: live.live === 'atrium' ? this.hub.pending(file.id) : null,
@@ -509,7 +522,15 @@ export class SessionIndex extends EventEmitter {
     });
     const held = this.retained.get(file.id);
     if (held !== undefined) this.retained.set(file.id, { ...held, entries: read.entries.length });
-    if (built === null) return this.drop(file.id, slot);
+    if (built === null) {
+      if (slot.entry === null) return this.drop(file.id, slot);
+      // A listed session whose file is still there but reads as empty (caught mid-rewrite) stays as it was.
+      this.slots.set(file.id, { ...slot, sig: { size: st.size, mtimeMs: st.mtimeMs, inputs: this.inputsKey(file.id, slot.tool, live) } });
+      return slot.entry;
+    }
+    if (built.entry.attention !== 'quiet' && built.entry.origin !== 'programmatic' && !this.state.isKept(file.id)) {
+      void this.state.keep(file.id).catch((err: unknown) => console.warn(`[atrium] could not keep ${file.id} on the list:`, err));
+    }
     if (build !== null) {
       void this.builds?.observe(file.id, built.brief).catch((err: unknown) => console.warn(`[atrium] build evidence for ${file.id}:`, err));
     }

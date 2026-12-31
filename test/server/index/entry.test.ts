@@ -80,3 +80,54 @@ describe('a transcript with nothing to return to', () => {
     expect(buildSession(input(transcript().command('/review', '', '').say('Reviewed.')))).not.toBeNull();
   });
 });
+
+describe('where a session is kept', () => {
+  const asked = () => transcript().human('one').say('First.').human('two').say('Shall I go on?');
+  const terminal = { originAtrium: false };
+  const lastOf = (b: TranscriptBuilder) => build(b).brief.stations.at(-1)!;
+
+  it('goes by when the owner last spoke, not by what Claude did since', () => {
+    const b = asked();
+    expect(build(b).entry.sortAt).toBe(lastOf(b).at);
+    expect(build(b).entry.updatedAt).toBeGreaterThan(lastOf(b).at);
+  });
+
+  it('is Quiet only from before Atrium kept the list; after that, live or not, it stays', () => {
+    const b = transcript().human('one').say('Done.');
+    const end = lastOf(b).endedAt!;
+    expect(build(b, { ...terminal, keepingSince: end }).entry.attention).toBe('quiet');
+    expect(build(b, { ...terminal, keepingSince: end - 1 }).entry.attention).toBe('ready');
+    expect(build(b, { ...terminal, keepingSince: end, kept: true }).entry.attention).toBe('ready');
+    expect(build(b, { ...terminal, keepingSince: end, live: { live: 'external', busy: false } }).entry.attention).toBe('ready');
+  });
+
+  it('a question still needs the owner after they have looked at it', () => {
+    const b = asked();
+    const { entry } = build(b, { ...terminal, kept: true, seenUuid: lastOf(b).uuid, seenAt: NOW });
+    expect(entry).toMatchObject({ attention: 'needs_you', unseenStations: 0 });
+  });
+
+  it('stays where the owner put it until they speak to it again or more work lands', () => {
+    const b = asked();
+    const { uuid, endedAt } = lastOf(b);
+    const placement = { stationUuid: uuid, group: { place: 'quiet' as const, at: endedAt! }, sortAt: 7 };
+    const over = { ...terminal, kept: true, placement };
+    expect(build(b, over).entry).toMatchObject({ attention: 'quiet', sortAt: 7, standing: 'Asked: Shall I go on?' });
+    expect(build(b, { ...over, live: { live: 'external', busy: true } }).entry.attention).toBe('working');
+    // More work on the same turn: the group is let go, the place in the list is not.
+    expect(build(b, { ...over, placement: { ...placement, group: { place: 'quiet', at: endedAt! - 1 } } }).entry)
+      .toMatchObject({ attention: 'needs_you', sortAt: 7 });
+    const spoken = asked().human('three').say('Done.');
+    expect(build(spoken, over).entry).toMatchObject({ attention: 'ready', sortAt: lastOf(spoken).at });
+  });
+
+  it('a request Claude is stopped on cannot be hidden', () => {
+    const b = asked();
+    const { uuid } = lastOf(b);
+    const { entry } = build(b, {
+      live: { live: 'atrium', busy: false }, pending: { kind: 'permission', text: 'Wants to run `ls`' } as never,
+      placement: { stationUuid: uuid, group: { place: 'quiet', at: NOW * 2 } },
+    });
+    expect(entry.attention).toBe('needs_you');
+  });
+});

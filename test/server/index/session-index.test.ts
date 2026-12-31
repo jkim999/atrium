@@ -157,12 +157,56 @@ describe('origin and state', () => {
     expect(index.get(ID_A)?.unseenStations).toBe(2);
   });
 
-  it('applies the implicit-seen rule to terminal sessions even after markSeen null', async () => {
-    transcript().human('one').say('a').write(homes.claudeHome, ID_A);
+  it('a terminal session that finished before Atrium kept watch is seen; marking it unseen brings its last turn back', async () => {
+    transcript().human('one').say('a').human('two').say('b').write(homes.claudeHome, ID_A);
     await index.start();
+    expect(index.get(ID_A)).toMatchObject({ unseenStations: 0, attention: 'quiet' });
     await state.markSeen(ID_A, null);
     await index.refresh(ID_A);
-    expect(index.get(ID_A)?.unseenStations).toBe(0);
+    expect(index.get(ID_A)).toMatchObject({ unseenStations: 1, attention: 'ready' });
+    await state.markSeen(ID_A, index.get(ID_A)?.tail.at(-1)?.uuid ?? '');
+    await index.refresh(ID_A);
+    // Looked at, but still on the list: only the owner puts it back in Quiet.
+    expect(index.get(ID_A)).toMatchObject({ unseenStations: 0, attention: 'ready' });
+  });
+
+  it('a terminal turn that finishes while Atrium is watching stays ready for the owner after they look', async () => {
+    const soon = new Date(Date.now() + 60_000).toISOString();
+    transcript({ start: soon }).human('one').say('Built the thing.').write(homes.claudeHome, ID_A);
+    await index.start();
+    expect(index.get(ID_A)).toMatchObject({ unseenStations: 1, attention: 'ready', standing: 'Finished — Built the thing.' });
+    await state.markSeen(ID_A, index.get(ID_A)?.tail.at(-1)?.uuid ?? '', Date.now() + 120_000);
+    await index.refresh(ID_A);
+    expect(index.get(ID_A)).toMatchObject({ unseenStations: 0, attention: 'ready' });
+  });
+
+  it('an idle session open in a terminal stays on the list when its terminal closes, and after a restart', async () => {
+    transcript().human('one').say('a').write(homes.claudeHome, ID_A);
+    writeRegistryEntry(homes.claudeHome, { pid: process.pid, sessionId: ID_A, status: 'idle' });
+    await index.start();
+    expect(index.get(ID_A)).toMatchObject({ live: 'external', attention: 'ready' });
+    rmSync(join(homes.claudeHome, 'sessions'), { recursive: true });
+    mkdirSync(join(homes.claudeHome, 'sessions'));
+    await until(() => index.get(ID_A)?.live === 'none');
+    expect(index.get(ID_A)?.attention).toBe('ready');
+    const later = new AtriumState(homes.atriumHome);
+    await later.load();
+    expect(later.isKept(ID_A)).toBe(true);
+  });
+
+  it('a session whose transcript briefly reads as empty stays listed', async () => {
+    const path = transcript().human('one').say('a').write(homes.claudeHome, ID_A);
+    await index.start();
+    writeFileSync(path, '');
+    await index.refresh(ID_A);
+    expect(index.get(ID_A)?.title).toBe('one');
+  });
+
+  it('a batch run that finishes while Atrium is watching is not news', async () => {
+    const soon = new Date(Date.now() + 60_000).toISOString();
+    transcript({ start: soon, entrypoint: 'sdk-cli' }).sdkPrompt('one').say('done').write(homes.claudeHome, ID_A);
+    await index.start();
+    expect(index.get(ID_A)).toMatchObject({ origin: 'programmatic', unseenStations: 0, attention: 'quiet' });
   });
 
   it('reflects pin and archive, and hides archived unless asked', async () => {
@@ -364,6 +408,28 @@ describe('detail and recentDirs', () => {
     expect(dirs).toHaveLength(20);
     expect(dirs[0]).toBe('/work/p24');
     expect(new Set(dirs).size).toBe(20);
+  });
+});
+
+describe('where a session lives', () => {
+  it('is the project it worked in, not the directory its shell stood in last', async () => {
+    const b = transcript({ cwd: '/work/alpha' }).human('one');
+    for (let i = 0; i < 6; i += 1) b.say(`step ${i}`);
+    const lines = b.lines(ID_A);
+    const moved = JSON.stringify({ ...JSON.parse(lines.at(-1) as string), uuid: '00000000-0000-4000-8000-00000000aaaa', cwd: '/elsewhere/memory' });
+    const dir = join(homes.claudeHome, 'projects', '-work-alpha');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, `${ID_A}.jsonl`), [...lines, moved].map((l) => `${l}\n`).join(''));
+    await index.start();
+    expect(index.get(ID_A)).toMatchObject({ cwd: '/work/alpha', project: 'alpha' });
+  });
+
+  it('recentDirs offers the directories of sessions the owner ran before those of batch runs', async () => {
+    transcript({ cwd: '/work/mine', start: '2026-11-01T09:00:00.000Z' }).human('t').say('ok').write(homes.claudeHome, ID_A);
+    transcript({ cwd: '/tmp/batch-1', entrypoint: 'sdk-cli', start: '2026-11-02T09:00:00.000Z' }).sdkPrompt('t').say('ok').write(homes.claudeHome, ID_B);
+    await index.start();
+    await index.whenScanned();
+    expect(index.recentDirs()).toEqual(['/work/mine', '/tmp/batch-1']);
   });
 });
 

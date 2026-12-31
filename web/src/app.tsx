@@ -10,6 +10,7 @@ import { startNotifications } from './state/notify';
 import { useSessions } from './state/sessions';
 import { Banner } from './ui/Banner';
 import { Palette } from './ui/Palette';
+import { SessionMenu } from './ui/SessionMenu';
 import { Shortcuts } from './ui/Shortcuts';
 
 /* Registered in development only; the import is dropped from production builds. */
@@ -89,6 +90,7 @@ export function Shell() {
       </main>
       <Palette />
       <Shortcuts />
+      <SessionMenu />
     </div>
   );
 }

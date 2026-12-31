@@ -63,10 +63,16 @@ function metaParts(entry: SessionEntry): string[] {
   ].filter(Boolean);
 }
 
+/** The sentence without a leading "<state> — ": the state word is already set beside it. */
+function afterState(standing: string, state: string): string {
+  const lead = `${state} — `;
+  return standing.startsWith(lead) ? standing.slice(lead.length) : standing;
+}
+
 /** The session's title block, as on a drawing: title, where it lives, how far along, and its state in a sentence. */
 export function TitleBlock({ entry, renaming, onRenaming, onRename, error, now }: TitleBlockProps) {
   const tag = SOURCE_TAG[entry.standingSource];
-  const standing = withoutRawCanvas(entry.standing);
+  const standing = afterState(withoutRawCanvas(entry.standing), attentionLabel(entry.attention));
   const age = tag === 'recap' && entry.standingAt !== undefined ? ` · ${ago(entry.standingAt, now)}` : '';
   return (
     <div className="ses-title-block">

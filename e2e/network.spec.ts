@@ -1,5 +1,8 @@
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { writeFinishedInTerminal } from '../scripts/demo-home';
 import type { Brief } from '../shared/schema';
-import { DEMO_IDS, DEMO_TITLES, expect, home, startSession, test, titleCount } from './fixtures';
+import { DEMO_IDS, DEMO_TITLES, expect, home, startSession, test, titleCount, workDir } from './fixtures';
 
 const focusedName = (page: import('@playwright/test').Page) =>
   page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
@@ -93,4 +96,56 @@ test('(j) the Network works by keyboard alone: j, k, Enter, then g h back', asyn
   await expect(page.getByRole('link', { name: DEMO_TITLES.question })).toBeVisible();
   // Back on the Network, focus is on the row that was open.
   await expect(page.getByRole('link', { name: second, exact: true }).first()).toBeFocused();
+});
+
+test('(w) a terminal session that finishes while Atrium is watching is ready for you until it is moved to Quiet', async ({ page, open, api }) => {
+  // A session of its own each run, written the way Claude Code in a terminal writes one.
+  const id = randomUUID();
+  const title = `Health check ${id.slice(0, 8)}`;
+  await open('/');
+  await expect(page.getByRole('link', { name: DEMO_TITLES.question })).toBeVisible();
+  writeFinishedInTerminal(join(workDir(), 'claude'), id, title);
+  const ready = page.getByRole('region', { name: /Ready for you/ });
+  const row = ready.getByRole('listitem').filter({ has: page.getByRole('link', { name: title }) });
+  await expect(row.getByText('Finished — The health check is in place and answers 200.')).toBeVisible();
+  await expect(row.getByText(/unseen turn/)).toBeVisible();
+
+  // Reading it does not put it away.
+  await api('POST', `/sessions/${id}/seen`, { stationUuid: (await api<{ brief: Brief }>('GET', `/sessions/${id}`)).brief.stations.at(-1)?.uuid });
+  await expect(row.getByText(/unseen turn/)).toHaveCount(0);
+  await expect(row).toBeVisible();
+
+  await row.hover();
+  await row.getByRole('button', { name: 'Move to Quiet' }).click();
+  const quiet = page.getByRole('region', { name: /Quiet/ });
+  await expect(quiet.getByRole('link', { name: title })).toBeVisible();
+  await expect(ready.getByRole('link', { name: title })).toHaveCount(0);
+});
+
+test('(x) right-clicking a session renames it and moves it, and it stays put across a reload', async ({ page, open }) => {
+  const id = randomUUID();
+  const title = `Menu check ${id.slice(0, 8)}`;
+  await open('/');
+  await expect(page.getByRole('link', { name: DEMO_TITLES.question })).toBeVisible();
+  writeFinishedInTerminal(join(workDir(), 'claude'), id, title);
+  const menu = page.getByRole('dialog', { name: /^Menu for/ });
+  await page.getByRole('link', { name: title }).click({ button: 'right' });
+  await menu.getByRole('button', { name: 'Rename' }).click();
+  await page.keyboard.type(`${title} renamed`);
+  await page.keyboard.press('Enter');
+  const link = page.getByRole('link', { name: `${title} renamed` });
+  await expect(link).toBeVisible();
+  await expect(menu).toHaveCount(0);
+
+  await link.click({ button: 'right' });
+  await menu.getByRole('button', { name: 'Move to Needs you' }).click();
+  const needs = page.getByRole('region', { name: /Needs you/ });
+  await expect(needs.getByRole('link', { name: `${title} renamed` })).toBeVisible();
+  await page.reload();
+  await expect(needs.getByRole('link', { name: `${title} renamed` })).toBeVisible();
+
+  // Out of the way of the tests that count what needs the owner.
+  await link.click({ button: 'right' });
+  await menu.getByRole('button', { name: 'Move to Quiet' }).click();
+  await expect(needs.getByRole('link', { name: `${title} renamed` })).toHaveCount(0);
 });

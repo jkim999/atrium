@@ -1,11 +1,93 @@
 import { describe, expect, it } from 'vitest';
 import {
-  cutStations, isCommand, isHumanPrompt, textOf, trailingToolCall,
+  cutStations, isCommand, isHumanPrompt, maskSecrets, promptOf, textOf, trailingToolCall,
 } from '../../../server/brief/stations';
 import { transcript } from '../../fixtures/builder';
 import { fromBuilder, loadStandard, useStandardHome } from './helpers';
 
 const homes = useStandardHome();
+
+describe('what the owner typed that is not a prompt to Claude', () => {
+  it('a !command is one command station; its output starts nothing', () => {
+    const b = transcript().human('one').say('a').bash('uv run ledgerline entities', 'PEOPLE\n  Jane').say('That worked.');
+    const cuts = cutStations(fromBuilder(b).chain);
+    expect(cuts.map((c) => [c.kind, c.prompt])).toEqual([['prompt', 'one'], ['command', '! uv run ledgerline entities']]);
+    expect(cuts[1]?.entries).toHaveLength(3);
+  });
+
+  it('a !command shows its text unescaped, and never the value of a secret it sets', () => {
+    const b = transcript()
+      .bash('grep -c &quot;a &amp;&amp; b&quot; &lt;file&gt;', '2')
+      .bash('export OPENROUTER_API_KEY=sk-or-v1-abcdef0123456789 OTHER=fine', '')
+      .bash('curl -H "Authorization: Bearer abc.def.ghi" https://example.test', '');
+    expect(cutStations(fromBuilder(b).chain).map((c) => c.prompt)).toEqual([
+      '! grep -c "a && b" <file>',
+      '! export OPENROUTER_API_KEY=••• OTHER=fine',
+      '! curl -H "Authorization: Bearer •••" https://example.test',
+    ]);
+  });
+
+  it('pasted text keeps its words and loses its wrapper', () => {
+    const b = transcript().human('does this make sense? \n\n<pasted_content id="f55d">\nOption 1, with three adjustments.\n</pasted_content>').say('Yes.');
+    expect(cutStations(fromBuilder(b).chain)[0]?.prompt).toBe('does this make sense? \n\nOption 1, with three adjustments.');
+  });
+});
+
+describe('maskSecrets', () => {
+  it.each([
+    ['export API_KEY=abc123 OTHER=fine', 'export API_KEY=••• OTHER=fine'],
+    ['KEY="abc def" next', 'KEY=••• next'],
+    ['KEY="abc def', 'KEY=•••'],
+    ['API_KEY="a\\"b c" next', 'API_KEY=••• next'],
+    ["DB_PASSWORD='p w' x", 'DB_PASSWORD=••• x'],
+    ['export TOKEN = abc next', 'export TOKEN = ••• next'],
+    ['curl -H "authorization: bearer abc.def-123" u', 'curl -H "authorization: bearer •••" u'],
+    ['curl -H "Authorization: Basic dXNlcjpwYXNz" u', 'curl -H "Authorization: Basic •••" u'],
+    ['gh auth login --with-token ghp_abcdef', 'gh auth login --with-token •••'],
+    ['tool --api-key=sk-123 --password hunter2 --verbose', 'tool --api-key=••• --password ••• --verbose'],
+    ['curl -u sam:hunter2 https://example.test', 'curl -u sam:••• https://example.test'],
+    ['apiKey=abc db_password=x GITHUB_TOKEN_2=y', 'apiKey=••• db_password=••• GITHUB_TOKEN_2=•••'],
+  ])('%s', (command, masked) => {
+    expect(maskSecrets(command)).toBe(masked);
+  });
+
+  it('leaves ordinary words alone', () => {
+    const plain = [
+      'Basic configuration of the keyboard', 'echo token', 'ls --keys', 'git log --author=sam', 'monkey=1', 'KEYBOARD=us',
+      'train --tokenizer bert', 'TOKENS=5',
+    ];
+    for (const text of plain) expect(maskSecrets(text), text).toBe(text);
+  });
+
+  it('when a name could be either, it masks: a hidden sort key costs less than a shown secret', () => {
+    expect(maskSecrets('sort --key=2')).toBe('sort --key=•••');
+  });
+
+  it('stays quick on text built to make a pattern backtrack', () => {
+    const started = performance.now();
+    maskSecrets('KEY'.repeat(40_000));
+    maskSecrets(`${'A_KEY_'.repeat(20_000)} ${'Bearer '.repeat(20_000)}`);
+    maskSecrets(`--token${' '.repeat(100_000)}`);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('pasted text', () => {
+  const prompt = (text: string): string => promptOf({ type: 'user', message: { content: text } }, 'prompt');
+
+  it('stays quick on long runs of spaces and on wrappers that never close', () => {
+    const started = performance.now();
+    expect(prompt(`pasted_content${' '.repeat(200_000)}end`)).toContain('end');
+    prompt('<pasted_content '.repeat(20_000));
+    prompt(`<pasted_content id="a">\n${'\t'.repeat(200_000)}</pasted_content>`);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it('a wrapper mentioned inside other text is removed only as a tag', () => {
+    expect(prompt('what does pasted_content mean?')).toBe('what does pasted_content mean?');
+    expect(prompt('a\n<pasted_content id="x">\nb\n</pasted_content>\nc')).toBe('a\nb\nc');
+  });
+});
 
 describe('cutStations on standard sessions', () => {
   it('plain → 3 prompt stations', async () => {

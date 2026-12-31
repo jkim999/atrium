@@ -158,6 +158,70 @@ describe('seen state', () => {
     expect(out.stations.every((s) => s.seen)).toBe(true);
   });
 
+  describe('a terminal turn that finished after the owner last looked', () => {
+    const START = '2026-11-01T10:00:00.000Z';
+    const T0 = Date.parse(START);
+    // human at T0, reply at T0+10s; human at T0+20s, reply at T0+30s.
+    const twoTurns = () => transcript({ start: START }).human('one').say('a').human('two').say('b');
+
+    it('is unseen when it ended after Atrium started keeping watch', () => {
+      const out = buildBrief(input(fromBuilder(twoTurns()), { newsSince: T0 + 25_000 }));
+      expect(out.stations.map((s) => s.seen)).toEqual([true, false]);
+      expect(out.delta).toMatchObject({ fromStation: 1, stations: 1 });
+    });
+
+    it('is seen when it ended before Atrium started keeping watch', () => {
+      const out = buildBrief(input(fromBuilder(twoTurns()), { newsSince: T0 + 60_000 }));
+      expect(out.stations.every((s) => s.seen)).toBe(true);
+      expect(out.delta).toBeNull();
+    });
+
+    it('is seen once a mark on it was made after it ended, and unseen when the mark came before', () => {
+      const b = twoTurns();
+      const base = { newsSince: T0, seenUuid: b.uuids[1] ?? null };
+      expect(buildBrief(input(fromBuilder(b), { ...base, seenAt: T0 + 40_000 })).stations.map((s) => s.seen)).toEqual([true, true]);
+      expect(buildBrief(input(fromBuilder(b), { ...base, seenAt: T0 + 25_000 })).stations.map((s) => s.seen)).toEqual([true, false]);
+    });
+
+    it('a mark on an earlier turn does not cover a later one', () => {
+      const b = twoTurns();
+      const out = buildBrief(input(fromBuilder(b), { newsSince: T0, seenUuid: b.uuids[0] ?? null, seenAt: T0 + 90_000 }));
+      expect(out.stations.map((s) => s.seen)).toEqual([true, false]);
+    });
+
+    it('a recap written later is not new work', () => {
+      const b = twoTurns().awaySummary('While you were away nothing happened.');
+      const out = buildBrief(input(fromBuilder(b), { newsSince: T0, seenUuid: b.uuids[1] ?? null, seenAt: T0 + 35_000 }));
+      expect(out.stations.every((s) => s.seen)).toBe(true);
+    });
+
+    it('a turn still running, or one the owner interrupted, is not news', () => {
+      const running = buildBrief(input(fromBuilder(twoTurns()), { newsSince: T0, live: { busy: true } }));
+      expect(running.stations.every((s) => s.seen)).toBe(true);
+      const stopped = buildBrief(input(fromBuilder(twoTurns().interrupt()), { newsSince: T0 }));
+      expect(stopped.stations.every((s) => s.seen)).toBe(true);
+    });
+
+    it('without a watch start nothing changes (batch runs)', () => {
+      expect(buildBrief(input(fromBuilder(twoTurns()))).stations.every((s) => s.seen)).toBe(true);
+    });
+
+    it('marked unseen by the owner: the last finished turn reads as unseen whenever it ended', () => {
+      const out = buildBrief(input(fromBuilder(twoTurns()), { newsSince: T0 + 60_000, markedUnseen: true }));
+      expect(out.stations.map((s) => s.seen)).toEqual([true, false]);
+    });
+  });
+
+  it('Atrium-run: a turn that finished after the mark on it was made is unseen again', () => {
+    const START = '2026-11-01T10:00:00.000Z';
+    const b = transcript({ start: START }).human('one').say('a');
+    const base = { originAtrium: true, seenUuid: b.uuids[0] ?? null };
+    const T0 = Date.parse(START);
+    expect(buildBrief(input(fromBuilder(b), { ...base, seenAt: T0 + 5_000 })).stations.map((s) => s.seen)).toEqual([false]);
+    expect(buildBrief(input(fromBuilder(b), { ...base, seenAt: T0 + 15_000 })).stations.map((s) => s.seen)).toEqual([true]);
+    expect(buildBrief(input(fromBuilder(b), base)).stations.map((s) => s.seen)).toEqual([true]);
+  });
+
   it('delta errors count tool errors and error outcomes', () => {
     const b = transcript().human('go').tool('Bash', { command: 'false' }, 'exit 1', { error: true }).apiError('overloaded');
     const out = buildBrief(input(fromBuilder(b), { originAtrium: true }));

@@ -57,6 +57,21 @@ describe('open-session store', () => {
     expect(store().deltaSnapshot?.stations).toBe(2);
   });
 
+  it('marks seen again when the turn on screen finishes: its end is what the owner watched', async () => {
+    const running = [makeStation(0), makeStation(1), makeStation(2, { outcome: 'running', endedAt: undefined })];
+    detail = makeDetail({ brief: { stations: running, delta: null } });
+    await store().open(id());
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(post).toHaveBeenCalledTimes(1);
+    const same = makeBrief({ sessionId: id(), stations: running, delta: null });
+    store().apply({ type: 'brief.changed', sessionId: id(), brief: same });
+    expect(post).toHaveBeenCalledTimes(1);
+    const done = [makeStation(0), makeStation(1), makeStation(2, { outcome: 'done', endedAt: 9_000 })];
+    store().apply({ type: 'brief.changed', sessionId: id(), brief: makeBrief({ sessionId: id(), stations: done, delta: null }) });
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post).toHaveBeenLastCalledWith(`/sessions/${id()}/seen`, { stationUuid: 'st-2' });
+  });
+
   it('does not mark seen once the session is closed', async () => {
     await store().open(id());
     store().close();

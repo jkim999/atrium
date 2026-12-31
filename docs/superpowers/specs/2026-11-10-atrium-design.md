@@ -269,7 +269,8 @@ entries. The newest one on the chain is kept on the Brief as
 **Implicit seen.** For sessions not run by Atrium, the owner was evidently
 present when they last typed. The effective seen station is the later of the
 stored seen mark and the session's last prompt station, so turns the owner
-watched in the terminal are not shown as unseen.
+watched in the terminal are not shown as unseen. (Amended in §15: typing a
+prompt proves the turns before it were seen, not the reply to it.)
 
 ### 6.2 Attention and the standing sentence
 
@@ -292,7 +293,7 @@ needs-you claim. A standing sentence taken from a recap is labelled "recap" with
 its age.
 
 The Network view groups by attention in the order needs you → failed → working →
-ready → quiet, and within a group by `updatedAt` descending. `origin` is
+ready → quiet, and within a group by `updatedAt` descending (amended below: by `sortAt`). `origin` is
 `atrium` when the id is in `state.atriumSessions` (recorded when Atrium starts,
 continues or forks a session); else `programmatic` when the first entry's
 `entrypoint` begins `sdk-`; else `terminal`. Programmatic sessions are hidden
@@ -416,7 +417,7 @@ POST  /api/sessions/:id/continue   {}
 POST  /api/sessions/:id/interrupt  {}
 POST  /api/sessions/:id/seen       { stationUuid | null }
 POST  /api/sessions/:id/summary    {}                   → 202, result arrives as an event
-PATCH /api/sessions/:id            { title?, pinned?, archived? }
+PATCH /api/sessions/:id            { title?, pinned?, archived?, place?, sortAt? }
 POST  /api/permissions/:requestId  { decision: 'allow'|'always'|'deny', note?, answers? }
 PUT   /api/sessions/:id/visuals/:visualId   { spec, positions? }   (owner edit)
 POST  /api/sessions/:id/canvas/feedback     { visualId, action }
@@ -668,3 +669,57 @@ The build is staged so each stage leaves a working product.
 2. **Extended:** `sequence` and `table` kinds; diagram add/connect/delete;
    session rail; command palette; light scheme.
 3. **Finish:** motion pass; design review; `DESIGN.md`.
+
+## 15. Amendments from the real-data usage pass (2026-11-26)
+
+Found by running the product on real sessions run in terminals. Each replaces the rule it names.
+
+1. **Seen-state for terminal sessions (replaces "Implicit seen", §6.1).** The original rule
+   counted the whole last turn as seen once its prompt was typed, so for an owner who works in
+   terminals nothing was ever unseen and `ready` never occurred. Now: typing a prompt proves
+   the stations before it were seen. The last station is unseen when its outcome is `done` or
+   `error` and its work (newest assistant entry or tool result; a recap or notice written later
+   is not work) ended after the later of (a) `state.since`, the time Atrium first kept watch on
+   this home, and (b) the time of a seen mark that is on that station. A station that is
+   `running`, `waiting` or `interrupted` is never unseen by this rule. Programmatic sessions keep
+   the old rule. For Atrium-run sessions a mark on the last station likewise stops covering it
+   once work lands after the mark. `state.unseen` lists sessions the owner marked unseen: their
+   last finished station reads unseen until the next mark.
+2. **Marking (adds to §6.3).** The client marks again when the last station's outcome or end
+   changes while the session is on screen, so a turn watched to its end is seen. The Network's
+   Ready group and the palette offer "Mark all as seen" (one `POST …/seen` per session).
+3. **`!command` (adds to §6.1).** A user entry beginning `<bash-input>` starts a `command`
+   station whose prompt is `! <command>` (XML entities decoded; credential values masked, best
+   effort, with patterns whose quantifiers are all bounded since they run on transcript text). The
+   `<bash-stdout>`/`<bash-stderr>` entry after it starts nothing and becomes an info notice
+   (stdout then stderr, decoded). `<pasted_content …>` wrappers are removed from prompt text.
+4. **Project and cwd (replaces "last cwd" in §5.3).** `entry.cwd` is the directory whose
+   subtree holds the most entries, among directories that are not the home directory or above
+   it and that hold at least a fifth of their subtree's entries themselves; with no such
+   directory, the one used most. `GET /api/dirs/recent` lists the directories of non-programmatic
+   sessions before those of programmatic ones.
+5. **Transcripts above 64 MB (replaces "last 8 MB only").** The part before the last 8 MB is
+   read once as skeleton entries (slim, images dropped, tool-input strings cut at 2,000
+   characters) and kept per path (four files at most, checked against the bytes before the cut,
+   read again after the tail has grown to 32 MB); the tail is read as before. When the last line
+   alone is longer than the tail, the skeleton runs to the end of the last complete line.
+6. **Starting.** `npm start` opens the launch link when stdout is a terminal (`ATRIUM_OPEN`
+   overrides; never in dev or CI). When the port is held by an Atrium on this home, the process
+   prints that link and exits 0 instead of failing. It finds out without sending the token:
+   `GET /atrium/proof?nonce=<32 hex>` (no token needed, same Host/Origin check) answers
+   `{ app: 'atrium', proof: HMAC-SHA256(token, nonce) }`, and the caller compares.
+
+### 2026-12-29: sessions stay where they are
+
+1. **Quiet is chosen (replaces the last three rows of §6.2).** A session is *kept* once it has been
+   live, unseen or raised, or its last turn ended after `state.keepSince` (`state.kept`; never a
+   programmatic session). For a kept session the `inferred` question row and the `ready` row hold
+   whether or not the last station is seen, so `quiet` is reached only by the owner's choice.
+2. **Placement.** `PATCH … { place }` puts a session in `needs_you`, `ready` or `quiet`. It holds for
+   the station it was made on, until work lands after it, and never over a running turn or a pending
+   Atrium request. Moving to `quiet` also marks the last station seen; marking unseen undoes it.
+3. **Order.** `entry.sortAt` is the last station's prompt time, or the `sortAt` the owner's move gave
+   it on that station. Lists sort by pinned, then `sortAt` descending; never by `updatedAt`.
+4. **Mid-tool.** A live terminal session with an unanswered tool call is `working` from the start, not
+   only after 30 seconds; the permission hint still waits for the 30 seconds.
+5. A listed session whose transcript exists but momentarily yields no stations keeps its last entry.

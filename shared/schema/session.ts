@@ -5,6 +5,10 @@ import { MAX_TAIL } from './limits';
 export const AttentionSchema = z.enum(['needs_you', 'failed', 'working', 'ready', 'quiet']);
 export type Attention = z.infer<typeof AttentionSchema>;
 
+/** The groups the owner can put a session in. The others say what is happening and cannot be chosen. */
+export const PlaceSchema = z.enum(['needs_you', 'ready', 'quiet']);
+export type Place = z.infer<typeof PlaceSchema>;
+
 export const OutcomeSchema = z.enum(['done', 'running', 'interrupted', 'error', 'waiting']);
 export type Outcome = z.infer<typeof OutcomeSchema>;
 
@@ -34,6 +38,8 @@ export const SessionEntrySchema = z.object({
   model: z.string().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
+  /** Its place in its group, highest first: when the owner last spoke to it, or where they moved it since. */
+  sortAt: z.number(),
   origin: z.enum(['atrium', 'terminal', 'programmatic']),
   live: z.enum(['atrium', 'external', 'none']),
   externalPid: z.number().optional(),

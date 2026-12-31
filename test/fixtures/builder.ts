@@ -223,6 +223,16 @@ export class TranscriptBuilder {
     return this;
   }
 
+  /**
+   * A `!command` typed in the terminal (bash mode): the input echo has no `origin`, its output
+   * follows as a second user entry. Output text is XML-escaped, as the CLI writes it.
+   */
+  bash(command: string, stdout: string, stderr = ''): this {
+    this.userEntry(`<bash-input>${command}</bash-input>`);
+    this.userEntry(`<bash-stdout>${stdout}</bash-stdout><bash-stderr>${stderr}</bash-stderr>`, { turnOrigin: 'human' });
+    return this;
+  }
+
   /** compact_boundary (parentUuid null, logicalParentUuid = previous entry) + summary user entry. */
   compact(summaryText: string): this {
     const before = this.cursor;

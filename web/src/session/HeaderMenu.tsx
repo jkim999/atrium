@@ -3,6 +3,8 @@ import { Archive, Copy, Ellipsis, EyeOff, Milestone, Pencil, Pin, PinOff } from 
 import type { ReactNode } from 'react';
 import { IconButton } from '../ui/IconButton';
 import { Popover } from '../ui/Popover';
+import { useSessions } from '../state/sessions';
+import { placesFor } from '../ui/session-places';
 import { copyText, resumeCommand } from './format';
 
 export type HeaderMenuProps = {
@@ -29,6 +31,9 @@ function itemsFor({ entry, onRename, onFlags, onMarkUnseen, onTrack }: HeaderMen
       icon: <Archive size={14} aria-hidden="true" />,
       run: () => onFlags({ archived: !entry.archived }),
     },
+    ...placesFor(entry).map(({ place, label, icon: Icon }): Item => ({
+      label, icon: <Icon size={14} aria-hidden="true" />, run: () => useSessions.getState().patch(entry.id, { place }),
+    })),
     { label: 'Mark unseen', icon: <EyeOff size={14} aria-hidden="true" />, run: onMarkUnseen },
     ...(onTrack ? [{ label: 'Track as a build', icon: <Milestone size={14} aria-hidden="true" />, run: onTrack }] : []),
     {

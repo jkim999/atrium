@@ -76,6 +76,7 @@ let visit = 0;
 let seenTimer: ReturnType<typeof setTimeout> | null = null;
 let stopWatchingVisibility: (() => void) | null = null;
 let seenArmed = false;
+/** The last station as it stood when it was last marked seen (uuid, outcome, end). */
 let lastSeenUuid: string | null = null;
 let listeners: ReadonlyArray<() => void> = [];
 
@@ -329,12 +330,14 @@ export const useOpenSession = create<OpenSessionState>((set, get) => {
       if (!id || !detail) return;
       seenArmed = true;
       const last = detail.brief.stations[detail.brief.stations.length - 1];
-      if (!last || last.uuid === lastSeenUuid) return;
-      lastSeenUuid = last.uuid;
+      // A mark says "seen as it stood then": a turn that has since finished is marked again.
+      const key = last ? `${last.uuid}:${last.outcome}:${last.endedAt ?? ''}` : null;
+      if (!last || key === lastSeenUuid) return;
+      lastSeenUuid = key;
       try {
         await api.post(sessionPath(id, '/seen'), { stationUuid: last.uuid });
       } catch (error) {
-        if (lastSeenUuid === last.uuid) lastSeenUuid = null;
+        if (lastSeenUuid === key) lastSeenUuid = null;
         console.error('[open-session] could not record the session as seen', error);
       }
     },

@@ -43,6 +43,22 @@ describe('entriesToTimeline', () => {
     expect(ofType(items, 'notice').some((n) => n.text === 'Available commands: synthetic')).toBe(true);
   });
 
+  it('a !command → one user item of kind command, then its output (stdout and stderr, unescaped) as a notice', () => {
+    const b = transcript().human('one').say('a')
+      .bash('ledgerline ingest', 'usage: ledgerline ingest &lt;file&gt;', 'warning: nothing to do\n')
+      .bash('true', '(Bash completed with no output)')
+      .bash('entities', '', '(eval):1: command not found: entities\n');
+    const items = entriesToTimeline(fromBuilder(b).chain);
+    expect(ofType(items, 'user').map((u) => [u.kind, u.text])).toEqual([
+      ['prompt', 'one'], ['command', '! ledgerline ingest'], ['command', '! true'], ['command', '! entities'],
+    ]);
+    expect(ofType(items, 'notice').map((n) => n.text)).toEqual([
+      'usage: ledgerline ingest <file>\nwarning: nothing to do',
+      '(Bash completed with no output)',
+      '(eval):1: command not found: entities',
+    ]);
+  });
+
   it('interrupted → interrupt notice and the cut-off tool is not left running', async () => {
     const { chain } = await loadStandard(homes(), 'interrupted');
     const items = entriesToTimeline(chain);
