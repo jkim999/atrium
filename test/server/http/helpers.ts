@@ -31,19 +31,19 @@ export type StartOptions = ServerOptions & {
 };
 
 /**
- * Start a server on port 0 against fresh temp homes (ATRIUM_CLAUDE_HOME / ATRIUM_HOME point at them),
+ * Start a server on port 0 against fresh temp homes (SIMUL_CLAUDE_HOME / SIMUL_HOME point at them),
  * seeded with `standardHome` unless `standard: false`. Call `stop()` in afterEach.
  */
 export async function startTestServer(opts: StartOptions = {}): Promise<TestServer> {
   const homes = makeHomes();
-  vi.stubEnv('ATRIUM_CLAUDE_HOME', homes.claudeHome);
-  vi.stubEnv('ATRIUM_HOME', homes.atriumHome);
-  vi.stubEnv('ATRIUM_DRIVER', 'fake');
+  vi.stubEnv('SIMUL_CLAUDE_HOME', homes.claudeHome);
+  vi.stubEnv('SIMUL_HOME', homes.simulHome);
+  vi.stubEnv('SIMUL_DRIVER', 'fake');
   const ids = opts.standard === false ? ({} as Record<StandardName, string>) : standardHome(homes.claudeHome);
   await opts.setup?.(homes, ids);
   const { standard: _s, setup: _u, ...serverOptions } = opts;
   const running = await startServer(
-    { claudeHome: homes.claudeHome, atriumHome: homes.atriumHome, port: 0, driver: 'fake' },
+    { claudeHome: homes.claudeHome, simulHome: homes.simulHome, port: 0, driver: 'fake' },
     { registryPollMs: 500, ...serverOptions },
   );
   const raw: TestServer['raw'] = (path, headers = {}, method = 'GET') =>

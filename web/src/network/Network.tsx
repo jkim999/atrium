@@ -52,7 +52,7 @@ function LoadFailed({ message }: { message: string }) {
   return (
     <div className="network__notice" role="alert">
       <h2>Your sessions could not be loaded</h2>
-      <p>{message} Atrium reads them from its local server; check that it is still running in your terminal.</p>
+      <p>{message} Simul reads them from its local server; check that it is still running in your terminal.</p>
       <Button onClick={retry} loading={retrying}>Try again</Button>
     </div>
   );
@@ -189,7 +189,7 @@ export function Network() {
       style={{ '--line-col': `${ROW_LINE_MAX_WIDTH}px` } as CSSProperties}
     >
       <header className="topbar">
-        <h1 className="topbar__wordmark">Atrium</h1>
+        <h1 className="topbar__wordmark">Simul</h1>
         <Filters projectRef={projectFilter} />
         {stale && <span className="topbar__stale" title="The server is unreachable; this is the last data received.">Stale</span>}
         <div className="topbar__search">

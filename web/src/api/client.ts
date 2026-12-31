@@ -9,7 +9,7 @@
  * methods on the shared `api` object and returns a restore function.
  */
 
-export const TOKEN_KEY = 'atrium.token';
+export const TOKEN_KEY = 'simul.token';
 const TOKEN_PARAM = 't';
 
 export type ApiErrorInit = { code: string; message: string; status: number; data?: unknown };
@@ -92,7 +92,7 @@ async function readEnvelope(response: Response): Promise<Record<string, unknown>
   if (isRecord(body) && typeof body.ok === 'boolean') return body;
   throw new ApiError({
     code: 'bad_response',
-    message: `Atrium's server sent a reply the app could not read (HTTP ${response.status}).`,
+    message: `Simul's server sent a reply the app could not read (HTTP ${response.status}).`,
     status: response.status,
   });
 }
@@ -112,7 +112,7 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
     });
   } catch (cause) {
     console.error(`[api] ${method} ${path} did not reach the server`, cause);
-    throw new ApiError({ code: 'network', message: "Can't reach Atrium's server.", status: 0 });
+    throw new ApiError({ code: 'network', message: "Can't reach Simul's server.", status: 0 });
   }
 
   const envelope = await readEnvelope(response);

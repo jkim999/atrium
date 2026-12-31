@@ -14,7 +14,7 @@ export function makeEntry(partial: Partial<SessionEntry> = {}): SessionEntry {
     createdAt: 1_000,
     updatedAt: 2_000 + counter,
     sortAt: 2_000 + counter,
-    origin: 'atrium',
+    origin: 'simul',
     live: 'none',
     attention: 'quiet' as Attention,
     standing: 'Nothing pending.',

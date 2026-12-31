@@ -16,8 +16,8 @@ export const DIAGRAM = {
 };
 
 export function tempStore(): { store: CanvasStore; home: string; cleanup(): void } {
-  const home = mkdtempSync(join(tmpdir(), 'atrium-canvas-'));
-  vi.stubEnv('ATRIUM_HOME', home);
-  vi.stubEnv('ATRIUM_CLAUDE_HOME', join(home, 'claude'));
+  const home = mkdtempSync(join(tmpdir(), 'simul-canvas-'));
+  vi.stubEnv('SIMUL_HOME', home);
+  vi.stubEnv('SIMUL_CLAUDE_HOME', join(home, 'claude'));
   return { store: new CanvasStore(home), home, cleanup: () => { vi.unstubAllEnvs(); rmSync(home, { recursive: true, force: true }); } };
 }

@@ -28,7 +28,7 @@ vi.mock('../network/Line', () => ({
 
 const ASK = '[canvas] On the diagram "Auth flow" (id v_3k2, revision 4) the user selected the node "Token service" and says: why is this separate?';
 const draw = (id: string, partial: Parameters<typeof toolItem>[2] = {}) => toolItem(id, 'st-2', {
-  name: 'mcp__atrium__draw_plan', summary: 'canvas: Rollout plan', input: { title: 'Rollout plan', spec: {} },
+  name: 'mcp__simul__draw_plan', summary: 'canvas: Rollout plan', input: { title: 'Rollout plan', spec: {} },
   result: '{"id":"v_plan01","revision":1} The user can see it on the canvas.', ...partial,
 });
 
@@ -94,7 +94,7 @@ describe('canvas in the conversation and the side panel', () => {
     const user = userEvent.setup();
     await show();
     act(() => canvasFor(id()).hydrate([makeVisual(id(), 'v_other', 'Other'), makeVisual(id(), 'v_plan01', 'Rollout plan')]));
-    expect(screen.queryByText(/mcp__atrium__/)).toBeNull();
+    expect(screen.queryByText(/mcp__simul__/)).toBeNull();
     expect(screen.queryByText('canvas: Rollout plan')).toBeNull();
     const chip = screen.getByRole('button', { name: /Drew plan\W+Rollout plan/ });
     expect(selected(/Brief/)).toBe(true);
@@ -270,9 +270,9 @@ describe('conversation grouping for real transcripts', () => {
     show([
       userItem('st-0', 'Go'),
       draw('c0', { stationUuid: 'st-0', status: 'error', result: 'edges.0.to: no node with id "cache"' }),
-      draw('c1', { stationUuid: 'st-0', status: 'running', result: undefined, name: 'mcp__atrium__draw_diagram', summary: 'canvas: Flow', input: { title: 'Flow' } }),
-      draw('c2', { stationUuid: 'st-0', name: 'mcp__atrium__read_canvas', summary: 'canvas: read_canvas', input: {}, result: '[]' }),
-      draw('c3', { stationUuid: 'st-0', name: 'mcp__atrium__update_visual', summary: 'canvas: update_visual', input: { id: 'v_x', spec: {} }, result: '{"id":"v_x","revision":2}' }),
+      draw('c1', { stationUuid: 'st-0', status: 'running', result: undefined, name: 'mcp__simul__draw_diagram', summary: 'canvas: Flow', input: { title: 'Flow' } }),
+      draw('c2', { stationUuid: 'st-0', name: 'mcp__simul__read_canvas', summary: 'canvas: read_canvas', input: {}, result: '[]' }),
+      draw('c3', { stationUuid: 'st-0', name: 'mcp__simul__update_visual', summary: 'canvas: update_visual', input: { id: 'v_x', spec: {} }, result: '{"id":"v_x","revision":2}' }),
     ]);
     expect(screen.getByText('Could not draw plan “Rollout plan”: edges.0.to: no node with id "cache"')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Drawing diagram\W+Flow/ })).toBeTruthy();

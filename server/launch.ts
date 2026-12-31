@@ -1,6 +1,6 @@
 /**
  * Getting from `npm start` to the page: open the launch link in the owner's browser, and when
- * the port is taken, tell an Atrium that is already running from something else on that port.
+ * the port is taken, tell a Simul that is already running from something else on that port.
  */
 import { execFile } from 'node:child_process';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
@@ -18,14 +18,14 @@ export function openCommand(platform: NodeJS.Platform, url: string): OpenCommand
 }
 
 /**
- * Open the browser only for a person who started Atrium by hand: a terminal on stdout, not CI,
- * and the built page (in dev Vite serves it on another port). `ATRIUM_OPEN` decides when set:
+ * Open the browser only for a person who started Simul by hand: a terminal on stdout, not CI,
+ * and the built page (in dev Vite serves it on another port). `SIMUL_OPEN` decides when set:
  * `0` never, `1` always.
  */
 export function shouldOpen(env: NodeJS.ProcessEnv, stdout: { isTTY?: boolean }): boolean {
-  if (env.ATRIUM_OPEN === '0') return false;
-  if (env.ATRIUM_OPEN === '1') return true;
-  if (env.ATRIUM_DEV === '1' || env.CI !== undefined) return false;
+  if (env.SIMUL_OPEN === '0') return false;
+  if (env.SIMUL_OPEN === '1') return true;
+  if (env.SIMUL_DEV === '1' || env.CI !== undefined) return false;
   return stdout.isTTY === true;
 }
 
@@ -34,12 +34,12 @@ export function openInBrowser(url: string, platform: NodeJS.Platform = process.p
   const command = openCommand(platform, url);
   if (command === null) return;
   execFile(command.file, command.args, (err) => {
-    if (err) console.warn(`atrium: could not open the browser (${err.message}); use the link above.`);
+    if (err) console.warn(`simul: could not open the browser (${err.message}); use the link above.`);
   });
 }
 
 const PROBE_TIMEOUT_MS = 1500;
-const ProofSchema = z.object({ app: z.literal('atrium'), proof: z.string().regex(/^[0-9a-f]{64}$/) });
+const ProofSchema = z.object({ app: z.literal('simul'), proof: z.string().regex(/^[0-9a-f]{64}$/) });
 
 function sameProof(a: string, b: string): boolean {
   const [x, y] = [Buffer.from(a, 'hex'), Buffer.from(b, 'hex')];
@@ -47,7 +47,7 @@ function sameProof(a: string, b: string): boolean {
 }
 
 /**
- * Is the thing on this port an Atrium serving this home? It is asked to prove it holds this
+ * Is the thing on this port a Simul serving this home? It is asked to prove it holds this
  * home's token (see `http/proof.ts`); the token itself is never sent, since whatever holds the
  * port may be anything. Redirects are not followed.
  */

@@ -2,7 +2,7 @@
  * A stand-in for Claude Code that needs no model: it writes a transcript into
  * `claudeHome` the way the CLI does (incrementally, same shapes) and emits the driver
  * events a real session would, with short gaps. Used by every test and by the demo
- * (`ATRIUM_DRIVER=fake`). Scripts are chosen by prompt keyword (fake-script.ts).
+ * (`SIMUL_DRIVER=fake`). Scripts are chosen by prompt keyword (fake-script.ts).
  */
 import { randomUUID } from 'node:crypto';
 import type { Summary } from '../../shared/schema';
@@ -80,7 +80,7 @@ class FakeSession implements DriverSession {
     try {
       for (let m = this.inbox.shift(); m !== undefined && !this.closed; m = this.inbox.shift()) await this.turn(m);
     } catch (err) {
-      console.error('atrium: fake driver turn failed', err);
+      console.error('simul: fake driver turn failed', err);
       this.emit({ type: 'error', message: 'The fake session failed.' });
       this.close();
     } finally {

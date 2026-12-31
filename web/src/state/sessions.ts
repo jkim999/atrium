@@ -38,7 +38,7 @@ export type SessionsState = {
 };
 
 const DEFAULT_FILTERS: SessionFilters = { project: null, programmatic: false, archived: false };
-const BASE_TITLE = 'Atrium';
+const BASE_TITLE = 'Simul';
 
 function isVisible(entry: SessionEntry, filters: SessionFilters): boolean {
   if (entry.archived && !filters.archived) return false;

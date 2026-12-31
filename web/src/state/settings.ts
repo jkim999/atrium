@@ -1,5 +1,5 @@
 /**
- * Atrium's own settings, kept by the server in `ATRIUM_HOME/state.json`: whether
+ * Simul's own settings, kept by the server in `SIMUL_HOME/state.json`: whether
  * summaries are written without being asked for (each is a model call on the
  * owner's account), and whether builds and reviews are shown at all.
  */

@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionIndex, type ChangedEvent, type HubView } from '../../../server/index/session-index';
-import { AtriumState } from '../../../server/store/state';
+import { SimulState } from '../../../server/store/state';
 import { transcript } from '../../fixtures/builder';
 import { STANDARD_IDS, makeHomes, standardHome, writeRegistryEntry, type Homes } from '../../fixtures/homes';
 
@@ -10,16 +10,16 @@ const ID_A = 'abcdef01-0000-4000-8000-000000000001';
 const ID_B = 'abcdef01-0000-4000-8000-000000000002';
 
 let homes: Homes;
-let state: AtriumState;
+let state: SimulState;
 let index: SessionIndex;
 
 beforeEach(async () => {
   homes = makeHomes();
-  vi.stubEnv('ATRIUM_CLAUDE_HOME', homes.claudeHome);
-  vi.stubEnv('ATRIUM_HOME', homes.atriumHome);
+  vi.stubEnv('SIMUL_CLAUDE_HOME', homes.claudeHome);
+  vi.stubEnv('SIMUL_HOME', homes.simulHome);
   mkdirSync(join(homes.claudeHome, 'sessions'), { recursive: true });
   mkdirSync(join(homes.claudeHome, 'projects'), { recursive: true });
-  state = new AtriumState(homes.atriumHome);
+  state = new SimulState(homes.simulHome);
   await state.load();
   index = new SessionIndex({ claudeHome: homes.claudeHome }, state, { registryPollMs: 500 });
 });
@@ -132,20 +132,20 @@ describe('branch', () => {
 });
 
 describe('origin and state', () => {
-  it('an Atrium-started sdk-ts session has origin atrium and is listed', async () => {
+  it('a Simul-started sdk-ts session has origin simul and is listed', async () => {
     transcript({ entrypoint: 'sdk-ts' }).human('do it').say('done').write(homes.claudeHome, ID_A);
     await index.start();
     expect(index.list({ programmatic: false, archived: false })).toEqual([]);
     expect(index.get(ID_A)?.origin).toBe('programmatic');
-    await state.addAtriumSession(ID_A);
+    await state.addSimulSession(ID_A);
     await index.refresh(ID_A);
-    expect(index.get(ID_A)?.origin).toBe('atrium');
+    expect(index.get(ID_A)?.origin).toBe('simul');
     expect(index.list({ programmatic: false, archived: false }).map((e) => e.id)).toEqual([ID_A]);
   });
 
-  it('markSeen then get shows unseenStations 0; markSeen null makes an Atrium session unseen again', async () => {
+  it('markSeen then get shows unseenStations 0; markSeen null makes a Simul session unseen again', async () => {
     transcript().human('one').say('a').human('two').say('b').write(homes.claudeHome, ID_A);
-    await state.addAtriumSession(ID_A);
+    await state.addSimulSession(ID_A);
     await index.start();
     expect(index.get(ID_A)?.unseenStations).toBe(2);
     const last = index.get(ID_A)?.tail.at(-1)?.uuid ?? '';
@@ -157,7 +157,7 @@ describe('origin and state', () => {
     expect(index.get(ID_A)?.unseenStations).toBe(2);
   });
 
-  it('a terminal session that finished before Atrium kept watch is seen; marking it unseen brings its last turn back', async () => {
+  it('a terminal session that finished before Simul kept watch is seen; marking it unseen brings its last turn back', async () => {
     transcript().human('one').say('a').human('two').say('b').write(homes.claudeHome, ID_A);
     await index.start();
     expect(index.get(ID_A)).toMatchObject({ unseenStations: 0, attention: 'quiet' });
@@ -170,7 +170,7 @@ describe('origin and state', () => {
     expect(index.get(ID_A)).toMatchObject({ unseenStations: 0, attention: 'ready' });
   });
 
-  it('a terminal turn that finishes while Atrium is watching stays ready for the owner after they look', async () => {
+  it('a terminal turn that finishes while Simul is watching stays ready for the owner after they look', async () => {
     const soon = new Date(Date.now() + 60_000).toISOString();
     transcript({ start: soon }).human('one').say('Built the thing.').write(homes.claudeHome, ID_A);
     await index.start();
@@ -189,7 +189,7 @@ describe('origin and state', () => {
     mkdirSync(join(homes.claudeHome, 'sessions'));
     await until(() => index.get(ID_A)?.live === 'none');
     expect(index.get(ID_A)?.attention).toBe('ready');
-    const later = new AtriumState(homes.atriumHome);
+    const later = new SimulState(homes.simulHome);
     await later.load();
     expect(later.isKept(ID_A)).toBe(true);
   });
@@ -202,7 +202,7 @@ describe('origin and state', () => {
     expect(index.get(ID_A)?.title).toBe('one');
   });
 
-  it('a batch run that finishes while Atrium is watching is not news', async () => {
+  it('a batch run that finishes while Simul is watching is not news', async () => {
     const soon = new Date(Date.now() + 60_000).toISOString();
     transcript({ start: soon, entrypoint: 'sdk-cli' }).sdkPrompt('one').say('done').write(homes.claudeHome, ID_A);
     await index.start();
@@ -229,12 +229,12 @@ describe('origin and state', () => {
 });
 
 describe('live ownership', () => {
-  it('atrium when the hub holds it, with alsoOpenPid for a foreign registry process', async () => {
+  it('simul when the hub holds it, with alsoOpenPid for a foreign registry process', async () => {
     transcript().human('one').say('a').write(homes.claudeHome, ID_A);
     writeRegistryEntry(homes.claudeHome, { pid: process.pid, sessionId: ID_A });
     index.setHubView(hub({ has: (id) => id === ID_A, busy: () => true }));
     await index.start();
-    expect(index.get(ID_A)).toMatchObject({ live: 'atrium', alsoOpenPid: process.pid, attention: 'working' });
+    expect(index.get(ID_A)).toMatchObject({ live: 'simul', alsoOpenPid: process.pid, attention: 'working' });
     expect(index.get(ID_A)?.externalPid).toBeUndefined();
     expect(index.get(ID_A)?.running).toBeDefined();
   });
@@ -247,9 +247,9 @@ describe('live ownership', () => {
     expect(index.get(ID_A)?.alsoOpenPid).toBeUndefined();
   });
 
-  it('shows hub pending as needs_you for an Atrium session and updates on touch', async () => {
+  it('shows hub pending as needs_you for a Simul session and updates on touch', async () => {
     transcript().human('one').say('a').write(homes.claudeHome, ID_A);
-    await state.addAtriumSession(ID_A);
+    await state.addSimulSession(ID_A);
     let pending: { kind: 'permission'; text: string } | null = null;
     index.setHubView(hub({ has: () => true, busy: () => true, pending: () => pending }));
     await index.start();

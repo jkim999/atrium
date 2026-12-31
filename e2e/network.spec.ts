@@ -12,7 +12,7 @@ test('(a) the Network groups rows with needs-you first, counts them in the title
   const headings = page.getByRole('main').getByRole('heading', { level: 2 });
   await expect(headings.first()).toContainText('Needs you');
   await expect(page.getByRole('link', { name: DEMO_TITLES.question })).toBeVisible();
-  await expect(page).toHaveTitle(/^\(\d+\) Atrium$/);
+  await expect(page).toHaveTitle(/^\(\d+\) Simul$/);
   expect(await titleCount(page)).toBeGreaterThanOrEqual(2);
   const order = await headings.allTextContents();
   const at = (label: string) => order.findIndex((t) => t.includes(label));
@@ -59,14 +59,14 @@ test('(h) the needs-you count in the title rises while a permission waits and fa
   await expect(page.getByRole('button', { name: 'Allow once' })).toBeVisible();
 
   await home(page).click();
-  await expect(page).toHaveTitle(`(${before + 1}) Atrium`);
+  await expect(page).toHaveTitle(`(${before + 1}) Simul`);
   const needsYou = page.getByRole('main').getByRole('heading', { level: 2 }).first();
   await expect(needsYou).toContainText(`${before + 1}`);
 
   await page.goto(`/s/${id}`);
   await page.getByRole('button', { name: 'Allow once' }).click();
   await expect(page.getByRole('region', { name: 'Conversation' }).getByText('The tests pass.')).toBeVisible();
-  await expect(page).toHaveTitle(before === 0 ? 'Atrium' : `(${before}) Atrium`);
+  await expect(page).toHaveTitle(before === 0 ? 'Simul' : `(${before}) Simul`);
 });
 
 test('(j) the Network works by keyboard alone: j, k, Enter, then g h back', async ({ page, open }) => {
@@ -98,7 +98,7 @@ test('(j) the Network works by keyboard alone: j, k, Enter, then g h back', asyn
   await expect(page.getByRole('link', { name: second, exact: true }).first()).toBeFocused();
 });
 
-test('(w) a terminal session that finishes while Atrium is watching is ready for you until it is moved to Quiet', async ({ page, open, api }) => {
+test('(w) a terminal session that finishes while Simul is watching is ready for you until it is moved to Quiet', async ({ page, open, api }) => {
   // A session of its own each run, written the way Claude Code in a terminal writes one.
   const id = randomUUID();
   const title = `Health check ${id.slice(0, 8)}`;

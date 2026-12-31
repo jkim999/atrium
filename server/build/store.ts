@@ -1,5 +1,5 @@
 /**
- * Builds and their reviews, one directory per build under `ATRIUM_HOME/builds`.
+ * Builds and their reviews, one directory per build under `SIMUL_HOME/builds`.
  * Everything is held in memory after `load` (there are few builds) and written
  * through on every change.
  */
@@ -15,7 +15,7 @@ import { SESSION_ID_RE } from '../../shared/text';
 import { readJson, writeJsonAtomic } from '../store/files';
 import { evidenceFrom, implementingSession, openFindings, phasesOf } from './phases';
 
-export const STOPPED_REVIEW = 'Atrium stopped while this review was running';
+export const STOPPED_REVIEW = 'Simul stopped while this review was running';
 
 /** Emitted as `'changed'` after every persisted change; `sessionIds` are the members to recompute. */
 export type BuildChange = { kind: 'build' | 'review' | 'removed'; buildId: string; sessionIds: string[] };
@@ -46,12 +46,12 @@ export class BuildStore extends EventEmitter {
   /** Bumped on every change; lets the index know a session's build inputs moved. */
   private stamp = 0;
 
-  constructor(private readonly atriumHome: string, private readonly now: () => number = Date.now) {
+  constructor(private readonly simulHome: string, private readonly now: () => number = Date.now) {
     super();
   }
 
   private get root(): string {
-    return join(this.atriumHome, 'builds');
+    return join(this.simulHome, 'builds');
   }
 
   private buildPath(id: string): string {

@@ -33,11 +33,11 @@ export function NoToken({ refused = false }: { refused?: boolean }) {
   return (
     <main className="notice-page">
       <LineMark />
-      <h1>Open Atrium from the link printed in your terminal</h1>
+      <h1>Open Simul from the link printed in your terminal</h1>
       <p>
         {refused
-          ? "Atrium's server did not accept this tab's key. Start Atrium again and open the fresh link it prints."
-          : 'Atrium only answers a browser tab that arrives with its key. Start Atrium in a terminal and open the link it prints; the key stays in this tab and never leaves this machine.'}
+          ? "Simul's server did not accept this tab's key. Start Simul again and open the fresh link it prints."
+          : 'Simul only answers a browser tab that arrives with its key. Start Simul in a terminal and open the link it prints; the key stays in this tab and never leaves this machine.'}
       </p>
     </main>
   );
@@ -61,7 +61,7 @@ function Unreachable() {
   };
   return (
     <Banner tone="error" action={{ label: 'Retry', onClick: retry, loading: retrying }}>
-      Can't reach Atrium's server. Showing the last data.
+      Can't reach Simul's server. Showing the last data.
     </Banner>
   );
 }

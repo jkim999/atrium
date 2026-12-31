@@ -97,7 +97,7 @@ export function registerSessionRoutes(app: Hono, deps: AppDeps): void {
     return ok(c, await index.refresh(id));
   });
 
-  // Atrium's own settings (today: whether summaries are written without being asked for).
+  // Simul's own settings (today: whether summaries are written without being asked for).
   app.get('/api/settings', (c) => ok(c, state.settings));
 
   app.patch('/api/settings', async (c) => {
@@ -135,7 +135,7 @@ async function renameOrFail(rename: RenameFn, id: string, title: string): Promis
   try {
     await rename(id, title);
   } catch (err) {
-    console.error('atrium: renaming session failed', err);
+    console.error('simul: renaming session failed', err);
     throw new HttpError(502, 'rename_failed', 'Could not rename the session.');
   }
 }

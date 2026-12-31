@@ -7,10 +7,10 @@ export function isTestRuntime(env: NodeJS.ProcessEnv = process.env): boolean {
 }
 
 export function assertRealSdkAllowed(what: string, env: NodeJS.ProcessEnv = process.env): void {
-  if (isTestRuntime(env) && env.ATRIUM_ALLOW_REAL_SDK !== '1') {
+  if (isTestRuntime(env) && env.SIMUL_ALLOW_REAL_SDK !== '1') {
     throw new Error(
-      `atrium: refusing to ${what} through the real Claude Agent SDK under a test runner ` +
-        '(use the fake driver: ATRIUM_DRIVER=fake, or set ATRIUM_ALLOW_REAL_SDK=1 deliberately)',
+      `simul: refusing to ${what} through the real Claude Agent SDK under a test runner ` +
+        '(use the fake driver: SIMUL_DRIVER=fake, or set SIMUL_ALLOW_REAL_SDK=1 deliberately)',
     );
   }
 }

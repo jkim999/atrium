@@ -11,7 +11,7 @@ function build(b: TranscriptBuilder, over: Partial<EntryInput> = {}) {
   const entries = b.lines(ID).map((line) => JSON.parse(line) as RawEntry);
   const built = buildSession({
     id: ID, slug: '-work-alpha', mtimeMs: NOW, birthtimeMs: NOW, entries, unreadable: 0, seenUuid: null,
-    originAtrium: true, live: { live: 'none', busy: false }, pending: null, summary: null,
+    originSimul: true, live: { live: 'none', busy: false }, pending: null, summary: null,
     pinned: false, archived: false, now: NOW, ...over,
   });
   if (built === null) throw new Error('no session built');
@@ -50,15 +50,15 @@ describe('a turn cut off with a request unanswered', () => {
   const cut = () => transcript().human('needs permission').say('Running the tests.').tool('Bash', { command: 'npm test' });
 
   it('not live anywhere: interrupted tail, not running, and the standing sentence says what was waiting', () => {
-    const { entry, brief } = build(cut(), { seenUuid: null, originAtrium: false });
+    const { entry, brief } = build(cut(), { seenUuid: null, originSimul: false });
     expect(brief.stations.at(-1)?.outcome).toBe('interrupted');
     expect(entry.tail.at(-1)?.outcome).toBe('interrupted');
     expect(entry.running).toBeUndefined();
     expect(entry).toMatchObject({ attention: 'quiet', standing: 'Cut off while waiting to run `npm test`', standingSource: 'label' });
   });
 
-  it('held by Atrium and busy: still running', () => {
-    const { entry } = build(cut(), { live: { live: 'atrium', busy: true } });
+  it('held by Simul and busy: still running', () => {
+    const { entry } = build(cut(), { live: { live: 'simul', busy: true } });
     expect(entry.attention).toBe('working');
     expect(entry.tail.at(-1)?.outcome).toBe('running');
   });
@@ -67,7 +67,7 @@ describe('a turn cut off with a request unanswered', () => {
 describe('a transcript with nothing to return to', () => {
   const input = (b: TranscriptBuilder): EntryInput => ({
     id: ID, slug: '-work-alpha', mtimeMs: NOW, birthtimeMs: NOW, entries: b.lines(ID).map((l) => JSON.parse(l) as RawEntry),
-    unreadable: 0, seenUuid: null, originAtrium: false, live: { live: 'none', busy: false }, pending: null, summary: null,
+    unreadable: 0, seenUuid: null, originSimul: false, live: { live: 'none', busy: false }, pending: null, summary: null,
     pinned: false, archived: false, now: NOW,
   });
 
@@ -83,7 +83,7 @@ describe('a transcript with nothing to return to', () => {
 
 describe('where a session is kept', () => {
   const asked = () => transcript().human('one').say('First.').human('two').say('Shall I go on?');
-  const terminal = { originAtrium: false };
+  const terminal = { originSimul: false };
   const lastOf = (b: TranscriptBuilder) => build(b).brief.stations.at(-1)!;
 
   it('goes by when the owner last spoke, not by what Claude did since', () => {
@@ -92,7 +92,7 @@ describe('where a session is kept', () => {
     expect(build(b).entry.updatedAt).toBeGreaterThan(lastOf(b).at);
   });
 
-  it('is Quiet only from before Atrium kept the list; after that, live or not, it stays', () => {
+  it('is Quiet only from before Simul kept the list; after that, live or not, it stays', () => {
     const b = transcript().human('one').say('Done.');
     const end = lastOf(b).endedAt!;
     expect(build(b, { ...terminal, keepingSince: end }).entry.attention).toBe('quiet');
@@ -125,7 +125,7 @@ describe('where a session is kept', () => {
     const b = asked();
     const { uuid } = lastOf(b);
     const { entry } = build(b, {
-      live: { live: 'atrium', busy: false }, pending: { kind: 'permission', text: 'Wants to run `ls`' } as never,
+      live: { live: 'simul', busy: false }, pending: { kind: 'permission', text: 'Wants to run `ls`' } as never,
       placement: { stationUuid: uuid, group: { place: 'quiet', at: NOW * 2 } },
     });
     expect(entry.attention).toBe('needs_you');

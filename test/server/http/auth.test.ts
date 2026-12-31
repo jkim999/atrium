@@ -6,7 +6,7 @@ import { DEV_ALLOWED, bearerToken, checkHost, checkOrigin, ensureToken, tokenMat
 
 let dir: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'atrium-auth-'));
+  dir = mkdtempSync(join(tmpdir(), 'simul-auth-'));
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -18,7 +18,7 @@ describe('ensureToken', () => {
     expect(await ensureToken(join(dir, 'home'))).toBe(a);
   });
 
-  it('keeps the Atrium home owner-only (0700), also when it already existed wider', async () => {
+  it('keeps the Simul home owner-only (0700), also when it already existed wider', async () => {
     await ensureToken(join(dir, 'fresh'));
     expect(statSync(join(dir, 'fresh')).mode & 0o777).toBe(0o700);
     mkdirSync(join(dir, 'wide'), { mode: 0o755 });

@@ -38,7 +38,7 @@ function makeHub(over: Partial<HubOptions> & { fold?: boolean } = {}): RunnerHub
       get: (id) => (Object.values(ids).includes(id) ? ({ id, cwd: '/work/alpha' } as SessionEntry) : null),
       touch: async () => undefined,
     },
-    state: { addAtriumSession: async () => { added += 1; return true; } },
+    state: { addSimulSession: async () => { added += 1; return true; } },
     claudeHome: homes.claudeHome,
     childPids: async () => new Set(),
     ...rest,

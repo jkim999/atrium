@@ -77,9 +77,9 @@ describe('Network', () => {
   });
 
   it('says so when the index could not be loaded, and retries', async () => {
-    useSessions.setState({ loadError: new ApiError({ code: 'network', message: "Can't reach Atrium's server.", status: 0 }) });
+    useSessions.setState({ loadError: new ApiError({ code: 'network', message: "Can't reach Simul's server.", status: 0 }) });
     show([], false);
-    expect(screen.getByRole('alert').textContent).toContain("Can't reach Atrium's server.");
+    expect(screen.getByRole('alert').textContent).toContain("Can't reach Simul's server.");
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(get).toHaveBeenCalledWith('/sessions');
   });

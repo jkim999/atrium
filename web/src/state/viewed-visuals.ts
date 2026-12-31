@@ -1,11 +1,11 @@
 /**
  * Which revision of each visual the owner has looked at, per browser, in
- * `localStorage['atrium.viewed-visuals']` as `{ sessionId: { visualId: revision } }`.
+ * `localStorage['simul.viewed-visuals']` as `{ sessionId: { visualId: revision } }`.
  * A visual whose current revision is newer than its viewed one is unviewed,
  * however it arrived: live, in a session opened later, or before a reload.
  */
 
-export const VIEWED_KEY = 'atrium.viewed-visuals';
+export const VIEWED_KEY = 'simul.viewed-visuals';
 /** A visual this browser has never shown. */
 export const NEVER_VIEWED = -1;
 

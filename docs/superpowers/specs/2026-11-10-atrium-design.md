@@ -723,3 +723,11 @@ Found by running the product on real sessions run in terminals. Each replaces th
 4. **Mid-tool.** A live terminal session with an unanswered tool call is `working` from the start, not
    only after 30 seconds; the permission hint still waits for the 30 seconds.
 5. A listed session whose transcript exists but momentarily yields no stations keeps its last entry.
+
+### 2026-12-31: renamed to Simul
+
+The product is now **Simul**; read "Atrium" in this document, the plans and the reviews as Simul.
+The command is `simul`, settings are `SIMUL_*`, state lives in `~/.simul`, and the canvas tools are
+`mcp__simul__*`. The first start moves `~/.atrium` over, `state.json` accepts the old
+`atriumSessions` key, the page moves its stored preferences, and transcripts that name
+`mcp__atrium__*` still read as canvas calls.

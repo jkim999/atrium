@@ -8,7 +8,7 @@ const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 let root: string;
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'atrium-scan-'));
+  root = mkdtempSync(join(tmpdir(), 'simul-scan-'));
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 

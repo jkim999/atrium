@@ -19,8 +19,8 @@ const git = (...args: string[]): string =>
   execFileSync('git', args, { cwd: repo, env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } }).toString().trim();
 
 beforeEach(async () => {
-  home = mkdtempSync(join(tmpdir(), 'atrium-review-home-'));
-  repo = mkdtempSync(join(tmpdir(), 'atrium-review-repo-'));
+  home = mkdtempSync(join(tmpdir(), 'simul-review-home-'));
+  repo = mkdtempSync(join(tmpdir(), 'simul-review-repo-'));
   git('init', '-q', '-b', 'main');
   mkdirSync(join(repo, 'docs'));
   writeFileSync(join(repo, 'docs/spec.md'), 'THE SPEC');
@@ -142,7 +142,7 @@ describe('ReviewService', () => {
     expect(await code(t.preview(buildId))).toBe('no_changes');
     await store.patch(buildId, { baseRef: 'abc1234' });
     expect(await code(t.start(buildId, { reviewer: 'claude' }))).toBe('bad_ref');
-    const plain = mkdtempSync(join(tmpdir(), 'atrium-plain-'));
+    const plain = mkdtempSync(join(tmpdir(), 'simul-plain-'));
     const other = await store.create({ title: 'P', cwd: plain, baseRef: null, sessionId: 'a0000009-0000-4000-8000-000000000009' });
     expect(await code(t.start(other.id, { reviewer: 'claude' }))).toBe('no_repo');
     rmSync(plain, { recursive: true });

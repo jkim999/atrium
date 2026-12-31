@@ -333,7 +333,7 @@
   align-items: flex-start;
 }
 
-/* A request Atrium holds is said as loudly as a question: it is the first thing the owner must read. */
+/* A request Simul holds is said as loudly as a question: it is the first thing the owner must read. */
 .ses-brief__request {
   max-width: 60ch;
   color: var(--text);

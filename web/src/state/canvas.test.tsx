@@ -121,13 +121,13 @@ describe('canvas store', () => {
   it('a failed PUT restores the last version the server confirmed and reports the error', async () => {
     restore = setApiForTests({
       put: vi.fn(async () => {
-        throw new ApiError({ code: 'network', message: "Can't reach Atrium's server.", status: 0 });
+        throw new ApiError({ code: 'network', message: "Can't reach Simul's server.", status: 0 });
       }),
     });
     canvas().hydrate([diagramVisual()]);
     await canvas().editSpec('v_diagram', renamed);
     expect(slice().visuals.v_diagram?.spec).toEqual(diagramSpec);
-    expect(slice().notice).toMatchObject({ tone: 'error', text: "Can't reach Atrium's server." });
+    expect(slice().notice).toMatchObject({ tone: 'error', text: "Can't reach Simul's server." });
   });
 
   it('ask, choose and approvePlan post canvas feedback and confirm', async () => {

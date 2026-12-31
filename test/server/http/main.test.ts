@@ -22,14 +22,14 @@ function freePort(): Promise<number> {
 
 type Launched = { child: ChildProcess; out: () => string; exited: Promise<number | null>; homes: Homes };
 
-/** Output is piped (no terminal) and ATRIUM_OPEN is 0: a test never opens a browser. */
+/** Output is piped (no terminal) and SIMUL_OPEN is 0: a test never opens a browser. */
 function launch(port: number, onHomes?: Homes): Launched {
   const homes = onHomes ?? makeHomes();
   if (onHomes === undefined) homesList.push(homes);
   const child = spawn('npx', ['tsx', 'server/main.ts'], {
     env: {
-      ...process.env, ATRIUM_DRIVER: 'fake', ATRIUM_HOME: homes.atriumHome, ATRIUM_CLAUDE_HOME: homes.claudeHome,
-      ATRIUM_PORT: String(port), ATRIUM_OPEN: '0',
+      ...process.env, SIMUL_DRIVER: 'fake', SIMUL_HOME: homes.simulHome, SIMUL_CLAUDE_HOME: homes.claudeHome,
+      SIMUL_PORT: String(port), SIMUL_OPEN: '0',
     },
   });
   children.push(child);
@@ -51,8 +51,8 @@ describe('server/main.ts as the entry module', () => {
   it('prints the launch URL, serves the API, and exits 0 on SIGINT', async () => {
     const port = await freePort();
     const { child, out, exited } = launch(port);
-    await waitFor(() => /Atrium: http:\/\/127\.0\.0\.1:\d+\/\?t=[0-9a-f]{64}/.test(out()));
-    expect(out()).toContain(`Atrium: http://127.0.0.1:${port}/?t=`);
+    await waitFor(() => /Simul: http:\/\/127\.0\.0\.1:\d+\/\?t=[0-9a-f]{64}/.test(out()));
+    expect(out()).toContain(`Simul: http://127.0.0.1:${port}/?t=`);
     const token = /\?t=([0-9a-f]{64})/.exec(out())![1];
     const res = await fetch(`http://127.0.0.1:${port}/api/sessions`, { headers: { authorization: `Bearer ${token}` } });
     expect(res.status).toBe(200);
@@ -67,7 +67,7 @@ describe('server/main.ts as the entry module', () => {
     try {
       const { out, exited } = launch(port);
       expect(await exited).toBe(1);
-      expect(out()).toContain(`Port ${port} is in use by something else. Set ATRIUM_PORT to another port.`);
+      expect(out()).toContain(`Port ${port} is in use by something else. Set SIMUL_PORT to another port.`);
     } finally {
       blocker.close();
     }
@@ -76,11 +76,11 @@ describe('server/main.ts as the entry module', () => {
   it('started a second time on the same home, points at the one already running and exits 0', async () => {
     const port = await freePort();
     const first = launch(port);
-    await waitFor(() => first.out().includes('Atrium: http://'));
+    await waitFor(() => first.out().includes('Simul: http://'));
     const link = /http:\/\/127\.0\.0\.1:\d+\/\?t=[0-9a-f]{64}/.exec(first.out())![0];
     const second = launch(port, first.homes);
     expect(await second.exited).toBe(0);
-    expect(second.out()).toContain(`Atrium is already running: ${link}`);
+    expect(second.out()).toContain(`Simul is already running: ${link}`);
     first.child.kill('SIGINT');
     expect(await first.exited).toBe(0);
   }, 60000);

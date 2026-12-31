@@ -123,7 +123,7 @@ const MACHINE_TEXT_PREFIXES = [
 
 /**
  * A typed prompt. Interactive prompts carry `origin: { kind: 'human' }`; SDK prompts
- * (including Atrium's own sessions) carry no origin at all. Any other origin kind
+ * (including Simul's own sessions) carry no origin at all. Any other origin kind
  * (peer messages, task notifications, channels) is injected, not typed.
  */
 export function isHumanPrompt(entry: RawEntry): boolean {

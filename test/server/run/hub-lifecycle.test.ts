@@ -49,7 +49,7 @@ function makeHub(over: Partial<HubOptions> = {}): RunnerHub {
       get: (id) => (Object.values(ids).includes(id) ? ({ id, cwd: '/work/alpha', tail: tail('st-old') } as unknown as SessionEntry) : null),
       touch: async () => undefined,
     },
-    state: { addAtriumSession: async () => true },
+    state: { addSimulSession: async () => true },
     claudeHome: homes.claudeHome,
     childPids: async () => new Set(),
     ...over,
@@ -107,10 +107,10 @@ describe('one driver per session id', () => {
   });
 
   it('parallel creates cannot exceed the cap', async () => {
-    const h = makeHub({ maxRunning: 2, state: { addAtriumSession: async () => { await sleep(20); return true; } } });
+    const h = makeHub({ maxRunning: 2, state: { addSimulSession: async () => { await sleep(20); return true; } } });
     await h.continue(ids.plain);
     await h.send(ids.plain, 'go slow');
-    const results = await Promise.all([1, 2, 3].map(() => code(h.create({ cwd: homes.atriumHome, prompt: 'go slow' }))));
+    const results = await Promise.all([1, 2, 3].map(() => code(h.create({ cwd: homes.simulHome, prompt: 'go slow' }))));
     expect(h.size).toBeLessThanOrEqual(2);
     expect(results.filter((r) => r === 'too_many_running').length).toBe(2);
   });

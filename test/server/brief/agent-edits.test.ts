@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { agentEdits, editsInLine } from '../../../server/brief/agent-edits';
 
 const ID = '12345678-1234-4234-8234-123456789012';
-const root = mkdtempSync(join(tmpdir(), 'atrium-agent-edits-'));
+const root = mkdtempSync(join(tmpdir(), 'simul-agent-edits-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const use = (name: string, input: Record<string, unknown>): string =>

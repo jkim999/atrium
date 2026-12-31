@@ -125,12 +125,12 @@ describe('NewSession', () => {
   });
 
   it('shows any other failure beside the Start button', async () => {
-    post.mockRejectedValue(new ApiError({ code: 'network', message: "Can't reach Atrium's server.", status: 0 }));
+    post.mockRejectedValue(new ApiError({ code: 'network', message: "Can't reach Simul's server.", status: 0 }));
     show();
     await userEvent.type(screen.getByRole('combobox', { name: 'Directory' }), '/work/atlas');
     await userEvent.type(screen.getByRole('textbox', { name: 'First message' }), 'Hello');
     await userEvent.click(screen.getByRole('button', { name: 'Start' }));
-    expect((await screen.findByRole('alert')).textContent).toContain("Can't reach Atrium's server.");
+    expect((await screen.findByRole('alert')).textContent).toContain("Can't reach Simul's server.");
   });
 
   it('asks for a directory and a message before posting', async () => {

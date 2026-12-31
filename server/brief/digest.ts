@@ -19,7 +19,7 @@ export type BriefInput = {
   live: { busy: boolean } | null;
   pending: Brief['pending'];
   summary: Summary | null;
-  originAtrium: boolean;
+  originSimul: boolean;
   /** Every entry of the file (not only the chain); lets a rewound-away seen mark be placed. */
   entries?: RawEntry[];
   /** Files edited by subagents, keyed by the Agent call that started each one. */
@@ -27,7 +27,7 @@ export type BriefInput = {
   /** When the stored seen mark was made. */
   seenAt?: number | null;
   /**
-   * When Atrium began keeping watch. Given for sessions the owner runs in a terminal: a last
+   * When Simul began keeping watch. Given for sessions the owner runs in a terminal: a last
    * turn that finished after it, and after any mark on it, has not been looked at here.
    */
   newsSince?: number;
@@ -234,13 +234,13 @@ const ENDED: ReadonlySet<Outcome> = new Set<Outcome>(['done', 'error']);
 /**
  * Did the last turn finish after the owner last looked? Typing a prompt proves they saw what came
  * before it, not the reply to it: that reply is news until a mark on the turn is made after its
- * work ended. For a terminal session nothing before Atrium kept watch counts as news.
+ * work ended. For a terminal session nothing before Simul kept watch counts as news.
  */
 function endedUnlooked(input: BriefInput, last: StationCut, markOnLast: boolean): boolean {
   const worked = workedAt(last);
   if (worked === null) return false;
   const looked = markOnLast ? (input.seenAt ?? null) : null;
-  if (input.originAtrium) return looked !== null && worked > looked;
+  if (input.originSimul) return looked !== null && worked > looked;
   if (input.markedUnseen === true) return true;
   if (input.newsSince === undefined) return false;
   return worked > Math.max(input.newsSince, looked ?? 0);
@@ -248,10 +248,10 @@ function endedUnlooked(input: BriefInput, last: StationCut, markOnLast: boolean)
 
 type SeenThrough = { mark: number; implicit: number };
 
-/** The stored mark's station, and for non-Atrium sessions the later of it and the last typed station. */
+/** The stored mark's station, and for non-Simul sessions the later of it and the last typed station. */
 function seenThrough(input: BriefInput, cuts: StationCut[]): SeenThrough {
   const mark = markIndex(input.seenUuid, cuts, input.entries);
-  if (input.originAtrium) return { mark, implicit: mark };
+  if (input.originSimul) return { mark, implicit: mark };
   const lastTyped = cuts.reduce((acc, c, i) => (c.kind === 'canvas' ? acc : i), -1);
   return { mark, implicit: Math.max(mark, lastTyped) };
 }

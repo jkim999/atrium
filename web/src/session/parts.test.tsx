@@ -129,7 +129,7 @@ describe('QuestionCard', () => {
       questions: [
         { question: 'Which store?', header: 'Store', multiSelect: false, options: [{ label: 'Postgres', description: 'Relational' }, { label: 'SQLite' }] },
         { question: 'Which checks?', multiSelect: true, options: [{ label: 'Lint' }, { label: 'Types' }, { label: 'Tests' }] },
-        { question: 'Name?', multiSelect: false, options: [{ label: 'atrium' }] },
+        { question: 'Name?', multiSelect: false, options: [{ label: 'simul' }] },
       ],
     });
     render(<QuestionCard request={request} onDecide={onDecide} />);

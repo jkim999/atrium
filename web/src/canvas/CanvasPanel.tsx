@@ -66,7 +66,7 @@ function NoticeLine({ notice, onClear }: { notice: CanvasNotice; onClear: (key: 
 function ReadOnlyLine({ onFork }: { onFork: () => void }) {
   return (
     <div className="canvas-readonly">
-      <p>View only. This session isn't running in Atrium, so the canvas can't send anything to Claude.</p>
+      <p>View only. This session isn't running in Simul, so the canvas can't send anything to Claude.</p>
       <Button size="sm" variant="quiet" icon={<GitFork size={14} aria-hidden="true" />} onClick={onFork}>
         Continue as a fork
       </Button>
@@ -107,7 +107,7 @@ export function CanvasPanel({ sessionId, entry, visuals, unreadableVisuals, onSe
   const state = useCanvas(sessionId);
   const rootRef = useRef<HTMLElement>(null);
   const tabsId = useId();
-  const readOnly = entry.live !== 'atrium';
+  const readOnly = entry.live !== 'simul';
 
   useLayoutEffect(() => canvas.hydrate(visuals, unreadableVisuals), [canvas, visuals, unreadableVisuals]);
   useOnScreen(rootRef, canvas);

@@ -57,7 +57,7 @@ export const REVIEW_JSON_SCHEMA = {
 /** A fence delimiter that does not occur in what it fences. */
 function fenceFor(content: string): string {
   for (;;) {
-    const token = `ATRIUM-${randomBytes(6).toString('hex')}`;
+    const token = `SIMUL-${randomBytes(6).toString('hex')}`;
     if (!content.includes(token)) return token;
   }
 }

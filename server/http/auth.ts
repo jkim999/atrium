@@ -4,23 +4,23 @@ import { join } from 'node:path';
 
 const TOKEN_RE = /^[0-9a-f]{64}$/;
 
-/** Extra Host/Origin values accepted only when `ATRIUM_DEV=1` (the Vite dev server proxies here). */
+/** Extra Host/Origin values accepted only when `SIMUL_DEV=1` (the Vite dev server proxies here). */
 export const DEV_ALLOWED = {
   hosts: ['127.0.0.1:5173', 'localhost:5173'],
   origins: ['http://127.0.0.1:5173', 'http://localhost:5173'],
 } as const;
 
-/** Opt-in: only the `dev` script sets ATRIUM_DEV=1, so `npm start` never accepts the dev origins. */
-export const isDevMode = (env: NodeJS.ProcessEnv = process.env): boolean => env.ATRIUM_DEV === '1';
+/** Opt-in: only the `dev` script sets SIMUL_DEV=1, so `npm start` never accepts the dev origins. */
+export const isDevMode = (env: NodeJS.ProcessEnv = process.env): boolean => env.SIMUL_DEV === '1';
 
-/** Read `<atriumHome>/token`, or create it (32 random bytes as hex, mode 0600). */
-export async function ensureToken(atriumHome: string): Promise<string> {
-  const path = join(atriumHome, 'token');
+/** Read `<simulHome>/token`, or create it (32 random bytes as hex, mode 0600). */
+export async function ensureToken(simulHome: string): Promise<string> {
+  const path = join(simulHome, 'token');
   const existing = await readValid(path);
   if (existing !== null) return existing;
-  await mkdir(atriumHome, { recursive: true, mode: 0o700 });
+  await mkdir(simulHome, { recursive: true, mode: 0o700 });
   // Owner-only: other local users must not list session ids or activity times.
-  await chmod(atriumHome, 0o700);
+  await chmod(simulHome, 0o700);
   const token = randomBytes(32).toString('hex');
   try {
     await writeFile(path, `${token}\n`, { mode: 0o600, flag: 'wx' });

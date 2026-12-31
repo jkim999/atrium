@@ -16,7 +16,7 @@ const git = (...args: string[]): string =>
   execFileSync('git', args, { cwd: repo, env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } }).toString().trim();
 
 beforeEach(() => {
-  repo = mkdtempSync(join(tmpdir(), 'atrium-build-routes-'));
+  repo = mkdtempSync(join(tmpdir(), 'simul-build-routes-'));
   git('init', '-q', '-b', 'main');
   writeFileSync(join(repo, 'a.ts'), 'export const a = 1;\n');
   git('add', '-A');
@@ -59,7 +59,7 @@ describe('build routes', () => {
   it('tracks a session as a build, from the commit it stands on', async () => {
     s = await startRunServer({ standard: false });
     const { sessionId, build } = await tracked();
-    expect(build).toMatchObject({ sessionIds: [sessionId], baseRef: git('rev-parse', 'HEAD'), cwd: expect.stringContaining('atrium-build-routes-'), openFindings: 0 });
+    expect(build).toMatchObject({ sessionIds: [sessionId], baseRef: git('rev-parse', 'HEAD'), cwd: expect.stringContaining('simul-build-routes-'), openFindings: 0 });
     expect(build.title.length).toBeGreaterThan(0);
     expect((await s.api('/api/builds')).body.data).toHaveLength(1);
     await until(async () => (await s.api(`/api/sessions/${sessionId}`)).body.data.entry.build?.id === build.id);

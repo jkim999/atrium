@@ -19,11 +19,11 @@ export async function readJson<T>(path: string, schema: ZodType<T>, fallback: T)
     return schema.parse(JSON.parse(text));
   } catch (err) {
     const moved = `${path}.corrupt-${Date.now()}`;
-    console.warn(`[atrium] ${path} is invalid (${(err as Error).message.slice(0, 120)}); moved to ${moved}`);
+    console.warn(`[simul] ${path} is invalid (${(err as Error).message.slice(0, 120)}); moved to ${moved}`);
     try {
       await rename(path, moved);
     } catch (renameErr) {
-      console.warn(`[atrium] could not move ${path}: ${(renameErr as Error).message}`);
+      console.warn(`[simul] could not move ${path}: ${(renameErr as Error).message}`);
     }
     return fallback;
   }

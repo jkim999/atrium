@@ -41,7 +41,7 @@ export function makeBrief(partial: Partial<Brief> = {}): Brief {
 export function makeDetail(
   partial: Partial<Omit<SessionDetail, 'entry' | 'brief'>> & { entry?: Partial<SessionEntry>; brief?: Partial<Brief> } = {},
 ): SessionDetail {
-  const entry = makeEntry({ live: 'atrium', ...partial.entry });
+  const entry = makeEntry({ live: 'simul', ...partial.entry });
   return {
     visuals: [],
     unreadableVisuals: [],

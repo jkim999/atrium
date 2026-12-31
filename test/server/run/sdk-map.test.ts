@@ -29,9 +29,9 @@ describe('sdk-map', () => {
       .toEqual({ behavior: 'allow', updatedInput: updated });
   });
 
-  it('isCanvasServer trusts source sdk with name atrium only', () => {
-    expect(isCanvasServer({ name: 'atrium', source: 'sdk' })).toBe(true);
-    expect(isCanvasServer({ name: 'atrium', source: 'project' })).toBe(false);
+  it('isCanvasServer trusts source sdk with name simul only', () => {
+    expect(isCanvasServer({ name: 'simul', source: 'sdk' })).toBe(true);
+    expect(isCanvasServer({ name: 'simul', source: 'project' })).toBe(false);
     expect(isCanvasServer({ name: 'other', source: 'sdk' })).toBe(false);
     expect(isCanvasServer(undefined)).toBe(false);
   });

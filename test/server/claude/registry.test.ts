@@ -87,9 +87,9 @@ describe('findTranscript', () => {
   });
   it('never follows a symlinked transcript', async () => {
     standardHome(homes.claudeHome);
-    mkdirSync(homes.atriumHome, { recursive: true });
+    mkdirSync(homes.simulHome, { recursive: true });
     const dirs = readdirSync(join(homes.claudeHome, 'projects'));
-    const outside = join(homes.atriumHome, 'elsewhere.jsonl');
+    const outside = join(homes.simulHome, 'elsewhere.jsonl');
     writeFileSync(outside, '{}\n');
     const id = 'abcdefab-abcd-4bcd-8bcd-abcdefabcdef';
     symlinkSync(outside, join(homes.claudeHome, 'projects', dirs[0]!, `${id}.jsonl`));
@@ -99,23 +99,23 @@ describe('findTranscript', () => {
 
 describe('loadConfig', () => {
   it('uses env overrides', () => {
-    expect(loadConfig({ ATRIUM_CLAUDE_HOME: '/c', ATRIUM_HOME: '/a', ATRIUM_PORT: '5000', ATRIUM_DRIVER: 'fake' })).toEqual({
-      claudeHome: '/c', atriumHome: '/a', port: 5000, driver: 'fake',
+    expect(loadConfig({ SIMUL_CLAUDE_HOME: '/c', SIMUL_HOME: '/a', SIMUL_PORT: '5000', SIMUL_DRIVER: 'fake' })).toEqual({
+      claudeHome: '/c', simulHome: '/a', port: 5000, driver: 'fake',
     });
   });
   it('defaults', () => {
     const c = loadConfig({}, {});
     expect(c).toMatchObject({ port: 4317, driver: 'sdk' });
     expect(c.claudeHome.endsWith('.claude')).toBe(true);
-    expect(c.atriumHome.endsWith('.atrium')).toBe(true);
+    expect(c.simulHome.endsWith('.simul')).toBe(true);
   });
   it('refuses the real homes under a test runner', () => {
     expect(() => loadConfig({}, { VITEST: 'true' })).toThrow(/must not be used/);
-    expect(() => loadConfig({ ATRIUM_CLAUDE_HOME: '/c' }, { NODE_ENV: 'test' })).toThrow(/must not be used/);
-    expect(loadConfig({ ATRIUM_CLAUDE_HOME: '/c', ATRIUM_HOME: '/a' }, { VITEST: 'true' }).claudeHome).toBe('/c');
+    expect(() => loadConfig({ SIMUL_CLAUDE_HOME: '/c' }, { NODE_ENV: 'test' })).toThrow(/must not be used/);
+    expect(loadConfig({ SIMUL_CLAUDE_HOME: '/c', SIMUL_HOME: '/a' }, { VITEST: 'true' }).claudeHome).toBe('/c');
   });
   it('rejects a bad port or driver', () => {
-    expect(() => loadConfig({ ATRIUM_PORT: 'abc' })).toThrow();
-    expect(() => loadConfig({ ATRIUM_DRIVER: 'x' })).toThrow();
+    expect(() => loadConfig({ SIMUL_PORT: 'abc' })).toThrow();
+    expect(() => loadConfig({ SIMUL_DRIVER: 'x' })).toThrow();
   });
 });

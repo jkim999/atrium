@@ -40,8 +40,8 @@ export const SessionEntrySchema = z.object({
   updatedAt: z.number(),
   /** Its place in its group, highest first: when the owner last spoke to it, or where they moved it since. */
   sortAt: z.number(),
-  origin: z.enum(['atrium', 'terminal', 'programmatic']),
-  live: z.enum(['atrium', 'external', 'none']),
+  origin: z.enum(['simul', 'terminal', 'programmatic']),
+  live: z.enum(['simul', 'external', 'none']),
   externalPid: z.number().optional(),
   alsoOpenPid: z.number().optional(),
   attention: AttentionSchema,

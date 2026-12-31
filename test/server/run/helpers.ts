@@ -33,7 +33,7 @@ export async function startRunServer(opts: RunStartOptions = {}): Promise<RunSer
   });
   const events: ServerEvent[] = [];
   s.runner.on('event', (e: ServerEvent) => events.push(e));
-  const cwd = mkdtempSync(join(tmpdir(), 'atrium-cwd-'));
+  const cwd = mkdtempSync(join(tmpdir(), 'simul-cwd-'));
   const waitFor: RunServer['waitFor'] = (type, pred = () => true, ms = 5000) =>
     until(() => events.find((e) => e.type === type && pred(e as never)) as never, ms);
   return {

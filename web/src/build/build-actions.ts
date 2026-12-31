@@ -21,7 +21,7 @@ export function looksLikeBuild(brief: Brief): boolean {
   return brief.files.some((file) => isSpecPath(file.path) || isPlanPath(file.path));
 }
 
-const OFFER_KEY = 'atrium.build-offer-dismissed';
+const OFFER_KEY = 'simul.build-offer-dismissed';
 
 export function offerDismissed(sessionId: string): boolean {
   try {

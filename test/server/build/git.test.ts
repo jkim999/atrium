@@ -16,7 +16,7 @@ const commit = (message: string): string => {
 const code = (p: Promise<unknown>): Promise<unknown> => p.then(() => 'resolved', (e: unknown) => (e instanceof GitError ? e.code : e));
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'atrium-git-'));
+  dir = mkdtempSync(join(tmpdir(), 'simul-git-'));
   run('init', '-q', '-b', 'main');
   writeFileSync(join(dir, 'a.txt'), 'one\n');
 });
@@ -60,7 +60,7 @@ describe('git helpers', () => {
     expect(await code(resolveRef(dir, 'HEAD..main'))).toBe('bad_ref');
     expect(await code(resolveRef(dir, 'a b'))).toBe('bad_ref');
     expect(await resolveRef(dir, 'HEAD')).toMatch(/^[0-9a-f]{40}$/);
-    const plain = mkdtempSync(join(tmpdir(), 'atrium-plain-'));
+    const plain = mkdtempSync(join(tmpdir(), 'simul-plain-'));
     expect(await isRepo(plain)).toBe(false);
     expect(await code(diffSince(plain, 'HEAD'))).toBe('not_a_repo');
     rmSync(plain, { recursive: true });

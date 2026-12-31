@@ -1,7 +1,7 @@
 # Design
 
 Recorded from the built interface on 2026-11-10. Product truth is in `PRODUCT.md`;
-this file describes how Atrium looks and moves, and the rules new work must keep.
+this file describes how Simul looks and moves, and the rules new work must keep.
 
 ## The world: a transit diagram
 
@@ -138,7 +138,7 @@ Reference: conductor.build (2026-12-29). The stations stay; the furniture around
   verb kept for the whole turn, then time, tokens, and the step ("running Bash", "writing",
   "thinking with high effort"). Each fact shows only when it is known. For a terminal session
   all of it comes from the transcript by way of the index, never from the loaded conversation,
-  which does not move; "writing" and "thinking" are streamed, so only a session Atrium runs can
+  which does not move; "writing" and "thinking" are streamed, so only a session Simul runs can
   say them. Its row is kept when idle, so nothing moves.
 
 ## The phase track

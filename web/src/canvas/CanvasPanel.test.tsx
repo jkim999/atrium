@@ -29,8 +29,8 @@ const changed = (visual: Visual): ServerEvent => ({ type: 'visual.changed', sess
 const plate = (id: string) => document.querySelector<HTMLElement>(`[data-node-id="${id}"]`);
 const feedbackPath = `/sessions/${SESSION_ID}/canvas/feedback`;
 
-type Options = { visuals?: Visual[]; unreadable?: { id: string; raw: string }[]; live?: 'atrium' | 'external' | 'none' };
-function show({ visuals = [diagramVisual()], unreadable = [], live: held = 'atrium' }: Options = {}) {
+type Options = { visuals?: Visual[]; unreadable?: { id: string; raw: string }[]; live?: 'simul' | 'external' | 'none' };
+function show({ visuals = [diagramVisual()], unreadable = [], live: held = 'simul' }: Options = {}) {
   const onSend = vi.fn();
   const onFork = vi.fn();
   render(
@@ -236,7 +236,7 @@ describe('CanvasPanel', () => {
 
   it('read-only mode renders no ask field and says why', async () => {
     const { user, onFork } = show({ live: 'external' });
-    expect(screen.getByText(/View only\. This session isn't running in Atrium/)).toBeInTheDocument();
+    expect(screen.getByText(/View only\. This session isn't running in Simul/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ask about this' })).toBeNull();
     await waitFor(() => expect(plate('gateway')).not.toBeNull());
     await user.click(plate('gateway')!);
@@ -266,7 +266,7 @@ describe('CanvasPanel', () => {
 
   it('the empty canvas of an observed session offers a fork instead', async () => {
     const { user, onFork } = show({ visuals: [], live: 'external' });
-    expect(screen.getByText('The canvas is available for sessions running in Atrium')).toBeInTheDocument();
+    expect(screen.getByText('The canvas is available for sessions running in Simul')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Ask Claude to draw' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Continue as a fork' }));
     expect(onFork).toHaveBeenCalled();

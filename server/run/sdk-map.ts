@@ -12,7 +12,7 @@ import { CANVAS_SERVER, type CanvasToolResult, type DriverPermissionReply, type 
 export const STDERR_BYTES = 4096;
 const CRASH_DETAIL_MAX = 200;
 
-/** The message Atrium sends: its own uuid and `origin: { kind: 'human' }` (spec §14). */
+/** The message Simul sends: its own uuid and `origin: { kind: 'human' }` (spec §14). */
 export function userMessage(m: SentMessage): SDKUserMessage {
   return {
     type: 'user',
@@ -33,7 +33,7 @@ export function toPermissionResult(
   return { behavior: 'allow', updatedInput: reply.updatedInput ?? input, ...(always && { updatedPermissions: suggestions }) };
 }
 
-/** Atrium's own in-process server: trusted by source, never by name alone. */
+/** Simul's own in-process server: trusted by source, never by name alone. */
 export function isCanvasServer(server: { name: string; source: string } | undefined): boolean {
   return server?.source === 'sdk' && server.name === CANVAS_SERVER;
 }

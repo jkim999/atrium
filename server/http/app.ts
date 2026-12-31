@@ -23,7 +23,7 @@ export const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../dist/web', import.m
 export type CreatedApp = { app: Hono; attachWs(server: Server): void; sockets: Sockets };
 
 function logError(context: string, err: unknown): void {
-  console.error(`atrium: ${context}`, err);
+  console.error(`simul: ${context}`, err);
 }
 
 /**

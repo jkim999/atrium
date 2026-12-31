@@ -73,7 +73,7 @@ class SdkSession implements DriverSession {
       if (!this.closedByUs) yield { type: 'error', message: crashMessage(this.stderr.lastLine()) };
     } catch (err) {
       if (!this.closedByUs) {
-        console.error('atrium: claude code session failed', err, this.stderr.text());
+        console.error('simul: claude code session failed', err, this.stderr.text());
         yield { type: 'error', message: crashMessage(this.stderr.lastLine()) };
       }
     } finally {
@@ -90,7 +90,7 @@ class SdkSession implements DriverSession {
     try {
       await this.q.interrupt();
     } catch (err) {
-      console.warn('[atrium] interrupt failed:', err);
+      console.warn('[simul] interrupt failed:', err);
     }
   }
 

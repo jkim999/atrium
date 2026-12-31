@@ -14,13 +14,20 @@ const PlacementSchema = z.object({
   sortAt: z.number().optional(),
 });
 const SettingsSchema = z.object({ autoSummary: z.boolean().default(true), builds: z.boolean().default(true) });
-const StateSchema = z.object({
-  /** When Atrium first kept watch on this home; turns that ended before it are not news (spec §6.3). */
+/** The name this key had while Simul was called Atrium. */
+const fromOldNames = (raw: unknown): unknown => {
+  if (typeof raw !== 'object' || raw === null || !('atriumSessions' in raw)) return raw;
+  const { atriumSessions, ...rest } = raw;
+  return { simulSessions: atriumSessions, ...rest };
+};
+
+const StateSchema = z.preprocess(fromOldNames, z.object({
+  /** When Simul first kept watch on this home; turns that ended before it are not news (spec §6.3). */
   since: z.number().optional(),
   seen: z.record(z.string(), SeenSchema).default({}),
   /** Sessions the owner marked unseen, until they are next marked seen. */
   unseen: z.array(z.string()).default([]),
-  atriumSessions: z.array(z.string()).default([]),
+  simulSessions: z.array(z.string()).default([]),
   pins: z.array(z.string()).default([]),
   archived: z.array(z.string()).default([]),
   /** When sessions began to stay on the list until moved to Quiet; what had ended by then starts out Quiet. */
@@ -29,7 +36,7 @@ const StateSchema = z.object({
   kept: z.array(z.string()).default([]),
   placements: z.record(z.string(), PlacementSchema).default({}),
   settings: SettingsSchema.default({ autoSummary: true, builds: true }),
-});
+}));
 
 export type SeenMark = z.infer<typeof SeenSchema>;
 export type Placement = z.infer<typeof PlacementSchema>;
@@ -37,31 +44,31 @@ export type Settings = z.infer<typeof SettingsSchema>;
 type StateData = z.infer<typeof StateSchema>;
 
 /** Emitted as `'changed'` after every persisted mutation; `id` is '' for settings. */
-export type StateChange = { kind: 'seen' | 'atrium' | 'pin' | 'archive' | 'place' | 'summary' | 'settings'; id: string };
+export type StateChange = { kind: 'seen' | 'simul' | 'pin' | 'archive' | 'place' | 'summary' | 'settings'; id: string };
 
-const EMPTY: StateData = { seen: {}, unseen: [], atriumSessions: [], pins: [], archived: [], kept: [], placements: {}, settings: { autoSummary: true, builds: true } };
+const EMPTY: StateData = { seen: {}, unseen: [], simulSessions: [], pins: [], archived: [], kept: [], placements: {}, settings: { autoSummary: true, builds: true } };
 
 function toggled(list: readonly string[], id: string, on: boolean): string[] {
   const rest = list.filter((x) => x !== id);
   return on ? [...rest, id] : rest;
 }
 
-/** Atrium's own small state: seen marks, pins, archive, Atrium-run ids, settings, summaries. */
-export class AtriumState extends EventEmitter {
+/** Simul's own small state: seen marks, pins, archive, Simul-run ids, settings, summaries. */
+export class SimulState extends EventEmitter {
   private data: StateData = EMPTY;
   private readonly summaries = new Map<string, Summary | null>();
 
-  constructor(private readonly atriumHome: string) {
+  constructor(private readonly simulHome: string) {
     super();
   }
 
   private get statePath(): string {
-    return join(this.atriumHome, 'state.json');
+    return join(this.simulHome, 'state.json');
   }
 
   private summaryPath(id: string): string {
     if (!SESSION_ID_RE.test(id)) throw new Error(`invalid session id "${id}"`);
-    return join(this.atriumHome, 'sessions', id, 'summary.json');
+    return join(this.simulHome, 'sessions', id, 'summary.json');
   }
 
   async load(): Promise<void> {
@@ -75,7 +82,7 @@ export class AtriumState extends EventEmitter {
     }
   }
 
-  /** When Atrium began keeping watch on this home. */
+  /** When Simul began keeping watch on this home. */
   get watchingSince(): number {
     return this.data.since ?? 0;
   }
@@ -154,14 +161,14 @@ export class AtriumState extends EventEmitter {
     return this.data.unseen.includes(id);
   }
 
-  isAtriumSession(id: string): boolean {
-    return this.data.atriumSessions.includes(id);
+  isSimulSession(id: string): boolean {
+    return this.data.simulSessions.includes(id);
   }
 
-  async addAtriumSession(id: string): Promise<boolean> {
-    if (!this.isAtriumSession(id)) {
-      const atriumSessions = [...this.data.atriumSessions, id];
-      await this.update({ ...this.data, atriumSessions }, { kind: 'atrium', id });
+  async addSimulSession(id: string): Promise<boolean> {
+    if (!this.isSimulSession(id)) {
+      const simulSessions = [...this.data.simulSessions, id];
+      await this.update({ ...this.data, simulSessions }, { kind: 'simul', id });
     }
     return true;
   }

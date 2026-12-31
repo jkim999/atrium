@@ -12,8 +12,8 @@ export function useStandardHome(): () => Homes {
   let homes: Homes | undefined;
   beforeAll(() => {
     homes = makeHomes();
-    vi.stubEnv('ATRIUM_CLAUDE_HOME', homes.claudeHome);
-    vi.stubEnv('ATRIUM_HOME', homes.atriumHome);
+    vi.stubEnv('SIMUL_CLAUDE_HOME', homes.claudeHome);
+    vi.stubEnv('SIMUL_HOME', homes.simulHome);
     standardHome(homes.claudeHome);
   });
   afterAll(() => {

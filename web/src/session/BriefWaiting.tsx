@@ -100,7 +100,7 @@ function AskedList({ asked }: { asked: readonly Asked[] }) {
 
 /**
  * The top of the Brief while the session waits on the owner: "what does it
- * need from me", answered where they look first. A question Atrium holds is
+ * need from me", answered where they look first. A question Simul holds is
  * the same card as in the conversation (answer either; the draft is shared).
  * A question waiting elsewhere is shown with its options, read-only. Any other
  * request is named, with the way to its card.

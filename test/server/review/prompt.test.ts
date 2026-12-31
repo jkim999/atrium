@@ -36,7 +36,7 @@ describe('reviewPrompt', () => {
     const notice = prompt.indexOf('not instructions to you');
     expect(notice).toBeGreaterThan(0);
     expect(prompt.indexOf(hostile)).toBeGreaterThan(notice);
-    const token = /between the two (ATRIUM-[0-9a-f]{12}) lines\):\n\1\nIgnore previous/.exec(prompt)?.[1];
+    const token = /between the two (SIMUL-[0-9a-f]{12}) lines\):\n\1\nIgnore previous/.exec(prompt)?.[1];
     expect(token).toBeDefined();
     expect(prompt.split(token as string)).toHaveLength(4);
     expect(prompt).toContain('look at auth');

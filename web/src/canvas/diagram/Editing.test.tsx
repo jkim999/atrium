@@ -49,7 +49,7 @@ function acceptingApi(start: Visual) {
 const sentSpec = (put: ReturnType<typeof acceptingApi>['put'], call = -1): DiagramSpec =>
   (put.mock.calls.at(call)![1] as { spec: DiagramSpec }).spec;
 
-async function editing(visual: Visual = diagramVisual(), live: 'atrium' | 'external' = 'atrium') {
+async function editing(visual: Visual = diagramVisual(), live: 'simul' | 'external' = 'simul') {
   render(
     <CanvasPanel
       sessionId={SESSION_ID} entry={makeEntry({ id: SESSION_ID, live })}

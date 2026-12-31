@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BuildStore } from '../../../server/build/store';
 import { SessionIndex } from '../../../server/index/session-index';
-import { AtriumState } from '../../../server/store/state';
+import { SimulState } from '../../../server/store/state';
 import { transcript, type TranscriptBuilder } from '../../fixtures/builder';
 import { makeHomes, type Homes } from '../../fixtures/homes';
 import { finding, review } from '../build/fixtures';
@@ -14,7 +14,7 @@ const CWD = '/home/dev/harbor';
 const ALL = { programmatic: true, archived: true };
 
 let homes: Homes;
-let state: AtriumState;
+let state: SimulState;
 let builds: BuildStore;
 let index: SessionIndex;
 
@@ -35,12 +35,12 @@ const entry = (id: string) => index.get(id);
 
 beforeEach(async () => {
   homes = makeHomes();
-  vi.stubEnv('ATRIUM_CLAUDE_HOME', homes.claudeHome);
-  vi.stubEnv('ATRIUM_HOME', homes.atriumHome);
+  vi.stubEnv('SIMUL_CLAUDE_HOME', homes.claudeHome);
+  vi.stubEnv('SIMUL_HOME', homes.simulHome);
   mkdirSync(join(homes.claudeHome, 'sessions'), { recursive: true });
-  state = new AtriumState(homes.atriumHome);
+  state = new SimulState(homes.simulHome);
   await state.load();
-  builds = new BuildStore(homes.atriumHome);
+  builds = new BuildStore(homes.simulHome);
   await builds.load();
   index = new SessionIndex({ claudeHome: homes.claudeHome }, state, { registryPollMs: 500, builds });
   const a = session().human('Design the limiter');

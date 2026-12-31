@@ -31,7 +31,7 @@ export async function descendantPids(root: number = process.pid): Promise<Set<nu
     const { stdout } = await exec('ps', ['-A', '-o', 'pid=,ppid='], { env: { ...process.env, LC_ALL: 'C' } });
     return descendantsOf(parsePsTable(stdout), root);
   } catch (err) {
-    console.warn('[atrium] could not list child processes:', err);
+    console.warn('[simul] could not list child processes:', err);
     return new Set();
   }
 }

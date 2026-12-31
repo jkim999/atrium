@@ -8,7 +8,7 @@ import { readJson, writeJsonAtomic } from '../../../server/store/files';
 const Schema = z.object({ n: z.number() });
 let dir: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'atrium-files-'));
+  dir = mkdtempSync(join(tmpdir(), 'simul-files-'));
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });

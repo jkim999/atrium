@@ -27,7 +27,7 @@ function start(script: Script): { h: RunnerHub; sdk: ScriptedSdk } {
   hub = new RunnerHub({
     driver: new SdkDriver(sdk.queryFn),
     index: { get: (id) => (id === KNOWN ? ({ id, cwd: '/tmp', tail: [] } as unknown as SessionEntry) : null), touch: async () => undefined },
-    state: { addAtriumSession: async () => true },
+    state: { addSimulSession: async () => true },
     claudeHome: '/nonexistent',
     childPids: async () => new Set(),
     registry: async () => [],

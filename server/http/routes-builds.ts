@@ -11,7 +11,7 @@ import type { SessionIndex } from '../index/session-index';
 import { findingsMessage } from '../review/prompt';
 import { BUILDS_OFF, ReviewError, type ReviewActivity, type ReviewService } from '../review/service';
 import type { RunnerHub } from '../run/runner-hub';
-import type { AtriumState } from '../store/state';
+import type { SimulState } from '../store/state';
 import { HttpError, ok, parseBody } from './envelope';
 import { hubCall } from './routes-run';
 import type { Sockets } from './ws';
@@ -22,7 +22,7 @@ export type BuildRouteDeps = {
   builds: BuildStore;
   reviews: ReviewService;
   index: SessionIndex;
-  state: Pick<AtriumState, 'settings'>;
+  state: Pick<SimulState, 'settings'>;
   runner?: RunnerHub;
 };
 

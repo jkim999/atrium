@@ -1,11 +1,11 @@
 /**
  * The side panel's sizes, tab and collapsed state, remembered in
- * `localStorage['atrium.panel']`. Each tab keeps its own width: the Brief is a
+ * `localStorage['simul.panel']`. Each tab keeps its own width: the Brief is a
  * reading column, the Canvas needs room for a diagram.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export const PANEL_KEY = 'atrium.panel';
+export const PANEL_KEY = 'simul.panel';
 export const PANEL_MIN = 320;
 export const PANEL_DEFAULT = 420;
 export const CANVAS_MIN = 420;

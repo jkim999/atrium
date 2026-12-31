@@ -26,7 +26,7 @@ describe('the real Agent SDK under a test runner', () => {
   it('SdkDriver.start and oneShot refuse with a clear error and never call query', async () => {
     const d = new SdkDriver();
     expect(() => d.start(startOptions)).toThrow(/refusing to start a session through the real Claude Agent SDK/);
-    await expect(d.oneShot({ prompt: 'x', model: 'haiku' } as never)).rejects.toThrow(/ATRIUM_DRIVER=fake/);
+    await expect(d.oneShot({ prompt: 'x', model: 'haiku' } as never)).rejects.toThrow(/SIMUL_DRIVER=fake/);
     expect(sdk.query).not.toHaveBeenCalled();
   });
 
@@ -36,22 +36,22 @@ describe('the real Agent SDK under a test runner', () => {
     expect(sdk.query).not.toHaveBeenCalled();
   });
 
-  it('allows only an explicit ATRIUM_ALLOW_REAL_SDK=1', () => {
+  it('allows only an explicit SIMUL_ALLOW_REAL_SDK=1', () => {
     expect(() => assertRealSdkAllowed('x', { VITEST: 'true' })).toThrow();
     expect(() => assertRealSdkAllowed('x', { NODE_ENV: 'test' })).toThrow();
-    expect(() => assertRealSdkAllowed('x', { VITEST: 'true', ATRIUM_ALLOW_REAL_SDK: '1' })).not.toThrow();
+    expect(() => assertRealSdkAllowed('x', { VITEST: 'true', SIMUL_ALLOW_REAL_SDK: '1' })).not.toThrow();
     expect(() => assertRealSdkAllowed('x', {})).not.toThrow();
   });
 
   it('a server started with the driver unset never reaches query (detail, summary, continue)', async () => {
     const homes = makeHomes();
     const ids = standardHome(homes.claudeHome);
-    vi.stubEnv('ATRIUM_DRIVER', '');
-    vi.stubEnv('ATRIUM_CLAUDE_HOME', homes.claudeHome);
-    vi.stubEnv('ATRIUM_HOME', homes.atriumHome);
+    vi.stubEnv('SIMUL_DRIVER', '');
+    vi.stubEnv('SIMUL_CLAUDE_HOME', homes.claudeHome);
+    vi.stubEnv('SIMUL_HOME', homes.simulHome);
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const warns = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const running = await startServer({ claudeHome: homes.claudeHome, atriumHome: homes.atriumHome, port: 0 });
+    const running = await startServer({ claudeHome: homes.claudeHome, simulHome: homes.simulHome, port: 0 });
     try {
       const auth = { authorization: `Bearer ${running.token}`, host: `127.0.0.1:${running.port}` };
       const id = Object.values(ids)[0]!;

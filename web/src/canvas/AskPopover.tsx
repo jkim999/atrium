@@ -89,7 +89,7 @@ export function AskPopover({ request: asked, readOnly, onSubmit, onClose }: AskP
           </div>
           {request.detail && <p className="ask__detail">{request.detail}</p>}
           {readOnly
-            ? <p className="ask__readonly">View only. Continue this session in Atrium to ask about it.</p>
+            ? <p className="ask__readonly">View only. Continue this session in Simul to ask about it.</p>
             : <AskForm request={request} onSubmit={onSubmit} close={close} />}
           {!readOnly && request.actions && request.actions.length > 0 && (
             <div className="ask__actions">

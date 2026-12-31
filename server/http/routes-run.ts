@@ -80,7 +80,7 @@ async function titleFork(deps: AppDeps, forkId: string, source: string | undefin
   try {
     await (deps.rename ?? defaultRename)(forkId, forkTitle(source));
   } catch (err) {
-    console.warn('atrium: the fork started but could not be titled', err);
+    console.warn('simul: the fork started but could not be titled', err);
   }
 }
 

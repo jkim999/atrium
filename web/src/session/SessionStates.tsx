@@ -68,7 +68,7 @@ export function SessionMissing() {
     <div className="notice-page">
       <h1>This session's transcript is gone</h1>
       <p>
-        Atrium reads sessions from Claude Code's own files, and this one's file was removed or moved.
+        Simul reads sessions from Claude Code's own files, and this one's file was removed or moved.
         Nothing else was changed.
       </p>
       <Link to="/">Back to the Network</Link>

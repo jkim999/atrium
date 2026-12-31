@@ -76,18 +76,18 @@ export function hasUnsentEdits(v: Visual): boolean {
   return v.origin === 'owner' && diffSpec(v.kind, v.agentSpec, v.spec).length > 0;
 }
 
-/** Typed visuals per session, persisted to `<atriumHome>/sessions/<id>/visuals.json`. */
+/** Typed visuals per session, persisted to `<simulHome>/sessions/<id>/visuals.json`. */
 export class CanvasStore extends EventEmitter {
   private readonly cache = new Map<string, SessionData>();
   private readonly queues = new Map<string, Promise<unknown>>();
 
-  constructor(private readonly atriumHome: string) {
+  constructor(private readonly simulHome: string) {
     super();
   }
 
   private pathFor(sessionId: string): string {
     if (!SESSION_ID_RE.test(sessionId)) throw new Error(`invalid session id "${sessionId}"`);
-    return join(this.atriumHome, 'sessions', sessionId, 'visuals.json');
+    return join(this.simulHome, 'sessions', sessionId, 'visuals.json');
   }
 
   /** Run `fn` after every earlier operation on this session has finished. */

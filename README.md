@@ -1,6 +1,6 @@
-# Atrium
+# Simul
 
-Atrium is a local web app where one person runs and oversees their Claude Code sessions.
+Simul is a local web app where one person runs and oversees their Claude Code sessions.
 It does two things a terminal cannot:
 
 1. **Every session is re-enterable at a glance.** Each session is drawn as a line of
@@ -17,9 +17,9 @@ It does two things a terminal cannot:
    Claude's work, Claude for Codex's) review the diff against the spec and plan; you choose
    which findings go back to the session.
 
-Atrium reads Claude Code's own transcripts under `~/.claude/projects`, so sessions started
-in the terminal appear in Atrium and sessions started in Atrium can be resumed in the
-terminal. Sessions Atrium did not start are read-only until you continue them here.
+Simul reads Claude Code's own transcripts under `~/.claude/projects`, so sessions started
+in the terminal appear in Simul and sessions started in Simul can be resumed in the
+terminal. Sessions Simul did not start are read-only until you continue them here.
 
 ## Run it
 
@@ -29,12 +29,12 @@ npm start          # builds the web app, then serves it on http://127.0.0.1:4317
 ```
 
 The server prints a launch link (`http://127.0.0.1:4317/?t=<token>`) and, when you started it
-by hand in a terminal, opens it in your browser (`ATRIUM_OPEN=0` stops that). The token moves
+by hand in a terminal, opens it in your browser (`SIMUL_OPEN=0` stops that). The token moves
 into session storage and leaves the address bar. Starting it a second time while it is running
 prints the same link, opens it and exits; nothing is started twice.
 
 To start it from any directory, run `npm link` once in this repository; after that the command
-is `atrium`.
+is `simul`.
 
 ```sh
 npm run demo       # a synthetic Claude home on the fake driver; no model is called
@@ -43,7 +43,7 @@ npm run demo       # a synthetic Claude home on the fake driver; no model is cal
 `npm run demo` writes the standard test sessions plus four invented ones (a session waiting
 on a question, one that failed, one finished with unseen turns, a long quiet one with a
 recap) into a fresh temp directory, prints that directory, and starts the server with
-`ATRIUM_DRIVER=fake`. Automatic summaries are off in the demo (the fake driver's summary is
+`SIMUL_DRIVER=fake`. Automatic summaries are off in the demo (the fake driver's summary is
 one filler sentence); "Write a summary" in a Brief still shows one. Prompts the fake driver understands: `please ask permission`,
 `ask me a question`, `draw a diagram`, `make a plan`, `give me options`, `go slow`,
 `please fail`, `crash`; anything else replies `Done: <prompt>`.
@@ -62,7 +62,7 @@ alone does not move it there. When a turn ends, its session goes to **Ready for 
 **Needs you** if Claude ended on a question, and stays there until you speak to it again or
 move it: the moon button on its row, "Move all to Quiet" on the group (also in the `⌘K`
 palette), or the menu. A session you put away comes back when you speak to it or when more work
-lands in it (a background task reporting back). Sessions that had ended before Atrium kept this
+lands in it (a background task reporting back). Sessions that had ended before Simul kept this
 list start out in Quiet, and batch runs stay there.
 
 **Rows keep their order.** Within a group they go by when you last spoke to each session, never
@@ -74,7 +74,7 @@ resume command. A working session stays under Working until its turn ends. Shift
 opens the browser's own menu.
 
 Turns that finished since you last looked are in amber, with a count. Three seconds on screen
-marks them seen; "Mark unseen" brings the last one back. Nothing that finished before Atrium
+marks them seen; "Mark unseen" brings the last one back. Nothing that finished before Simul
 first ran on this machine counts as unseen.
 
 ## Finding your way
@@ -101,7 +101,7 @@ findings wait, the session they would go to sits under **Needs you**. A review i
 when the code has changed since it ran.
 
 "Turn builds and reviews off" in the `⌘K` palette (`settings.builds` in
-`ATRIUM_HOME/state.json`) hides all of it and refuses new reviews. Nothing is deleted;
+`SIMUL_HOME/state.json`) hides all of it and refuses new reviews. Nothing is deleted;
 turning it back on restores every build and review.
 
 ## The pond
@@ -136,21 +136,21 @@ directories come after them). The model list is Claude Code's own aliases (`opus
 
 A session that was left waiting on a question (in a terminal that has since closed, say)
 shows the question at the top of its Brief with its options as buttons. Choosing one
-continues the session in Atrium and sends `Answer to "<question>": <option>` as your reply.
+continues the session in Simul and sends `Answer to "<question>": <option>` as your reply.
 
 ## Environment
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ATRIUM_PORT` | `4317` | Port on 127.0.0.1. If it is taken by an Atrium on the same `ATRIUM_HOME`, that one's link is printed; by anything else, the server exits with a message. |
-| `ATRIUM_CLAUDE_HOME` | `~/.claude` | The Claude Code home whose transcripts and live registry are read. |
-| `ATRIUM_HOME` | `~/.atrium` | Atrium's own state: token, seen marks, pins, summaries, canvas visuals. |
-| `ATRIUM_DRIVER` | `sdk` | `sdk` runs sessions through the Claude Agent SDK; `fake` uses a scripted stand-in that calls no model. |
-| `ATRIUM_OPEN` | unset | Unset: the browser opens when Atrium is started in a terminal (not in dev, not in CI). `0` never opens it, `1` always does. |
+| `SIMUL_PORT` | `4317` | Port on 127.0.0.1. If it is taken by a Simul on the same `SIMUL_HOME`, that one's link is printed; by anything else, the server exits with a message. |
+| `SIMUL_CLAUDE_HOME` | `~/.claude` | The Claude Code home whose transcripts and live registry are read. |
+| `SIMUL_HOME` | `~/.simul` | Simul's own state: token, seen marks, pins, summaries, canvas visuals. |
+| `SIMUL_DRIVER` | `sdk` | `sdk` runs sessions through the Claude Agent SDK; `fake` uses a scripted stand-in that calls no model. |
+| `SIMUL_OPEN` | unset | Unset: the browser opens when Simul is started in a terminal (not in dev, not in CI). `0` never opens it, `1` always does. |
 
 Tests and the demo always point both homes at temp directories.
 
-## Model calls Atrium makes on its own
+## Model calls Simul makes on its own
 
 Summaries are written by `claude-haiku-5-5` on your account, one call each:
 
@@ -160,7 +160,7 @@ Summaries are written by `claude-haiku-5-5` on your account, one call each:
   about one call per finished turn per session.
 
 Both stop when automatic summaries are turned off: "Turn automatic summaries off" in the
-`⌘K` palette, which sets `settings.autoSummary` to `false` in `ATRIUM_HOME/state.json`.
+`⌘K` palette, which sets `settings.autoSummary` to `false` in `SIMUL_HOME/state.json`.
 "Write a summary" in a Brief still writes one when asked. Tests never reach a real model.
 
 A summary also says what the session is waiting on you for, if anything. While it covers
@@ -188,19 +188,19 @@ findings you tick. Tests and `npm run demo` use a scripted reviewer and reach no
 ## Notifications
 
 The bell in the Network's top bar (or "Turn notifications on" in the palette) asks the
-browser for permission once. After that Atrium notifies when a session starts needing
+browser for permission once. After that Simul notifies when a session starts needing
 you, stops on an error, or finishes a turn (five seconds after it goes idle), but only
-while Atrium is not the focused window. Clicking a notification opens the session. The
+while Simul is not the focused window. Clicking a notification opens the session. The
 choice is kept in this browser.
 
 ## Security model
 
 - The server binds `127.0.0.1` only and rejects requests whose `Host` or `Origin` is not that loopback address and port (DNS rebinding).
-- A random 32-byte token in `ATRIUM_HOME/token` (mode 0600) is required on every `/api` call (`Authorization: Bearer`) and as the first WebSocket message; it is compared in constant time.
-- One route besides the static files needs no token: `GET /atrium/proof?nonce=<32 hex>` answers with the HMAC-SHA256 of the nonce under the token. A second `npm start` uses it to recognise the Atrium already serving this home without sending the token to whatever holds the port. It is behind the same `Host`/`Origin` check and reveals nothing about the token.
+- A random 32-byte token in `SIMUL_HOME/token` (mode 0600) is required on every `/api` call (`Authorization: Bearer`) and as the first WebSocket message; it is compared in constant time.
+- One route besides the static files needs no token: `GET /simul/proof?nonce=<32 hex>` answers with the HMAC-SHA256 of the nonce under the token. A second `npm start` uses it to recognise the Simul already serving this home without sending the token to whatever holds the port. It is behind the same `Host`/`Origin` check and reveals nothing about the token.
 - Every request body, transcript line, stored visual and tool input is validated with zod; session ids must be UUIDs before they touch a path, and a new session's directory must exist.
 - The page is served with `script-src 'self'` and no inline script; transcript and visual text is rendered as text or sanitised markdown, never as HTML.
-- Atrium adds no permissions of its own except auto-allowing its canvas tools; every other tool call goes through your Claude Code permission rules, the session's permission mode and your answers. Sessions run in auto mode unless you pick another when starting one: Claude Code's classifier approves or denies each call and asks you only when it cannot decide. Continued and forked sessions always use auto.
+- Simul adds no permissions of its own except auto-allowing its canvas tools; every other tool call goes through your Claude Code permission rules, the session's permission mode and your answers. Sessions run in auto mode unless you pick another when starting one: Claude Code's classifier approves or denies each call and asks you only when it cannot decide. Continued and forked sessions always use auto.
 
 ## Verified
 
@@ -228,7 +228,7 @@ which writes transcripts in the same shapes as the CLI and emits the same driver
   - a visual drawn while the owner was elsewhere is badged on the Canvas tab and listed under "since you left", and its link opens it;
   - a fork starts with its first message, keeps the canvas, and leaves the original alone;
   - a question a session was left waiting on is answered from the Brief: the session continues and the answer is sent;
-  - a terminal session that finishes a turn while Atrium is running shows under Ready for you with "Finished — …", stays there once read, and "Move to Quiet" puts it away;
+  - a terminal session that finishes a turn while Simul is running shows under Ready for you with "Finished — …", stays there once read, and "Move to Quiet" puts it away;
   - right-clicking a session renames it and moves it between groups, and it stays there across a reload.
 
 The real Claude Agent SDK path (`server/run/sdk-driver.ts`) has **not** been run against a
@@ -265,7 +265,7 @@ addition to the automated suites (which use the fake driver only):
   recaps shown; index memory about 195 MB with the start script's Node flag.
 
 A second pass on 2026-11-10 (review run, `claude-haiku-5-5`, scratch directory, real
-`~/.claude` read with a temp `ATRIUM_HOME`) added:
+`~/.claude` read with a temp `SIMUL_HOME`) added:
 
 - Selecting a diagram node and asking about it; renaming a node and sending the edit.
   Claude answered both and the visual went to revision 2.
@@ -282,7 +282,7 @@ A second pass on 2026-11-10 (review run, `claude-haiku-5-5`, scratch directory, 
 A usage review on 2026-11-12 (`docs/reviews/2026-11-12-usage-review.md`) walked the
 product on the fake driver as a first-time user and as an experienced one, and changed
 what is listed there. Three of its changes were then checked on a real model
-(`claude-haiku-5-5`, scratch directory, temp `ATRIUM_HOME` with automatic summaries off):
+(`claude-haiku-5-5`, scratch directory, temp `SIMUL_HOME` with automatic summaries off):
 
 - A new session started with the model `haiku` ran as `claude-haiku-5-5`.
 - A session left on an `AskUserQuestion` across a server restart, continued and sent
@@ -319,20 +319,20 @@ Against the real SDK, as built (the live check list from the runner task):
 5. `Options.sessionId` is honoured for a new session and for `resume` + `forkSession`. Also check when the fork's transcript file appears.
 6. `session_state_changed` is emitted without opt-in, and `idle` comes after queued turns. Also check whether `user_message_uuid` is present on stream/assistant messages.
 7. A message sent mid-turn becomes its own turn rather than being folded in, so that the pending item clears at the right time.
-8. `canUseTool` gets `mcpServer: {source:'sdk', name:'atrium'}` for canvas tools; if it does, they are auto-allowed. `requestId`, `title`, `suppressAlwaysAllowRule` and `suggestions` are populated.
+8. `canUseTool` gets `mcpServer: {source:'sdk', name:'simul'}` for canvas tools; if it does, they are auto-allowed. `requestId`, `title`, `suppressAlwaysAllowRule` and `suggestions` are populated.
 9. `query.interrupt()` aborts a parked `canUseTool` signal, and the CLI writes its interrupt marker.
 10. Omitting `session_id` on sent messages is accepted.
 11. `query.close()` ends the iterator without throwing. A killed child surfaces as an iterator throw or end, and stderr's last line is meaningful.
 12. `createSdkMcpServer` with `alwaysLoad: true` makes the `draw_*` tools available on turn 1.
 
 Also not verified: the SDK driver with a
-non-default `ATRIUM_CLAUDE_HOME` (it does not set `CLAUDE_CONFIG_DIR`), and the light
+non-default `SIMUL_CLAUDE_HOME` (it does not set `CLAUDE_CONFIG_DIR`), and the light
 colour scheme.
 
 ## Not in this build
 
 Desktop packaging; letting terminal sessions draw on the canvas (a stdio MCP bridge); git
 worktree management and a diff review queue; multi-machine sync; notifications outside the
-browser tab; editing files in Atrium; running Codex or other agents as sessions (Codex only reviews); free-form drawing on
+browser tab; editing files in Simul; running Codex or other agents as sessions (Codex only reviews); free-form drawing on
 the canvas; exporting visuals; selecting several nodes or a group on a diagram at once (to
 ask about a pair, or about everything in a region, the owner still names them in words).

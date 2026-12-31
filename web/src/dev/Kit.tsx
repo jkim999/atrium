@@ -156,7 +156,7 @@ export default function Kit() {
       <main className="kit__sheet">
         <div className="kit__head">
           <div>
-            <h1>Atrium kit</h1>
+            <h1>Simul kit</h1>
             <p>Tokens and shared controls. Hover, focus and press states are live: use the pointer and the Tab key.</p>
           </div>
           <div className="kit__theme" role="group" aria-label="Colour scheme">
@@ -188,7 +188,7 @@ export default function Kit() {
         </Band>
         <Band title="Banner" note="In the layout, never over content.">
           <div className="kit__stack">
-            <Banner tone="error" action={{ label: 'Retry', onClick: () => {} }}>Can't reach Atrium's server. Showing the last data.</Banner>
+            <Banner tone="error" action={{ label: 'Retry', onClick: () => {} }}>Can't reach Simul's server. Showing the last data.</Banner>
             <Banner tone="warn">Also open in a terminal (pid 4812). Sending is paused until that session closes.</Banner>
             <Banner tone="info" action={{ label: 'Reload', onClick: () => {}, loading: true }}>Reconnected. Fetching what changed.</Banner>
           </div>

@@ -9,7 +9,7 @@ import { EXCERPT_JOIN } from './digest';
 
 export type AttentionInput = {
   brief: Brief;
-  live: 'atrium' | 'external' | 'none';
+  live: 'simul' | 'external' | 'none';
   busy: boolean;
   now: number;
   lastToolPendingSince?: number;
@@ -187,8 +187,8 @@ const hintStanding = (c: Ctx): Standing => ({
 
 export const ATTENTION_RULES: readonly AttentionRule[] = [
   {
-    attention: 'needs_you', row: 'Atrium-run session with a pending permission or question',
-    when: (c) => c.live === 'atrium' && c.brief.pending !== null,
+    attention: 'needs_you', row: 'Simul-run session with a pending permission or question',
+    when: (c) => c.live === 'simul' && c.brief.pending !== null,
     standing: (c) => ({
       // The hub already words a permission ("Wants to run `npm test`", "Wants to use WebFetch").
       standing: c.brief.pending?.kind === 'permission' ? c.brief.pending.text : `Asked: ${c.brief.pending?.text ?? ''}`,
@@ -270,7 +270,7 @@ export function withReview(base: AttentionResult, need: ReviewNeed | null | unde
  * It cannot hide a turn that is running or a request Claude is stopped on right now.
  */
 function withPlace(base: AttentionResult, c: Ctx): AttentionResult {
-  const blocked = c.live === 'atrium' && c.brief.pending !== null;
+  const blocked = c.live === 'simul' && c.brief.pending !== null;
   return c.place === undefined || isBusy(c) || midTool(c) || blocked ? base : { ...base, attention: c.place };
 }
 

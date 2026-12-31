@@ -31,7 +31,7 @@ export type EntryInput = {
   seenUuid: string | null;
   /** When the seen mark was made. */
   seenAt?: number | null;
-  /** When Atrium began keeping watch (spec §6.3); a terminal turn that ended after it can be news. */
+  /** When Simul began keeping watch (spec §6.3); a terminal turn that ended after it can be news. */
   watchingSince?: number;
   /** The owner marked the session unseen. */
   markedUnseen?: boolean;
@@ -41,7 +41,7 @@ export type EntryInput = {
   kept?: boolean;
   /** Where the owner put it, if they did. */
   placement?: Placement | null;
-  originAtrium: boolean;
+  originSimul: boolean;
   live: LiveInfo;
   pending: Brief['pending'];
   /** The driver error the hub reported for this session, if any (spec §10). */
@@ -78,7 +78,7 @@ function projectOf(entries: readonly RawEntry[], meta: TranscriptMeta, slug: str
 }
 
 function originOf(input: EntryInput, meta: TranscriptMeta): SessionEntry['origin'] {
-  if (input.originAtrium) return 'atrium';
+  if (input.originSimul) return 'simul';
   return meta.entrypoint?.startsWith('sdk-') ? 'programmatic' : 'terminal';
 }
 
@@ -111,7 +111,7 @@ function toolHintOf(chain: RawEntry[]): ToolHint | null {
 
 /**
  * A custom title, else Claude's own, else the saved summary's headline, else the goal.
- * Sessions started in Atrium often have neither title, and several can share a first prompt.
+ * Sessions started in Simul often have neither title, and several can share a first prompt.
  */
 function titleOf(meta: TranscriptMeta, goal: string, summary: Summary | null): string {
   const headline = collapseWhitespace(summary?.headline ?? '');
@@ -161,7 +161,7 @@ export function buildSession(input: EntryInput): Built | null {
     live: live.live === 'none' ? null : { busy: live.busy },
     pending: input.pending,
     summary: input.summary,
-    originAtrium: input.originAtrium,
+    originSimul: input.originSimul,
     ...(input.agentEdits !== undefined && { agentEdits: input.agentEdits }),
   });
   if (brief.stations.length === 0) return null;

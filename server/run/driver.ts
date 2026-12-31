@@ -70,6 +70,6 @@ export interface AgentDriver {
   oneShot(o: OneShotOptions): Promise<string>;
 }
 
-/** Canvas tools are served by the in-process MCP server named `atrium`. */
-export const CANVAS_SERVER = 'atrium';
+/** Canvas tools are served by the in-process MCP server named `simul`. */
+export const CANVAS_SERVER = 'simul';
 export const canvasToolName = (name: string): string => `mcp__${CANVAS_SERVER}__${name}`;

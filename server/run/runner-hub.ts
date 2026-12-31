@@ -1,5 +1,5 @@
 /**
- * Owns the sessions Atrium runs: at most one driver per session id (spec §6.5, §14).
+ * Owns the sessions Simul runs: at most one driver per session id (spec §6.5, §14).
  * Streams their items to the browser as `ServerEvent`s ('event'), bridges permissions
  * through the broker, tells the index when `has/busy/pending` change, and closes drivers
  * that sit idle. Implements the index's `HubView`.
@@ -90,7 +90,7 @@ export class RunnerHub extends EventEmitter {
   async create(input: CreateInput): Promise<string> {
     this.checkCap();
     const id = randomUUID();
-    await this.o.state.addAtriumSession(id);
+    await this.o.state.addSimulSession(id);
     // Re-checked with no await before open: parallel creates cannot all pass the first check.
     this.checkCap();
     const init = this.open(id, { cwd: input.cwd, sessionId: id, model: input.model, permissionMode: input.permissionMode ?? DEFAULT_PERMISSION_MODE });
@@ -125,7 +125,7 @@ export class RunnerHub extends EventEmitter {
     const entry = this.entryOf(id);
     this.checkCap();
     const forkId = randomUUID();
-    await this.o.state.addAtriumSession(forkId);
+    await this.o.state.addSimulSession(forkId);
     await this.o.onFork?.(id, forkId);
     this.checkCap();
     const init = this.open(forkId, { cwd: entry.cwd, resume: id, fork: true, sessionId: forkId, permissionMode: DEFAULT_PERMISSION_MODE });
@@ -135,7 +135,7 @@ export class RunnerHub extends EventEmitter {
   }
 
   async send(id: string, text: string): Promise<{ uuid: string }> {
-    if (!this.held.has(id)) throw new RunError('not_live', 'This session is not running in Atrium. Continue it first.');
+    if (!this.held.has(id)) throw new RunError('not_live', 'This session is not running in Simul. Continue it first.');
     const other = await this.otherLive(id);
     if (other) throw new RunError('also_open', `This session is also open in a terminal (pid ${other.pid}).`);
     return this.sendNow(id, text);
@@ -143,7 +143,7 @@ export class RunnerHub extends EventEmitter {
 
   async interrupt(id: string): Promise<void> {
     const h = this.held.get(id);
-    if (h === undefined) throw new RunError('not_live', 'This session is not running in Atrium.');
+    if (h === undefined) throw new RunError('not_live', 'This session is not running in Simul.');
     this.broker.cancelAll(id, 'Interrupted by the owner.');
     if (h.busy) this.update(id, { interrupting: true });
     await h.session.interrupt();
@@ -173,7 +173,7 @@ export class RunnerHub extends EventEmitter {
       .filter(([id, h]) => !h.busy && this.broker.pendingFor(id).length === 0)
       .sort(([, a], [, b]) => a.lastUsed - b.lastUsed)[0];
     if (idle === undefined) {
-      throw new RunError('too_many_running', `At most ${this.maxRunning} sessions can run in Atrium at once.`);
+      throw new RunError('too_many_running', `At most ${this.maxRunning} sessions can run in Simul at once.`);
     }
     this.dropHeld(idle[0], idle[1]);
   }
@@ -225,7 +225,7 @@ export class RunnerHub extends EventEmitter {
 
   private sendNow(id: string, text: string): { uuid: string } {
     const h = this.held.get(id);
-    if (h === undefined) throw new RunError('not_live', 'This session is not running in Atrium.');
+    if (h === undefined) throw new RunError('not_live', 'This session is not running in Simul.');
     const uuid = randomUUID();
     const kind = text.trimStart().startsWith('[canvas]') ? 'canvas' : 'prompt';
     const item: TimelineItem = { type: 'user', id: uuid, stationUuid: uuid, at: Date.now(), text, kind };
@@ -252,7 +252,7 @@ export class RunnerHub extends EventEmitter {
         this.handle(id, e);
       }
     } catch (err) {
-      console.error(`atrium: session ${id} failed`, err);
+      console.error(`simul: session ${id} failed`, err);
       this.errorNotice(id, CRASH_MESSAGE);
     } finally {
       const h = this.held.get(id);
@@ -408,7 +408,7 @@ export class RunnerHub extends EventEmitter {
   private touch(id: string): void {
     const index = this.o.index;
     const job = index.get(id) === null && index.track !== undefined ? index.track(id) : index.touch(id);
-    job.catch((err: unknown) => console.warn(`[atrium] index touch ${id} failed:`, err));
+    job.catch((err: unknown) => console.warn(`[simul] index touch ${id} failed:`, err));
   }
 
   private emitEvent(e: ServerEvent): void {

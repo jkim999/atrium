@@ -207,7 +207,7 @@ describe('toolSummary', () => {
     ['Glob', { pattern: '**/*.ts' }, '**/*.ts'],
     ['Agent', { description: 'Investigate', prompt: 'p' }, 'Investigate'],
     ['Task', { description: 'Explore' }, 'Explore'],
-    ['mcp__atrium__create_visual', { title: 'Data flow', kind: 'diagram' }, 'canvas: Data flow'],
+    ['mcp__simul__create_visual', { title: 'Data flow', kind: 'diagram' }, 'canvas: Data flow'],
     ['WebFetch', { url: 'https://example.com' }, 'WebFetch'],
     ['Bash', null, 'Bash'],
     ['Read', { file_path: 42 }, 'Read'],

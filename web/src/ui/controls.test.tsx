@@ -106,8 +106,8 @@ describe('Tabs', () => {
 describe('Banner, Kbd, Skeleton', () => {
   it('Banner announces its message and runs its action', async () => {
     const onClick = vi.fn();
-    render(<Banner tone="error" action={{ label: 'Retry', onClick }}>Can't reach Atrium's server.</Banner>);
-    expect(screen.getByRole('alert')).toHaveTextContent("Can't reach Atrium's server.");
+    render(<Banner tone="error" action={{ label: 'Retry', onClick }}>Can't reach Simul's server.</Banner>);
+    expect(screen.getByRole('alert')).toHaveTextContent("Can't reach Simul's server.");
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onClick).toHaveBeenCalledOnce();
   });

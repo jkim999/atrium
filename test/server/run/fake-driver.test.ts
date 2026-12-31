@@ -148,7 +148,7 @@ describe('FakeDriver', () => {
     const run = consume(s);
     await initOf(run);
     await turn(s, run, 'draw a diagram');
-    expect(streamed(run.events).find((i) => i.type === 'tool')).toMatchObject({ name: 'mcp__atrium__draw_diagram', status: 'error', result: 'canvas tools not available' });
+    expect(streamed(run.events).find((i) => i.type === 'tool')).toMatchObject({ name: 'mcp__simul__draw_diagram', status: 'error', result: 'canvas tools not available' });
     s.close();
 
     const calls: unknown[] = [];

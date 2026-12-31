@@ -95,7 +95,7 @@ describe('startNotifications', () => {
     expect(shown).toHaveLength(1);
   });
 
-  it('stays silent while Atrium is the focused window, when turned off, and for the first load', () => {
+  it('stays silent while Simul is the focused window, when turned off, and for the first load', () => {
     focused = true;
     put(entry({ attention: 'needs_you' }));
     focused = false;

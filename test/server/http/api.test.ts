@@ -13,20 +13,20 @@ describe('proof of the token', () => {
   it('answers a nonce with its HMAC under the token, without being given the token', async () => {
     s = await startTestServer();
     const nonce = '0123456789abcdef0123456789abcdef';
-    const r = await s.raw(`/atrium/proof?nonce=${nonce}`);
+    const r = await s.raw(`/simul/proof?nonce=${nonce}`);
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ app: 'atrium', proof: proofOf(s.token, nonce) });
+    expect(r.body).toEqual({ app: 'simul', proof: proofOf(s.token, nonce) });
     expect(r.text).not.toContain(s.token);
     expect(r.headers['cache-control']).toBe('no-store');
   });
 
   it('refuses a malformed nonce and a foreign Host or Origin', async () => {
     s = await startTestServer();
-    expect((await s.raw('/atrium/proof')).status).toBe(400);
-    expect((await s.raw('/atrium/proof?nonce=xyz')).status).toBe(400);
+    expect((await s.raw('/simul/proof')).status).toBe(400);
+    expect((await s.raw('/simul/proof?nonce=xyz')).status).toBe(400);
     const nonce = 'f'.repeat(32);
-    expect((await s.raw(`/atrium/proof?nonce=${nonce}`, { host: 'evil.example' })).status).toBe(403);
-    expect((await s.raw(`/atrium/proof?nonce=${nonce}`, { origin: 'http://evil.example' })).status).toBe(403);
+    expect((await s.raw(`/simul/proof?nonce=${nonce}`, { host: 'evil.example' })).status).toBe(403);
+    expect((await s.raw(`/simul/proof?nonce=${nonce}`, { origin: 'http://evil.example' })).status).toBe(403);
   });
 });
 
@@ -87,10 +87,10 @@ describe('auth and origin checks', () => {
     expect(prodOrigin.status).toBe(403);
   });
 
-  it('keeps the dev allowance off unless ATRIUM_DEV=1 (npm start sets no NODE_ENV)', async () => {
+  it('keeps the dev allowance off unless SIMUL_DEV=1 (npm start sets no NODE_ENV)', async () => {
     expect(isDevMode({})).toBe(false);
     expect(isDevMode({ NODE_ENV: 'development' })).toBe(false);
-    expect(isDevMode({ ATRIUM_DEV: '1' })).toBe(true);
+    expect(isDevMode({ SIMUL_DEV: '1' })).toBe(true);
     vi.stubEnv('NODE_ENV', '');
     s = await startTestServer();
     expect((await s.api('/api/sessions', { headers: { origin: 'http://localhost:5173' } })).status).toBe(403);

@@ -5,7 +5,7 @@ import type { CanvasStore } from '../canvas/store';
 import type { Config } from '../config';
 import type { SessionIndex } from '../index/session-index';
 import type { RunnerHub } from '../run/runner-hub';
-import type { AtriumState } from '../store/state';
+import type { SimulState } from '../store/state';
 import type { Sockets } from './ws';
 import type { PermissionRequest, Visual } from '../../shared/schema';
 
@@ -27,11 +27,11 @@ export type RenameFn = (sessionId: string, title: string) => Promise<void>;
 export type AppDeps = {
   config: Config;
   token: string;
-  state: AtriumState;
+  state: SimulState;
   index: SessionIndex;
   /** Directory of the built web app; defaults to `<repo>/dist/web`. */
   webRoot?: string;
-  /** Accept the Vite dev server's Host/Origin. Defaults to `ATRIUM_DEV === '1'`. */
+  /** Accept the Vite dev server's Host/Origin. Defaults to `SIMUL_DEV === '1'`. */
   dev?: boolean;
   /** Renames a session for the terminal too. Defaults to the Agent SDK's `renameSession`. */
   rename?: RenameFn;

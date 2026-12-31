@@ -102,8 +102,8 @@ describe('PermissionBroker', () => {
     const other = '33333333-3333-4333-8333-333333333333';
     const r1 = b.ask(SID, ask({ id: 'a' }));
     const r2 = b.ask(other, ask({ id: 'b' }));
-    b.cancelAll(SID, 'Atrium is shutting down.');
-    expect(await r1).toEqual({ behavior: 'deny', message: 'Atrium is shutting down.' });
+    b.cancelAll(SID, 'Simul is shutting down.');
+    expect(await r1).toEqual({ behavior: 'deny', message: 'Simul is shutting down.' });
     expect(b.pendingFor(other).map((r) => r.id)).toEqual(['b']);
     b.resolve('b', { decision: 'allow' });
     expect((await r2).behavior).toBe('allow');

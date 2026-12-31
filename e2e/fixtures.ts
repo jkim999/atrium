@@ -1,5 +1,5 @@
 /**
- * Shared e2e helpers: the server's token (read from the temp ATRIUM_HOME), an authenticated
+ * Shared e2e helpers: the server's token (read from the temp SIMUL_HOME), an authenticated
  * page, a small REST helper for setting up state, and a record of console errors and CSP
  * violations for the page.
  */
@@ -11,13 +11,13 @@ import { DEMO_IDS, DEMO_TITLES } from '../scripts/demo-home';
 export { DEMO_IDS, DEMO_TITLES, expect };
 
 const root = (): string => {
-  const value = process.env.ATRIUM_E2E_ROOT;
-  if (value === undefined) throw new Error('ATRIUM_E2E_ROOT is not set; run through playwright.config.ts');
+  const value = process.env.SIMUL_E2E_ROOT;
+  if (value === undefined) throw new Error('SIMUL_E2E_ROOT is not set; run through playwright.config.ts');
   return value;
 };
 
 export const workDir = (): string => root();
-export const token = (): string => readFileSync(join(root(), 'atrium', 'token'), 'utf8').trim();
+export const token = (): string => readFileSync(join(root(), 'simul', 'token'), 'utf8').trim();
 
 type Problems = { console: string[]; csp: string[] };
 
@@ -35,10 +35,10 @@ async function recordProblems(page: Page): Promise<Problems> {
     if (m.type() === 'error') problems.console.push(m.text());
   });
   page.on('pageerror', (e) => problems.console.push(`pageerror: ${e.message}`));
-  await page.exposeFunction('__atriumCsp', (text: string) => problems.csp.push(text));
+  await page.exposeFunction('__simulCsp', (text: string) => problems.csp.push(text));
   await page.addInitScript(() => {
     document.addEventListener('securitypolicyviolation', (e) => {
-      (window as unknown as { __atriumCsp(t: string): void }).__atriumCsp(`${e.violatedDirective} ${e.blockedURI}`);
+      (window as unknown as { __simulCsp(t: string): void }).__simulCsp(`${e.violatedDirective} ${e.blockedURI}`);
     });
   });
   return problems;
@@ -79,7 +79,7 @@ export async function startSession(page: Page, prompt: string): Promise<string> 
   return page.url().split('/s/')[1] as string;
 }
 
-/** The number of sessions needing the owner, from the page title "(n) Atrium". */
+/** The number of sessions needing the owner, from the page title "(n) Simul". */
 export async function titleCount(page: Page): Promise<number> {
   const match = /^\((\d+)\) /.exec(await page.title());
   return match ? Number(match[1]) : 0;

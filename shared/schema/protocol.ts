@@ -40,7 +40,7 @@ export const PermissionDecisionSchema = z.object({
 export type PermissionDecision = z.infer<typeof PermissionDecisionSchema>;
 
 /**
- * What a turn Atrium is running is doing right now, ahead of the transcript. Sessions run in a
+ * What a turn Simul is running is doing right now, ahead of the transcript. Sessions run in a
  * terminal have none: for those `SessionEntry.running` is all there is.
  */
 export const TurnActivitySchema = z.object({

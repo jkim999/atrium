@@ -8,7 +8,7 @@ import { create } from 'zustand';
 export type ThemePref = 'dark' | 'light' | 'system';
 export type ResolvedTheme = 'dark' | 'light';
 
-export const PREFS_KEY = 'atrium.prefs';
+export const PREFS_KEY = 'simul.prefs';
 /** Follow the system setting until the owner picks a scheme. `public/theme.js` mirrors this before first paint. */
 export const DEFAULT_THEME: ThemePref = 'system';
 

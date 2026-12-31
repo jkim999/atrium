@@ -22,7 +22,7 @@ export { CONFLICT_TEXT, arrivedWithin, sessionSlice, useCanvasStore } from './ca
 export type { CanvasNotice, CanvasSession, UnreadableVisual } from './canvas-store';
 
 export const SENT_TEXT = 'Sent to Claude';
-export const NOT_RUNNING_TEXT = "This session isn't running in Atrium — continue it to use the canvas";
+export const NOT_RUNNING_TEXT = "This session isn't running in Simul — continue it to use the canvas";
 
 /** Edits waiting on the server, per `session/visual`, so they go out one at a time. */
 let queues: Record<string, Promise<void>> = {};
@@ -115,7 +115,7 @@ async function deleteVisual(sessionId: string, visualId: string): Promise<boolea
   try {
     const remaining = await api.delete<unknown>(visualPath(sessionId, visualId));
     const parsed = VisualSchema.array().safeParse(remaining);
-    if (!parsed.success) throw new ApiError({ code: 'bad_response', message: "Atrium's server sent a canvas the app could not read.", status: 200 });
+    if (!parsed.success) throw new ApiError({ code: 'bad_response', message: "Simul's server sent a canvas the app could not read.", status: 200 });
     keepOnly(sessionId, parsed.data);
     return true;
   } catch (error) {

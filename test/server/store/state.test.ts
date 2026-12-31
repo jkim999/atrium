@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Summary } from '../../../shared/schema';
-import { AtriumState, type StateChange } from '../../../server/store/state';
+import { SimulState, type StateChange } from '../../../server/store/state';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const summary: Summary = {
@@ -12,38 +12,46 @@ const summary: Summary = {
 };
 let home: string;
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), 'atrium-state-'));
+  home = mkdtempSync(join(tmpdir(), 'simul-state-'));
 });
 afterEach(() => rmSync(home, { recursive: true, force: true }));
 
-async function fresh(): Promise<AtriumState> {
-  const s = new AtriumState(home);
+async function fresh(): Promise<SimulState> {
+  const s = new SimulState(home);
   await s.load();
   return s;
 }
 
-describe('AtriumState', () => {
+describe('SimulState', () => {
+  it('reads a state file written while Simul was called Atrium', async () => {
+    writeFileSync(join(home, 'state.json'), JSON.stringify({ since: 1, atriumSessions: [ID], pins: [ID] }));
+    const s = await fresh();
+    expect(s.isSimulSession(ID)).toBe(true);
+    expect(s.isPinned(ID)).toBe(true);
+    expect(JSON.parse(readFileSync(join(home, 'state.json'), 'utf8'))).toMatchObject({ simulSessions: [ID] });
+  });
+
   it('has defaults', async () => {
     const s = await fresh();
     expect(s.settings).toEqual({ autoSummary: true, builds: true });
     expect(s.seenOf(ID)).toBeNull();
-    expect(s.isAtriumSession(ID)).toBe(false);
+    expect(s.isSimulSession(ID)).toBe(false);
     expect(await s.summaryOf(ID)).toBeNull();
   });
 
-  it('persists seen marks, pins, archive, atrium ids and settings across a reload', async () => {
+  it('persists seen marks, pins, archive, simul ids and settings across a reload', async () => {
     const s = await fresh();
     const mark = await s.markSeen(ID, 'u1', 42);
     expect(mark).toEqual({ at: 42, stationUuid: 'u1' });
     await s.setPinned(ID, true);
     await s.setArchived(ID, true);
-    await s.addAtriumSession(ID);
+    await s.addSimulSession(ID);
     await s.setSettings({ autoSummary: false });
     const again = await fresh();
     expect(again.seenOf(ID)).toEqual({ at: 42, stationUuid: 'u1' });
     expect(again.isPinned(ID)).toBe(true);
     expect(again.isArchived(ID)).toBe(true);
-    expect(again.isAtriumSession(ID)).toBe(true);
+    expect(again.isSimulSession(ID)).toBe(true);
     expect(again.settings.autoSummary).toBe(false);
   });
 
@@ -87,11 +95,11 @@ describe('AtriumState', () => {
     expect(s.isMarkedUnseen(ID)).toBe(false);
   });
 
-  it('addAtriumSession is idempotent', async () => {
+  it('addSimulSession is idempotent', async () => {
     const s = await fresh();
-    await s.addAtriumSession(ID);
-    await s.addAtriumSession(ID);
-    expect(JSON.parse(readFileSync(join(home, 'state.json'), 'utf8')).atriumSessions).toEqual([ID]);
+    await s.addSimulSession(ID);
+    await s.addSimulSession(ID);
+    expect(JSON.parse(readFileSync(join(home, 'state.json'), 'utf8')).simulSessions).toEqual([ID]);
   });
 
   it('emits changed with the kind and id', async () => {
@@ -116,7 +124,7 @@ describe('AtriumState', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     writeFileSync(join(home, 'state.json'), '[1,2');
     const s = await fresh();
-    expect(s.isAtriumSession(ID)).toBe(false);
+    expect(s.isSimulSession(ID)).toBe(false);
     vi.restoreAllMocks();
   });
 });

@@ -25,7 +25,7 @@ describe('working line text', () => {
     const writing: TimelineItem = { type: 'assistant_text', id: 't', stationUuid: 'a', at: 2, text: 'x', streaming: true };
     expect(visibleStep([user('a', 1), writing])).toBe('writing');
     expect(visibleStep([user('a', 1), tool('1', 'a', 'running')])).toBe('running Bash');
-    expect(visibleStep([user('a', 1), tool('1', 'a', 'running', 'mcp__atrium__draw_plan')])).toBe('running draw_plan');
+    expect(visibleStep([user('a', 1), tool('1', 'a', 'running', 'mcp__simul__draw_plan')])).toBe('running draw_plan');
     expect(visibleStep([tool('1', 'a', 'running'), user('b', 1), tool('2', 'b', 'ok')])).toBeNull();
   });
 
@@ -36,8 +36,8 @@ describe('working line text', () => {
     expect(workingParts({ entry: between, activity: null, step: 'running Bash', now: 65_000 })).toEqual(['1m 05s', 'high effort']);
   });
 
-  it('a session Atrium runs goes by the stream, not by an index still on the turn before', () => {
-    const entry = makeEntry({ live: 'atrium', effort: 'high', running: { startedAt: 0, toolCalls: 1, outputTokens: 900 } });
+  it('a session Simul runs goes by the stream, not by an index still on the turn before', () => {
+    const entry = makeEntry({ live: 'simul', effort: 'high', running: { startedAt: 0, toolCalls: 1, outputTokens: 900 } });
     const activity = { startedAt: 60_000, thinking: false, outputTokens: 0 };
     expect(workingParts({ entry, activity, step: null, now: 65_000 })).toEqual(['5s', 'high effort']);
     expect(workingParts({ entry, activity: { ...activity, thinking: true, outputTokens: 1500 }, step: null, now: 65_000 }))

@@ -238,7 +238,7 @@ describe('SessionView', () => {
     detail = makeDetail({ entry: { ...detail.entry, live: 'external', externalPid: 4242 } });
     await show();
     expect(screen.queryByRole('textbox', { name: 'Message Claude' })).toBeNull();
-    expect(screen.getByText('Running in a terminal (pid 4242). Atrium is observing.')).toBeTruthy();
+    expect(screen.getByText('Running in a terminal (pid 4242). Simul is observing.')).toBeTruthy();
     post.mockResolvedValueOnce({ ...detail.entry, id: 'forked-id', title: 'Upload worker' });
     // A fork is created by its first message, so the button opens a field and sends nothing yet.
     await user.click(screen.getByRole('button', { name: 'Continue as a fork' }));
@@ -278,7 +278,7 @@ describe('SessionView', () => {
     detail = makeDetail({ entry: { ...detail.entry, live: 'none' } });
     const first = await show();
     expect(screen.queryByRole('textbox', { name: 'Message Claude' })).toBeNull();
-    post.mockResolvedValueOnce({ ...detail.entry, live: 'atrium', alsoOpenPid: 77 });
+    post.mockResolvedValueOnce({ ...detail.entry, live: 'simul', alsoOpenPid: 77 });
     await user.click(screen.getByRole('button', { name: 'Continue here' }));
     const box = await screen.findByRole('textbox', { name: 'Message Claude' });
     expect((box as HTMLTextAreaElement).disabled).toBe(true);
@@ -473,7 +473,7 @@ describe('SessionView', () => {
 
   it('offers a retry when the session cannot be loaded', async () => {
     const user = userEvent.setup();
-    get.mockRejectedValueOnce(new ApiError({ code: 'network', message: "Can't reach Atrium's server.", status: 0 }));
+    get.mockRejectedValueOnce(new ApiError({ code: 'network', message: "Can't reach Simul's server.", status: 0 }));
     render(
       <MemoryRouter initialEntries={[`/s/${id()}`]}>
         <Routes><Route path="/s/:id" element={<SessionView />} /></Routes>

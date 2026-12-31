@@ -14,9 +14,9 @@ export function EmptyCanvas({ readOnly, onSend, onFork }: EmptyCanvasProps) {
   if (readOnly) {
     return (
       <div className="empty-canvas">
-        <p className="empty-canvas__lead">The canvas is available for sessions running in Atrium</p>
+        <p className="empty-canvas__lead">The canvas is available for sessions running in Simul</p>
         <p className="empty-canvas__body">
-          A fork continues this conversation in Atrium and leaves the original where it is.
+          A fork continues this conversation in Simul and leaves the original where it is.
         </p>
         <Button icon={<GitFork size={14} aria-hidden="true" />} onClick={onFork}>Continue as a fork</Button>
       </div>

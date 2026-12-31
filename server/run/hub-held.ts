@@ -6,7 +6,7 @@ import type { AgentDriver, CanvasToolDef, DriverSession } from './driver';
 export const IDLE_CLOSE_MS = 30 * 60_000;
 export const MAX_RUNNING = 12;
 export const INIT_TIMEOUT_MS = 30_000;
-export const SHUTDOWN_MESSAGE = 'Atrium is shutting down.';
+export const SHUTDOWN_MESSAGE = 'Simul is shutting down.';
 export const CRASH_MESSAGE = 'Claude Code stopped unexpectedly.';
 export const DIAGNOSTIC_MESSAGE = 'The turn ended unexpectedly.';
 const DIAGNOSTIC_PREFIX = '[ede_diagnostic]';
@@ -19,7 +19,7 @@ export function ownerMessage(message: string): string {
 export type HubIndex = { get(id: string): SessionEntry | null; touch(id: string): Promise<unknown> };
 /** Optional extra: index a session by id at once (used after create/fork so no watcher wait). */
 export type HubTrack = { track?(id: string): Promise<SessionEntry | null> };
-export type HubState = { addAtriumSession(id: string): Promise<boolean> };
+export type HubState = { addSimulSession(id: string): Promise<boolean> };
 
 export type HubOptions = {
   driver: AgentDriver;
@@ -33,7 +33,7 @@ export type HubOptions = {
   initTimeoutMs?: number;
   registry?: () => Promise<LiveProc[]>;
   childPids?: () => Promise<Set<number>>;
-  /** Runs before a fork starts: carry over what Atrium keeps per session (its canvas). */
+  /** Runs before a fork starts: carry over what Simul keeps per session (its canvas). */
   onFork?: (sourceId: string, forkId: string) => Promise<void>;
 };
 

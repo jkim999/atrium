@@ -1,7 +1,7 @@
 /**
  * Rename a session by appending a `custom-title` entry to its transcript, the line Claude Code
- * itself writes. Used when Atrium reads a Claude home other than the SDK's own (tests, the demo,
- * `ATRIUM_CLAUDE_HOME`), where the SDK's `renameSession` would look in the wrong place.
+ * itself writes. Used when Simul reads a Claude home other than the SDK's own (tests, the demo,
+ * `SIMUL_CLAUDE_HOME`), where the SDK's `renameSession` would look in the wrong place.
  */
 import { appendFile } from 'node:fs/promises';
 import type { Config } from '../config';

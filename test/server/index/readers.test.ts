@@ -18,7 +18,7 @@ const SMALL: BigLimits = { bigBytes: 12_000, tailBytes: 4_000 };
 
 let dir: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'atrium-readers-'));
+  dir = mkdtempSync(join(tmpdir(), 'simul-readers-'));
   forgetHeads();
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -51,7 +51,7 @@ describe('TailReader', () => {
     const path = join(dir, `${ID}.jsonl`);
     writeFileSync(path, b.lines(ID).join('\n') + '\n');
     const brief = (entries: RawEntry[]) => buildBrief({
-      sessionId: ID, chain: activeChain(entries), entries, unreadable: 0, seenUuid: null, live: null, pending: null, summary: null, originAtrium: true,
+      sessionId: ID, chain: activeChain(entries), entries, unreadable: 0, seenUuid: null, live: null, pending: null, summary: null, originSimul: true,
     });
     const full = brief((await new TranscriptReader(path).read()).entries);
     for (const big of [(await new TailReader(path, SMALL).read()).entries, (await readOnce(path, undefined, SMALL)).entries]) {
@@ -124,7 +124,7 @@ describe('readOnce', () => {
         const once = await readOnce(path);
         const brief = (r: typeof full) => buildBrief({
           sessionId: id, chain: activeChain(r.entries), entries: r.entries, unreadable: r.unreadable,
-          seenUuid: null, live: null, pending: null, summary: null, originAtrium: true,
+          seenUuid: null, live: null, pending: null, summary: null, originSimul: true,
         });
         expect(brief(once), name).toEqual(brief(full));
         expect(once.entries.length, name).toBe(full.entries.length);

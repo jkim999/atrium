@@ -18,7 +18,7 @@ export const CODEX_THREAD_OPTIONS = {
   webSearchMode: 'disabled',
 } as const satisfies ThreadOptions;
 
-export const NOT_INSTALLED = 'Codex is not installed. Run `npm install` in Atrium.';
+export const NOT_INSTALLED = 'Codex is not installed. Run `npm install` in Simul.';
 export const NOT_SIGNED_IN = 'Codex is not signed in. Run `npx codex login`.';
 
 const ACTIVITY_MAX = 80;

@@ -30,7 +30,7 @@ waiting on. Today that costs a re-read of scrollback or a typed "recap". **(stat
 
 ## Product Purpose
 
-Atrium is where the owner runs and oversees their Claude Code sessions. It does two
+Simul is where the owner runs and oversees their Claude Code sessions. It does two
 things a terminal cannot **(stated)**:
 
 1. **Makes every session re-enterable at a glance.** Each session keeps a structured,
@@ -62,7 +62,7 @@ of them tell you *that* a session exists and whether it is busy. None keeps a
 standing picture of *where the work is* and *what changed while you were gone*.
 **(inferred from research, 2026-11-10)**
 
-Atrium's mechanism is the pairing: a **brief** that is derived continuously from the
+Simul's mechanism is the pairing: a **brief** that is derived continuously from the
 session's own record, and a **canvas** the agent draws on and the owner answers
 through. Both persist with the session and both are structured data, not prose.
 
@@ -71,7 +71,7 @@ through. Both persist with the session and both are structured data, not prose.
 - Runs on the owner's Mac beside an editor and terminals. **(inferred)**
 - Sessions are Claude Code sessions: the same transcripts under `~/.claude/projects`,
   the same settings, skills, permissions and auth. A session started in the terminal
-  appears in Atrium; a session started in Atrium can be resumed in the terminal.
+  appears in Simul; a session started in Simul can be resumed in the terminal.
 - Many sessions at once: typically three to twelve live, dozens recent. Some are
   programmatic batch runs the owner does not want cluttering the view. **(observed
   on this machine: 11 live sessions, 9 of them SDK batch runs)**
@@ -80,18 +80,18 @@ through. Both persist with the session and both are structured data, not prose.
 
 - Local only. The server listens on loopback and nothing leaves the machine except
   the agent's own model calls.
-- Atrium never invents state. Everything shown in a brief is traceable to the
+- Simul never invents state. Everything shown in a brief is traceable to the
   transcript; anything a model summarised is marked as a summary and carries the
   time it was written.
-- Sessions Atrium did not start are observed read-only until the owner chooses to
-  continue them in Atrium.
+- Sessions Simul did not start are observed read-only until the owner chooses to
+  continue them in Simul.
 - Visuals are a fixed vocabulary of typed components, not arbitrary generated HTML.
 - Undecided: packaging as a desktop app; letting terminal sessions draw on the
   canvas; multi-machine or shared use.
 
 ## Brand Commitments
 
-Name: **Atrium** (working name, inferred). Look: modern, minimal, sleek **(stated)**.
+Name: **Simul** **(stated, 2026-12-31; called Atrium before)**. Look: modern, minimal, sleek **(stated)**.
 No logo or other assets exist.
 
 ## Evidence on Hand

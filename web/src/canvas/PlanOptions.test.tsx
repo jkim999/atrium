@@ -17,7 +17,7 @@ const step = (id: string) => document.querySelector<HTMLElement>(`[data-step-id=
 const option = (id: string) => document.querySelector<HTMLElement>(`[data-option-id="${id}"]`)!;
 const stepIds = (spec: PlanSpec) => spec.phases.map((ph) => ph.steps.map((s) => s.id));
 
-function show(visual: Visual, live: 'atrium' | 'external' = 'atrium') {
+function show(visual: Visual, live: 'simul' | 'external' = 'simul') {
   render(
     <CanvasPanel
       sessionId={SESSION_ID} entry={makeEntry({ id: SESSION_ID, live })}

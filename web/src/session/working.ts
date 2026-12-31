@@ -53,7 +53,7 @@ export type WorkingFacts = {
   entry: Pick<SessionEntry, 'live' | 'running' | 'effort'>;
   /** The stream's account of the turn; it covers the whole turn, so it wins over the index. */
   activity: TurnActivity | null;
-  /** `visibleStep` of the loaded timeline. Only a session Atrium runs keeps its timeline moving. */
+  /** `visibleStep` of the loaded timeline. Only a session Simul runs keeps its timeline moving. */
   step: string | null;
   now: number;
 };
@@ -69,6 +69,6 @@ export function workingParts({ entry, activity, step, now }: WorkingFacts): stri
   return [
     startedAt === undefined ? null : elapsed(now - startedAt),
     written > 0 ? tokens(written) : null,
-    (entry.live === 'atrium' ? step : recorded) ?? thinking,
+    (entry.live === 'simul' ? step : recorded) ?? thinking,
   ].filter((part) => part !== null);
 }

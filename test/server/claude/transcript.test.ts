@@ -43,7 +43,7 @@ describe('parseLine link stubs', () => {
 describe('TranscriptReader', () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'atrium-reader-'));
+    dir = mkdtempSync(join(tmpdir(), 'simul-reader-'));
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 

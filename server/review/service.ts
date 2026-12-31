@@ -177,7 +177,7 @@ export class ReviewService {
       // The build may have been removed while the reviewer worked; there is then nothing to record.
       if (this.o.store.get(build.id) !== null) await this.o.store.saveReview({ ...review, ...end, endedAt });
     } catch (err) {
-      console.warn(`[atrium] could not record review ${review.id}:`, (err as Error).message);
+      console.warn(`[simul] could not record review ${review.id}:`, (err as Error).message);
       this.o.store.settleLocally({ ...review, status: 'failed', error: 'The review finished but could not be saved.', endedAt });
     }
     this.o.log?.(`review build=${build.id} reviewer=${review.reviewer} ms=${endedAt - review.startedAt} outcome=${end.status}`);

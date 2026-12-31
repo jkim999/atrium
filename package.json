@@ -1,16 +1,16 @@
 {
-  "name": "atrium",
+  "name": "simul",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "bin": {
-    "atrium": "bin/atrium.mjs"
+    "simul": "bin/simul.mjs"
   },
   "scripts": {
-    "dev": "concurrently -n server,web -c blue,green \"ATRIUM_DEV=1 NODE_OPTIONS=--max-semi-space-size=2 tsx watch server/main.ts\" \"vite\"",
+    "dev": "concurrently -n server,web -c blue,green \"SIMUL_DEV=1 NODE_OPTIONS=--max-semi-space-size=2 tsx watch server/main.ts\" \"vite\"",
     "build": "vite build",
     "start": "npm run build && NODE_OPTIONS=--max-semi-space-size=2 tsx server/main.ts",
-    "demo": "R=$(tsx scripts/demo-home.ts) && echo \"Demo homes: $R\" && ATRIUM_DRIVER=fake ATRIUM_CLAUDE_HOME=$R/claude ATRIUM_HOME=$R/atrium npm start",
+    "demo": "R=$(tsx scripts/demo-home.ts) && echo \"Demo homes: $R\" && SIMUL_DRIVER=fake SIMUL_CLAUDE_HOME=$R/claude SIMUL_HOME=$R/simul npm start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",

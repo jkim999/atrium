@@ -13,7 +13,7 @@ import { readRegistry, type LiveProc } from '../claude/registry';
 import type { RawEntry } from '../claude/transcript';
 import type { Config } from '../config';
 import type { HubFailure } from '../run/hub-failure';
-import type { AtriumState, StateChange } from '../store/state';
+import type { SimulState, StateChange } from '../store/state';
 import { buildSession, type LiveInfo, type ToolHint } from './entry';
 import { createReader, readOnce, type Reader } from './readers';
 import { parseTranscriptPath, scanTranscripts, type TranscriptFile } from './scan';
@@ -121,7 +121,7 @@ export class SessionIndex extends EventEmitter {
 
   constructor(
     private readonly config: Pick<Config, 'claudeHome'>,
-    private readonly state: AtriumState,
+    private readonly state: SimulState,
     options: IndexOptions = {},
   ) {
     super();
@@ -311,10 +311,10 @@ export class SessionIndex extends EventEmitter {
     const transcripts = watch(projects, { ...options, depth: 1 })
       .on('addDir', (dir: string) => void this.queueDir(dir))
       .on('add', onTranscript).on('change', onTranscript).on('unlink', onTranscript)
-      .on('error', (err) => console.warn('[atrium] projects watcher:', err));
+      .on('error', (err) => console.warn('[simul] projects watcher:', err));
     const registry = watch(registryDir(this.config), { ...options, depth: 0 })
       .on('all', () => this.queueRegistry())
-      .on('error', (err) => console.warn('[atrium] registry watcher:', err));
+      .on('error', (err) => console.warn('[simul] registry watcher:', err));
     this.watchers = [transcripts, registry];
     await Promise.all(this.watchers.map((w) => new Promise<void>((resolve) => w.once('ready', () => resolve()))));
   }
@@ -361,7 +361,7 @@ export class SessionIndex extends EventEmitter {
       if (registry) await this.reloadRegistry();
       await Promise.all(paths.map((p) => this.refreshPath(p)));
     } catch (err) {
-      console.warn('[atrium] index update failed:', err);
+      console.warn('[simul] index update failed:', err);
     } finally {
       this.flushing = false;
       if (this.queued.size > 0 || this.registryDirty) this.schedule();
@@ -432,7 +432,7 @@ export class SessionIndex extends EventEmitter {
     const previous = this.locks.get(file.id) ?? Promise.resolve();
     const run = previous.catch(() => undefined).then(() => this.compute(file, force));
     const guarded = run.catch((err) => {
-      console.warn(`[atrium] could not index ${file.id}:`, err);
+      console.warn(`[simul] could not index ${file.id}:`, err);
       return this.get(file.id);
     });
     this.locks.set(file.id, guarded);
@@ -446,7 +446,7 @@ export class SessionIndex extends EventEmitter {
     const mine = this.procs.filter((p) => p.sessionId === id);
     if (this.hub.has(id)) {
       const other = mine.find((p) => !this.hub.ownsPid(p.pid));
-      return { live: 'atrium', busy: this.hub.busy(id), ...(other && { alsoOpenPid: other.pid }) };
+      return { live: 'simul', busy: this.hub.busy(id), ...(other && { alsoOpenPid: other.pid }) };
     }
     const proc = mine[0];
     if (proc === undefined) return { live: 'none', busy: false };
@@ -455,7 +455,7 @@ export class SessionIndex extends EventEmitter {
 
   private inputsKey(id: string, tool: ToolHint | null, live: LiveInfo): string {
     const hint = live.live === 'external' && tool !== null && this.now() - tool.at > HINT_MS;
-    const pending = live.live === 'atrium' ? this.hub.pending(id) : null;
+    const pending = live.live === 'simul' ? this.hub.pending(id) : null;
     return JSON.stringify([live, pending, hint, this.hub.failed(id)]);
   }
 
@@ -508,9 +508,9 @@ export class SessionIndex extends EventEmitter {
       keepingSince: this.state.keepingSince,
       kept: this.state.isKept(file.id),
       placement: this.state.placementOf(file.id),
-      originAtrium: this.state.isAtriumSession(file.id),
+      originSimul: this.state.isSimulSession(file.id),
       live,
-      pending: live.live === 'atrium' ? this.hub.pending(file.id) : null,
+      pending: live.live === 'simul' ? this.hub.pending(file.id) : null,
       failed: this.hub.failed(file.id),
       summary: await this.state.summaryOf(file.id),
       pinned: this.state.isPinned(file.id),
@@ -529,10 +529,10 @@ export class SessionIndex extends EventEmitter {
       return slot.entry;
     }
     if (built.entry.attention !== 'quiet' && built.entry.origin !== 'programmatic' && !this.state.isKept(file.id)) {
-      void this.state.keep(file.id).catch((err: unknown) => console.warn(`[atrium] could not keep ${file.id} on the list:`, err));
+      void this.state.keep(file.id).catch((err: unknown) => console.warn(`[simul] could not keep ${file.id} on the list:`, err));
     }
     if (build !== null) {
-      void this.builds?.observe(file.id, built.brief).catch((err: unknown) => console.warn(`[atrium] build evidence for ${file.id}:`, err));
+      void this.builds?.observe(file.id, built.brief).catch((err: unknown) => console.warn(`[simul] build evidence for ${file.id}:`, err));
     }
     const next: Slot = {
       file: { ...file, mtimeMs: st.mtimeMs },

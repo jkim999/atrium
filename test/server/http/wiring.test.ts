@@ -67,7 +67,7 @@ describe('wiring in startServer', () => {
   it('a new session is navigable as soon as POST /sessions answers', async () => {
     s = await startRunServer({ standard: false });
     const res = await s.api('/api/sessions', { body: { cwd: s.cwd, prompt: 'hello there' } });
-    expect(res.body.data).toMatchObject({ origin: 'atrium', live: 'atrium', title: 'hello there', unseenStations: 0 });
+    expect(res.body.data).toMatchObject({ origin: 'simul', live: 'simul', title: 'hello there', unseenStations: 0 });
     const d = await s.api(`/api/sessions/${res.body.data.id}`);
     expect(d.status).toBe(200);
     expect(d.body.data.entry.id).toBe(res.body.data.id);
@@ -106,7 +106,7 @@ describe('wiring in startServer', () => {
     expect(chip).toMatchObject({ type: 'user', kind: 'canvas' });
   });
 
-  it('feedback to a session not running in Atrium is 409 not_running', async () => {
+  it('feedback to a session not running in Simul is 409 not_running', async () => {
     s = await startRunServer();
     const id = s.ids.plain;
     await s.api(`/api/sessions/${id}/continue`, { body: {} });

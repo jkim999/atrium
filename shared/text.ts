@@ -20,3 +20,11 @@ const CONTROL_RE = /[\u0000-\u0008\u000B-\u001F\u007F]/g;
 export function stripControl(s: string): string {
   return s.replace(CONTROL_RE, '');
 }
+
+/** The canvas server's tools; transcripts from before 2026-12-31 name it by Simul's old name. */
+const CANVAS_TOOL_RE = /^mcp__(?:simul|atrium)__/;
+
+/** The canvas tool a tool call names (`draw_plan`), or null when it is some other tool. */
+export function canvasToolOf(name: string): string | null {
+  return CANVAS_TOOL_RE.test(name) ? name.replace(CANVAS_TOOL_RE, '') : null;
+}

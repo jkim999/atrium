@@ -34,7 +34,7 @@ function makeHub(over: Partial<HubOptions> = {}): RunnerHub {
   hub = new RunnerHub({
     driver: new FakeDriver({ claudeHome: homes.claudeHome, stepMs: 3, slowMs: 600 }),
     index: { get: (id) => (Object.values(ids).includes(id) ? entry(id) : null), touch: async (id) => void touched.push(id) },
-    state: { addAtriumSession: async () => true },
+    state: { addSimulSession: async () => true },
     claudeHome: homes.claudeHome,
     childPids: async () => new Set(),
     ...over,
@@ -124,7 +124,7 @@ describe('RunnerHub', () => {
     await h.continue(ids.plain);
     await h.send(ids.plain, 'go slow');
     expect(await code(h.continue(ids.command))).toBe('too_many_running');
-    expect(await code(h.create({ cwd: homes.atriumHome, prompt: 'x' }))).toBe('too_many_running');
+    expect(await code(h.create({ cwd: homes.simulHome, prompt: 'x' }))).toBe('too_many_running');
     expect(await code(h.fork(ids.plain, 'go'))).toBe('too_many_running');
   });
 
@@ -164,7 +164,7 @@ describe('RunnerHub', () => {
       oneShot: async () => '',
     };
     const h = makeHub({ driver: silent, initTimeoutMs: 30 });
-    expect(await code(h.create({ cwd: homes.atriumHome, prompt: 'x' }))).toBe('start_timeout');
+    expect(await code(h.create({ cwd: homes.simulHome, prompt: 'x' }))).toBe('start_timeout');
     expect(h.size).toBe(0);
     const h2 = makeHub({ driver: new FakeDriver({ claudeHome: homes.claudeHome, stepMs: 1 }) });
     expect(await code(h2.fork('abababab-abab-4bab-8bab-abababababab', 'go'))).toBe('not_found');

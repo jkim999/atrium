@@ -15,7 +15,7 @@ async function briefOf(name: StandardName, over: Over = {}): Promise<Brief> {
   const { chain, unreadable } = await loadStandard(homes(), name);
   return buildBrief({
     sessionId: STANDARD_IDS[name], chain, unreadable, seenUuid: null, live: null,
-    pending: null, summary: null, originAtrium: false, ...over,
+    pending: null, summary: null, originSimul: false, ...over,
   });
 }
 
@@ -23,7 +23,7 @@ function briefFrom(b: TranscriptBuilder, over: Over = {}): Brief {
   const { chain } = fromBuilder(b);
   return buildBrief({
     sessionId: STANDARD_IDS.plain, chain, unreadable: 0, seenUuid: null, live: null,
-    pending: null, summary: null, originAtrium: false, ...over,
+    pending: null, summary: null, originSimul: false, ...over,
   });
 }
 
@@ -42,18 +42,18 @@ describe('deriveAttention — spec §6.2 rows', () => {
     ]);
   });
 
-  it('row 1: Atrium-run with pending permission → needs_you, the hub\'s sentence as given', async () => {
+  it('row 1: Simul-run with pending permission → needs_you, the hub\'s sentence as given', async () => {
     const pending = { kind: 'permission' as const, text: 'Wants to run `rm -rf build`' };
-    const brief = await briefOf('plain', { live: { busy: true }, pending, originAtrium: true });
-    const out = derive(brief, { live: 'atrium', busy: true });
+    const brief = await briefOf('plain', { live: { busy: true }, pending, originSimul: true });
+    const out = derive(brief, { live: 'simul', busy: true });
     expect(out).toMatchObject({ attention: 'needs_you', standingSource: 'pending' });
     expect(out.standing).toBe('Wants to run `rm -rf build`');
   });
 
-  it('row 1: Atrium-run with a pending question → "Asked: …"', async () => {
+  it('row 1: Simul-run with a pending question → "Asked: …"', async () => {
     const pending = { kind: 'question' as const, text: 'Ship it?' };
-    const brief = await briefOf('plain', { live: { busy: true }, pending, originAtrium: true });
-    expect(derive(brief, { live: 'atrium', busy: true }).standing).toBe('Asked: Ship it?');
+    const brief = await briefOf('plain', { live: { busy: true }, pending, originSimul: true });
+    expect(derive(brief, { live: 'simul', busy: true }).standing).toBe('Asked: Ship it?');
   });
 
   it('row 2: apiError → failed "Stopped on an error"', async () => {
@@ -68,7 +68,7 @@ describe('deriveAttention — spec §6.2 rows', () => {
     const brief = await briefOf('plain', { live: { busy: true } });
     const out = derive(brief, { live: 'external', busy: true, lastToolSummary: 'npm test' });
     expect(out).toMatchObject({ attention: 'working', standingSource: 'activity', standing: 'Working — Util updated.' });
-    expect(derive(brief, { live: 'atrium', busy: true }).standing).toMatch(/^Working — /);
+    expect(derive(brief, { live: 'simul', busy: true }).standing).toMatch(/^Working — /);
   });
 
   it('row 3: before Claude has said anything, the tool call it is on, as code with its * kept', () => {
@@ -121,18 +121,18 @@ describe('deriveAttention — spec §6.2 rows', () => {
     expect(out.standingSource).toBe('question');
   });
 
-  it('row 5: Atrium-origin, unseen, last text ends in "?" → inferred; seen → quiet', () => {
+  it('row 5: Simul-origin, unseen, last text ends in "?" → inferred; seen → quiet', () => {
     const b = transcript().human('Refactor the parser').say('I split it in two. **Should I** also rename the module?');
-    const unseen = derive(briefFrom(b, { originAtrium: true }));
+    const unseen = derive(briefFrom(b, { originSimul: true }));
     expect(unseen).toMatchObject({ attention: 'needs_you', standingSource: 'inferred' });
     expect(unseen.standing).toBe('Asked: Should I also rename the module?');
-    const last = briefFrom(b, { originAtrium: true }).stations[0]?.uuid ?? null;
-    const seen = derive(briefFrom(b, { originAtrium: true, seenUuid: last }));
+    const last = briefFrom(b, { originSimul: true }).stations[0]?.uuid ?? null;
+    const seen = derive(briefFrom(b, { originSimul: true, seenUuid: last }));
     expect(seen.attention).toBe('quiet');
   });
 
   it('row 6: unseen, no question → ready "Finished — label"; summary headline wins', async () => {
-    const brief = await briefOf('plain', { originAtrium: true });
+    const brief = await briefOf('plain', { originSimul: true });
     const out = derive(brief);
     expect(out).toMatchObject({ attention: 'ready', standingSource: 'label', standing: 'Finished — Util updated.' });
     const withSummary = derive({ ...brief, summary: summaryFor(brief) });
@@ -140,7 +140,7 @@ describe('deriveAttention — spec §6.2 rows', () => {
   });
 
   it('row 6: unseen recap session → ready from the recap', async () => {
-    const brief = await briefOf('recap', { originAtrium: true });
+    const brief = await briefOf('recap', { originSimul: true });
     const out = derive(brief);
     expect(out).toMatchObject({ attention: 'ready', standingSource: 'recap', standingAt: brief.recap?.at });
   });
@@ -177,7 +177,7 @@ describe('fix round 3: fallback standing is what Claude last said', () => {
     expect(derive(briefFrom(b))).toMatchObject({
       attention: 'quiet', standingSource: 'label', standing: 'Ok. The snapshot is written to disk now.',
     });
-    expect(derive(briefFrom(b, { originAtrium: true }))).toMatchObject({
+    expect(derive(briefFrom(b, { originSimul: true }))).toMatchObject({
       attention: 'ready', standing: 'Finished — Ok. The snapshot is written to disk now.',
     });
   });
@@ -201,7 +201,7 @@ describe('fix round 3: fallback standing is what Claude last said', () => {
     expect(brief.stations[0]?.replyExcerpt.endsWith('Shall I apply it?')).toBe(true);
     expect(derive(brief)).toMatchObject({ attention: 'quiet', standing: 'The migration plan is ready.' });
     const one = transcript().human('go').say(`${'word '.repeat(150)}and then shall I apply it?`);
-    const asked = derive(briefFrom(one, { originAtrium: true }));
+    const asked = derive(briefFrom(one, { originSimul: true }));
     expect(asked.standingSource).toBe('inferred');
     expect(asked.standing).not.toContain(' … ');
     expect(asked.standing.startsWith('Asked: word')).toBe(true);
@@ -224,32 +224,32 @@ describe('standing sentences are display-safe', () => {
 
   it('standing ≤ 140 chars on long questions and errors', () => {
     const q = `Should I ${'really '.repeat(60)}do it?`;
-    const out = derive(briefFrom(transcript().human('go').say(q), { originAtrium: true }));
+    const out = derive(briefFrom(transcript().human('go').say(q), { originSimul: true }));
     expect(out.standingSource).toBe('inferred');
     expect(out.standing.length).toBeLessThanOrEqual(140);
     const pending = { kind: 'permission' as const, text: `echo ${'y'.repeat(500)}` };
-    const p = derive(briefFrom(transcript().human('go'), { pending, live: { busy: true } }), { live: 'atrium', busy: true });
+    const p = derive(briefFrom(transcript().human('go'), { pending, live: { busy: true } }), { live: 'simul', busy: true });
     expect(p.standing.length).toBeLessThanOrEqual(140);
   });
 
   it('inferred uses the last sentence that ends in "?"', () => {
     const b = transcript().human('go').say('Done with step one! Tests pass. Want me to open a PR?');
-    expect(derive(briefFrom(b, { originAtrium: true })).standing).toBe('Asked: Want me to open a PR?');
+    expect(derive(briefFrom(b, { originSimul: true })).standing).toBe('Asked: Want me to open a PR?');
   });
 });
 
 describe('a driver failure the hub reported', () => {
   it('makes the session failed with the hub message, until the hub clears it', async () => {
     const brief = await briefOf('plain', { seenUuid: null });
-    const failed = derive(brief, { live: 'atrium', failed: 'Claude Code stopped unexpectedly.' });
+    const failed = derive(brief, { live: 'simul', failed: 'Claude Code stopped unexpectedly.' });
     expect(failed).toMatchObject({ attention: 'failed', standingSource: 'error' });
     expect(failed.standing).toBe('Stopped on an error: Claude Code stopped unexpectedly.');
-    expect(derive(brief, { live: 'atrium', failed: null }).attention).not.toBe('failed');
+    expect(derive(brief, { live: 'simul', failed: null }).attention).not.toBe('failed');
   });
 
   it('a pending permission still outranks it', async () => {
     const brief = await briefOf('plain', { pending: { kind: 'permission', text: 'npm test' } });
-    expect(derive(brief, { live: 'atrium', failed: 'boom' }).attention).toBe('needs_you');
+    expect(derive(brief, { live: 'simul', failed: 'boom' }).attention).toBe('needs_you');
   });
 });
 
@@ -292,7 +292,7 @@ describe('a turn that was cut short reads as cut short', () => {
     expect(derive(briefFrom(b))).toEqual({
       attention: 'quiet', standing: 'Interrupted — Working through it carefully now.', standingSource: 'label',
     });
-    expect(derive(briefFrom(b, { originAtrium: true }))).toEqual({
+    expect(derive(briefFrom(b, { originSimul: true }))).toEqual({
       attention: 'ready', standing: 'Interrupted — Working through it carefully now.', standingSource: 'label',
     });
   });
@@ -307,8 +307,8 @@ describe('a turn that was cut short reads as cut short', () => {
 
   it('interrupted does not outrank the rows above it', () => {
     const brief = briefFrom(transcript().human('go').say('On it.').interrupt(), { live: { busy: true } });
-    expect(derive(brief, { live: 'atrium', busy: true }).attention).toBe('working');
-    expect(derive(brief, { live: 'atrium', failed: 'boom' }).attention).toBe('failed');
+    expect(derive(brief, { live: 'simul', busy: true }).attention).toBe('working');
+    expect(derive(brief, { live: 'simul', failed: 'boom' }).attention).toBe('failed');
   });
 
   it('not live, chain ends on an unanswered tool call → last station interrupted, "Cut off while waiting to run …"', () => {
@@ -317,7 +317,7 @@ describe('a turn that was cut short reads as cut short', () => {
     expect(brief.stations.at(-1)?.outcome).toBe('interrupted');
     const out = derive(brief, { lastToolPendingSince: NOW - 60_000, lastToolName: 'Bash', lastToolSummary: 'npm test' });
     expect(out).toEqual({ attention: 'quiet', standing: 'Cut off while waiting to run `npm test`', standingSource: 'label' });
-    expect(derive(briefFrom(b, { originAtrium: true }), { lastToolName: 'Bash', lastToolSummary: 'npm test' }))
+    expect(derive(briefFrom(b, { originSimul: true }), { lastToolName: 'Bash', lastToolSummary: 'npm test' }))
       .toMatchObject({ attention: 'ready', standing: 'Cut off while waiting to run `npm test`' });
   });
 

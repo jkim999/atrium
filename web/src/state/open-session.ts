@@ -40,7 +40,7 @@ type Data = {
   permissions: PermissionRequest[];
   resolutions: Record<string, Resolution>;
   summaryState: SummaryState;
-  /** What the turn Atrium is running is doing, as it streams; null between turns and for sessions run elsewhere. */
+  /** What the turn Simul is running is doing, as it streams; null between turns and for sessions run elsewhere. */
   activity: TurnActivity | null;
 };
 
@@ -128,7 +128,7 @@ const TimelinePageSchema = TimelineItemSchema.array();
 function checked<T>(schema: { safeParse(value: unknown): { success: true; data: T } | { success: false } }, value: unknown): T {
   const parsed = schema.safeParse(value);
   if (parsed.success) return parsed.data;
-  throw new ApiError({ code: 'bad_response', message: "Atrium's server sent a session the app could not read.", status: 200 });
+  throw new ApiError({ code: 'bad_response', message: "Simul's server sent a session the app could not read.", status: 200 });
 }
 
 async function fetchPage(id: string, before?: string): Promise<TimelineItem[]> {

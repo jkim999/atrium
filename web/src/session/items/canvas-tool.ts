@@ -1,8 +1,7 @@
-/** Reads a call to one of Atrium's canvas tools (`mcp__atrium__*`) into what the conversation shows. */
+/** Reads a call to one of Simul's canvas tools (`mcp__simul__*`) into what the conversation shows. */
 import type { VisualKind } from '@shared/schema';
+import { canvasToolOf } from '@shared/text';
 import type { ToolCall } from '../groups';
-
-export const CANVAS_TOOL_PREFIX = 'mcp__atrium__';
 
 export type CanvasToolInfo = {
   action: 'draw' | 'update' | 'read' | 'other';
@@ -35,11 +34,11 @@ function field(input: unknown, key: string): string | null {
 }
 
 export function isCanvasTool(item: { name: string }): boolean {
-  return item.name.startsWith(CANVAS_TOOL_PREFIX);
+  return canvasToolOf(item.name) !== null;
 }
 
 export function readCanvasTool(item: ToolCall): CanvasToolInfo {
-  const tool = item.name.slice(CANVAS_TOOL_PREFIX.length);
+  const tool = canvasToolOf(item.name) ?? item.name;
   const kind = KINDS.find((k) => tool === `draw_${k}`) ?? null;
   const action = kind ? 'draw' : tool === 'update_visual' ? 'update' : tool === 'read_canvas' ? 'read' : 'other';
   const fromSummary = item.summary.startsWith(SUMMARY_PREFIX) ? item.summary.slice(SUMMARY_PREFIX.length) : null;

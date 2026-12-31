@@ -11,7 +11,7 @@ import { Line } from './Line';
 import { Age } from './age';
 import { useStationDetails } from './station-details';
 
-/* A standing sentence is tagged when a model wrote it or Atrium inferred it (spec §6.2). */
+/* A standing sentence is tagged when a model wrote it or Simul inferred it (spec §6.2). */
 const TAGGED: Partial<Record<StandingSource, string>> = { recap: 'recap', summary: 'summary', inferred: 'inferred' };
 const TAG_TITLES: Record<string, string> = {
   recap: "From Claude Code's own recap of the session",

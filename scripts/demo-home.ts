@@ -1,12 +1,12 @@
 /**
- * A synthetic Claude home (and Atrium home) for `npm run demo` and the end-to-end tests:
+ * A synthetic Claude home (and Simul home) for `npm run demo` and the end-to-end tests:
  * the standard fixture sessions plus four richer invented ones that make the Network look
  * like a working day. Everything here is invented; nothing comes from a real transcript.
  *
  *   tsx scripts/demo-home.ts            -> creates a temp root, prints its path
  *   tsx scripts/demo-home.ts <root>     -> writes into <root> (created if missing)
  *
- * The root holds `claude/` (use as ATRIUM_CLAUDE_HOME) and `atrium/` (use as ATRIUM_HOME).
+ * The root holds `claude/` (use as SIMUL_CLAUDE_HOME) and `simul/` (use as SIMUL_HOME).
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -146,7 +146,7 @@ function demoRepo(root: string, name: string): { dir: string; base: string; hash
   writeFileSync(join(dir, 'src', 'limiter.js'), LIMITER_BEFORE);
   writeFileSync(join(dir, 'docs', 'specs', 'retry-after-design.md'), '# Retry-After\n\nA caller over the limit is refused before the handler runs, and told when to retry.\n');
   git('add', '-A');
-  git('-c', 'user.name=Atrium demo', '-c', 'user.email=demo@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
+  git('-c', 'user.name=Simul demo', '-c', 'user.email=demo@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
   writeFileSync(join(dir, 'src', 'limiter.js'), LIMITER_AFTER);
   const base = git('rev-parse', 'HEAD');
   // The same hash `diffSince` gives this change (no untracked files), so a review written here is not outdated.
@@ -176,7 +176,7 @@ export function writeBuildSession(
 }
 
 /** The demo's build: tracked, and reviewed once with findings waiting, so the Network opens with a review to triage. */
-function writeDemoBuild(root: string, atriumHome: string, now: number): void {
+function writeDemoBuild(root: string, simulHome: string, now: number): void {
   const { cwd, base, hash } = writeBuildSession(root, DEMO_IDS.build, DEMO_TITLES.build, now, 'harbor-gateway');
   const build: Build = {
     id: DEMO_BUILD_ID, title: DEMO_TITLES.build, cwd, baseRef: base, sessionIds: [DEMO_IDS.build], specPath: null, planPath: null,
@@ -189,7 +189,7 @@ function writeDemoBuild(root: string, atriumHome: string, now: number): void {
     status: 'done', startedAt: now - 12 * MINUTE, endedAt: now - 11 * MINUTE, verdict: reply.verdict, summary: reply.summary,
     findings: reply.findings.map((f, i) => ({ ...f, id: `demo-finding-${i + 1}`, state: 'open' as const })), outdated: false,
   };
-  const dir = join(atriumHome, 'builds', DEMO_BUILD_ID);
+  const dir = join(simulHome, 'builds', DEMO_BUILD_ID);
   mkdirSync(join(dir, 'reviews'), { recursive: true });
   writeFileSync(join(dir, 'build.json'), JSON.stringify(BuildSchema.parse(build), null, 2));
   writeFileSync(join(dir, 'reviews', `${DEMO_REVIEW_ID}.json`), JSON.stringify(ReviewSchema.parse(review), null, 2));
@@ -202,7 +202,7 @@ export function writeLeftQuestion(claudeHome: string, id: string, title: string,
 
 /**
  * A session run in a terminal whose one turn ended a second before `now`, under an id and title
- * of the caller's choosing: written while Atrium is running, it is a turn that finished while it
+ * of the caller's choosing: written while Simul is running, it is a turn that finished while it
  * watched. (The builder stamps its four entries ten seconds apart.)
  */
 export function writeFinishedInTerminal(claudeHome: string, id: string, title: string, now: number = Date.now()): void {
@@ -214,23 +214,23 @@ export function writeFinishedInTerminal(claudeHome: string, id: string, title: s
     .write(claudeHome, id);
 }
 
-/** Write the demo sessions and Atrium state under `root`; returns the two homes. */
-export function writeDemoHome(root: string, now: number = Date.now()): { claudeHome: string; atriumHome: string } {
+/** Write the demo sessions and Simul state under `root`; returns the two homes. */
+export function writeDemoHome(root: string, now: number = Date.now()): { claudeHome: string; simulHome: string } {
   const claudeHome = join(root, 'claude');
-  const atriumHome = join(root, 'atrium');
+  const simulHome = join(root, 'simul');
   mkdirSync(claudeHome, { recursive: true });
-  mkdirSync(atriumHome, { recursive: true });
+  mkdirSync(simulHome, { recursive: true });
   standardHome(claudeHome);
   question(now).write(claudeHome, DEMO_IDS.question);
   failed(now).write(claudeHome, DEMO_IDS.failed);
   quiet(now).write(claudeHome, DEMO_IDS.quiet);
   const docs = unseen(now);
   docs.write(claudeHome, DEMO_IDS.unseen);
-  writeDemoBuild(root, atriumHome, now);
-  // Run in Atrium, last looked at after its second turn: three turns are unseen.
+  writeDemoBuild(root, simulHome, now);
+  // Run in Simul, last looked at after its second turn: three turns are unseen.
   const state = {
     seen: { [DEMO_IDS.unseen]: { at: now - 100 * MINUTE, stationUuid: docs.uuids[1] } },
-    atriumSessions: [DEMO_IDS.unseen],
+    simulSessions: [DEMO_IDS.unseen],
     pins: [],
     archived: [],
     // Off: the fake driver's summary is the same filler sentence for every session, and it would
@@ -238,13 +238,13 @@ export function writeDemoHome(root: string, now: number = Date.now()): { claudeH
     // Brief still shows one on request.
     settings: { autoSummary: false },
   };
-  writeFileSync(join(atriumHome, 'state.json'), JSON.stringify(state, null, 2));
-  return { claudeHome, atriumHome };
+  writeFileSync(join(simulHome, 'state.json'), JSON.stringify(state, null, 2));
+  return { claudeHome, simulHome };
 }
 
 function main(): void {
   const arg = process.argv[2];
-  const root = arg === undefined ? mkdtempSync(join(tmpdir(), 'atrium-demo-')) : resolve(arg);
+  const root = arg === undefined ? mkdtempSync(join(tmpdir(), 'simul-demo-')) : resolve(arg);
   mkdirSync(root, { recursive: true });
   writeDemoHome(root);
   process.stdout.write(`${root}\n`);

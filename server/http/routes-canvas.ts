@@ -129,7 +129,7 @@ export function registerCanvasRoutes(app: Hono, deps: CanvasRouteDeps): void {
     if (!found) throw noVisual();
     const action = checkAction(found, body.action);
     if (!hub.has(sessionId)) {
-      throw new HttpError(409, 'not_running', 'This session is not running in Atrium, so Claude cannot be sent a message.');
+      throw new HttpError(409, 'not_running', 'This session is not running in Simul, so Claude cannot be sent a message.');
     }
     const visual = await applyAction(canvas, sessionId, found, action);
     let uuid: string;

@@ -98,7 +98,7 @@ describe('sessions store', () => {
   });
 
   it('titles the document with the needs-you count', () => {
-    expect(document.title).toBe('Atrium');
+    expect(document.title).toBe('Simul');
     const entries = [
       makeEntry({ attention: 'needs_you' }),
       makeEntry({ attention: 'needs_you' }),
@@ -106,9 +106,9 @@ describe('sessions store', () => {
       makeEntry({ attention: 'working' }),
     ];
     store().apply({ type: 'sessions.changed', entries, removed: [] });
-    expect(document.title).toBe('(2) Atrium');
+    expect(document.title).toBe('(2) Simul');
     store().apply({ type: 'sessions.changed', entries: [], removed: entries.map((e) => e.id) });
-    expect(document.title).toBe('Atrium');
+    expect(document.title).toBe('Simul');
   });
 
   it('load() fetches the index with the active includes and replaces entries', async () => {

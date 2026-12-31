@@ -10,7 +10,7 @@ const diagram = (n: number) => ({ nodes: Array.from({ length: n }, (_, i) => nod
 
 const mark = (i: number) => ({ uuid: `u${i}`, index: i, outcome: 'done' as const, seen: true, kind: 'prompt' as const });
 const entry = (tail: number) => ({
-  id: 'a', title: 't', cwd: '/x', project: 'x', createdAt: 1, updatedAt: 2, sortAt: 2, origin: 'atrium' as const,
+  id: 'a', title: 't', cwd: '/x', project: 'x', createdAt: 1, updatedAt: 2, sortAt: 2, origin: 'simul' as const,
   live: 'none' as const, attention: 'quiet' as const, standing: 's', standingSource: 'label' as const,
   stationCount: tail, unseenStations: 0, tail: Array.from({ length: tail }, (_, i) => mark(i)),
   pinned: false, archived: false,

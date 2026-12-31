@@ -64,14 +64,14 @@ describe('app shell', () => {
   it('asks for the launch link when the tab has no token', () => {
     sessionStorage.clear();
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'Open Atrium from the link printed in your terminal' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Open Simul from the link printed in your terminal' })).toBeInTheDocument();
     expect(get).not.toHaveBeenCalled();
   });
 
   it('loads the index and routes / to the Network and /s/:id to the session', async () => {
     const { unmount } = renderAt('/');
     expect(await screen.findByText('Upload worker')).toBeInTheDocument();
-    expect(document.title).toBe('(1) Atrium');
+    expect(document.title).toBe('(1) Simul');
     unmount();
     const id = Object.keys(useSessions.getState().entries)[0]!;
     renderAt(`/s/${id}`);
@@ -84,7 +84,7 @@ describe('app shell', () => {
     expect(screen.queryByRole('alert')).toBeNull();
 
     act(() => socket.setStatus('down'));
-    expect(screen.getByRole('alert')).toHaveTextContent("Can't reach Atrium's server. Showing the last data.");
+    expect(screen.getByRole('alert')).toHaveTextContent("Can't reach Simul's server. Showing the last data.");
     expect(screen.getByText('Upload worker')).toBeInTheDocument();
 
     get.mockClear();
@@ -107,7 +107,7 @@ describe('app shell', () => {
   it('falls back to the launch-link page when the server refuses the token', async () => {
     get.mockRejectedValue(new ApiError({ code: 'unauthorized', message: 'Bad token.', status: 401 }));
     renderAt('/');
-    expect(await screen.findByRole('heading', { name: 'Open Atrium from the link printed in your terminal' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Open Simul from the link printed in your terminal' })).toBeInTheDocument();
   });
 
   it('explains an unknown address and links home', () => {

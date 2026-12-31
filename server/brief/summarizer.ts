@@ -1,6 +1,6 @@
 import type { Brief, ServerEvent, SessionEntry, Summary } from '../../shared/schema';
 import type { SessionIndex } from '../index/session-index';
-import type { AtriumState } from '../store/state';
+import type { SimulState } from '../store/state';
 import { parseReply, summaryPrompt } from './summary-prompt';
 
 export { summaryPrompt, parseReply, firstObject } from './summary-prompt';
@@ -18,7 +18,7 @@ export interface SummarySockets {
 
 export type SummarizerOptions = {
   oneShot: OneShot;
-  state: AtriumState;
+  state: SimulState;
   index: SessionIndex;
   sockets: SummarySockets;
   now?: () => number;

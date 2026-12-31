@@ -1,6 +1,6 @@
 /**
  * Desktop notifications for the moments a session wants the owner back: it needs them, it
- * stopped on an error, or it finished a turn. Shown only while Atrium is not the focused window;
+ * stopped on an error, or it finished a turn. Shown only while Simul is not the focused window;
  * with the tab in front, the Network already says it. Off until the owner turns it on, since the
  * browser asks for permission and that has to follow a click.
  */
@@ -8,7 +8,7 @@ import type { SessionEntry } from '@shared/schema';
 import { create } from 'zustand';
 import { type SessionsState, useSessions } from './sessions';
 
-export const NOTIFY_KEY = 'atrium.notify';
+export const NOTIFY_KEY = 'simul.notify';
 /** A turn counts as finished once the session has stayed idle this long (the busy flag can flicker). */
 export const FINISH_SETTLE_MS = 5000;
 

@@ -199,7 +199,7 @@ describe('maybeAutoSummarize', () => {
 describe('summaryPrompt', () => {
   it('lists every station uuid, marks the new ones and states the contract', async () => {
     s = await startTestServer();
-    await s.state.addAtriumSession(s.ids.plain);
+    await s.state.addSimulSession(s.ids.plain);
     await s.state.markSeen(s.ids.plain, (await brief(s.ids.plain)).stations[0]!.uuid);
     await s.index.refresh(s.ids.plain);
     const b = await brief(s.ids.plain);

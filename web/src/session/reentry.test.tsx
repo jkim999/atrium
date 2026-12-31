@@ -207,18 +207,18 @@ describe('re-entry', () => {
 
     it('opens on the Brief when nothing is drawn, even if the Canvas was the last tab chosen', async () => {
       h = sessionHarness(unseen(), turns());
-      localStorage.setItem('atrium.panel', JSON.stringify({ tab: 'canvas' }));
+      localStorage.setItem('simul.panel', JSON.stringify({ tab: 'canvas' }));
       await h.show();
       expect(tab('Brief').getAttribute('aria-selected')).toBe('true');
       h.restore();
       h = sessionHarness({ ...unseen(), visuals: [makeVisual(unseen().entry.id, 'v_1', 'Plan')] }, turns());
-      localStorage.setItem('atrium.panel', JSON.stringify({ tab: 'canvas' }));
+      localStorage.setItem('simul.panel', JSON.stringify({ tab: 'canvas' }));
       await h.show();
       const tabs = screen.getAllByRole('tab', { name: /Canvas/ });
       expect(tabs[tabs.length - 1]?.getAttribute('aria-selected')).toBe('true');
     });
 
-    it('an Atrium-run question can be answered in the Brief, in step with the card in the conversation', async () => {
+    it('a Simul-run question can be answered in the Brief, in step with the card in the conversation', async () => {
       const user = userEvent.setup();
       const detail = makeDetail({ brief: { pending: { kind: 'question', text: 'Which database should it use?' } } });
       const request = makeRequest(detail.entry.id, { kind: 'question', toolName: 'AskUserQuestion', inputSummary: 'AskUserQuestion', input: QUESTION, questions: QUESTION.questions, allowAlways: false });
@@ -384,7 +384,7 @@ describe('the panel tab the app brings forward', () => {
     await h.show();
     act(() => canvasFor(detail.entry.id).hydrate(withVisual.visuals));
     expect(screen.getByRole('tab', { name: /Canvas/ }).getAttribute('aria-selected')).toBe('true');
-    expect(JSON.parse(localStorage.getItem('atrium.panel') ?? '{"tab":"brief"}').tab).toBe('brief');
+    expect(JSON.parse(localStorage.getItem('simul.panel') ?? '{"tab":"brief"}').tab).toBe('brief');
   });
 
   it('is remembered when the owner picks it themselves', async () => {
@@ -392,6 +392,6 @@ describe('the panel tab the app brings forward', () => {
     h = sessionHarness(makeDetail(), []);
     await h.show();
     await user.click(screen.getByRole('tab', { name: /Canvas/ }));
-    expect(JSON.parse(localStorage.getItem('atrium.panel') ?? '{}').tab).toBe('canvas');
+    expect(JSON.parse(localStorage.getItem('simul.panel') ?? '{}').tab).toBe('canvas');
   });
 });

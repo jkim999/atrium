@@ -4,7 +4,7 @@
  * thinking → `${message.id}:h${k}`; notice → `${uuid}:n`.
  */
 import type { TimelineItem } from '../../shared/schema';
-import { collapseWhitespace, truncateWords } from '../../shared/text';
+import { canvasToolOf, collapseWhitespace, truncateWords } from '../../shared/text';
 import type { RawEntry } from '../claude/transcript';
 import { displayText } from './ansi';
 import { collapseNoticeRuns, localOutput, suppressedCompactEchoes } from './notices';
@@ -16,7 +16,6 @@ import {
 export const RESULT_CAP = 4000;
 const BASH_MAX = 80;
 const PATH_MAX = 60;
-const CANVAS_TOOL_PREFIX = 'mcp__atrium__';
 type ToolItem = Extract<TimelineItem, { type: 'tool' }>;
 /** Mutable accumulator, created and consumed inside one `entriesToTimeline` call. */
 type State = {
@@ -63,8 +62,9 @@ export function toolSummary(name: string, input: unknown): string {
     }
     if (name === 'Grep' || name === 'Glob') return field(input, 'pattern');
     if (name === 'Agent' || name === 'Task') return field(input, 'description');
-    if (name.startsWith(CANVAS_TOOL_PREFIX)) {
-      return `canvas: ${field(input, 'title') ?? name.slice(CANVAS_TOOL_PREFIX.length)}`;
+    const canvasTool = canvasToolOf(name);
+    if (canvasTool !== null) {
+      return `canvas: ${field(input, 'title') ?? canvasTool}`;
     }
     return null;
   };

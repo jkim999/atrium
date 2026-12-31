@@ -1,5 +1,5 @@
 /**
- * Temp Claude/Atrium homes and the standard set of synthetic sessions.
+ * Temp Claude/Simul homes and the standard set of synthetic sessions.
  *
  * standardHome(claudeHome) writes these sessions (ids fixed, see STANDARD_IDS).
  * Counts are exact; later tests assert against them. "H" = human turns (`.human()`).
@@ -42,15 +42,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type TranscriptBuilder, transcript } from './builder';
 
-export type Homes = { claudeHome: string; atriumHome: string; cleanup: () => void };
+export type Homes = { claudeHome: string; simulHome: string; cleanup: () => void };
 
 export function makeHomes(): Homes {
-  const root = mkdtempSync(join(tmpdir(), 'atrium-test-'));
+  const root = mkdtempSync(join(tmpdir(), 'simul-test-'));
   const claudeHome = join(root, 'claude');
-  const atriumHome = join(root, 'atrium');
+  const simulHome = join(root, 'simul');
   mkdirSync(claudeHome, { recursive: true });
-  mkdirSync(atriumHome, { recursive: true });
-  return { claudeHome, atriumHome, cleanup: () => rmSync(root, { recursive: true, force: true }) };
+  mkdirSync(simulHome, { recursive: true });
+  return { claudeHome, simulHome, cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }
 
 export const STANDARD_IDS = {

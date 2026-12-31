@@ -35,7 +35,7 @@ describe('static files', () => {
   });
 
   it('says how to build when dist/web is missing, while the API still works', async () => {
-    s = await startTestServer({ webRoot: '/nonexistent/atrium-web' });
+    s = await startTestServer({ webRoot: '/nonexistent/simul-web' });
     const r = await s.raw('/');
     expect(r.status).toBe(404);
     expect(r.text).toMatch(/npm run build/);

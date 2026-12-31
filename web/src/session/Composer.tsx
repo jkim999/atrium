@@ -98,7 +98,7 @@ type NoteProps = Pick<ComposerProps, 'entry' | 'onContinue' | 'onForking'> & {
   returnFocus: boolean;
 };
 
-/** Shown instead of the field when Atrium is not the one running the session. */
+/** Shown instead of the field when Simul is not the one running the session. */
 function ComposerNote({ entry, onContinue, onForking, returnFocus }: NoteProps) {
   const { busy, error, run } = useAction();
   const actions = useRef<HTMLDivElement>(null);
@@ -112,7 +112,7 @@ function ComposerNote({ entry, onContinue, onForking, returnFocus }: NoteProps) 
       <div className="ses-composer__card ses-composer__card--note">
       <p className="ses-composer__note">
         {external
-          ? `Running in a terminal${pid}. Atrium is observing.`
+          ? `Running in a terminal${pid}. Simul is observing.`
           : 'This session is not running. Continue it here, or branch off a copy.'}
       </p>
       <div className="ses-composer__actions" ref={actions}>
@@ -251,7 +251,7 @@ function ComposerField({ entry, onSend, onInterrupt }: Pick<ComposerProps, 'entr
 /** The bottom of the conversation: the last failure (if any), then the field or the note that replaces it. */
 export function Composer(props: ComposerProps) {
   const { entry, failure, retryPrompt, onSend, onInterrupt, onContinue, onFork, forking, onForking } = props;
-  const canType = entry.live === 'atrium';
+  const canType = entry.live === 'simul';
   const [closedFork, setClosedFork] = useState(false);
   const closeFork = () => {
     setClosedFork(true);

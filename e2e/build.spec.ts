@@ -115,7 +115,7 @@ test('(v) the pond shows the sessions as koi, names the one pointed at through i
   await expect(page).toHaveURL(new RegExp(`/s/${DEMO_IDS.question}`));
   await page.goBack();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('heading', { name: 'Atrium' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Simul' })).toBeVisible();
   expect(problems.console).toEqual([]);
   expect(problems.csp).toEqual([]);
 });

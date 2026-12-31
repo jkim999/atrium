@@ -31,12 +31,12 @@ async function subscribed(id: string): Promise<Array<Record<string, any>>> { // 
 }
 
 describe('creating and running a session', () => {
-  it('returns an atrium entry; the stream and GET timeline agree item for item', async () => {
+  it('returns a simul entry; the stream and GET timeline agree item for item', async () => {
     s = await startRunServer({ standard: false });
     const res = await s.api('/api/sessions', { body: { cwd: s.cwd, prompt: 'hello' } });
     expect(res.status).toBe(200);
     const entry = res.body.data;
-    expect(entry).toMatchObject({ origin: 'atrium', live: 'atrium' });
+    expect(entry).toMatchObject({ origin: 'simul', live: 'simul' });
     await idle(entry.id);
     const kinds = s.events.filter((e) => 'sessionId' in e && e.sessionId === entry.id).map((e) => e.type);
     expect(kinds.filter((kind) => kind !== 'session.activity')[0]).toBe('timeline.items');
@@ -53,7 +53,7 @@ describe('creating and running a session', () => {
   it('a subscribed socket receives items, then deltas that spell the reply', async () => {
     s = await startRunServer();
     const id = s.ids.plain;
-    expect((await s.api(`/api/sessions/${id}/continue`, { body: {} })).body.data).toMatchObject({ live: 'atrium' });
+    expect((await s.api(`/api/sessions/${id}/continue`, { body: {} })).body.data).toMatchObject({ live: 'simul' });
     const got = await subscribed(id);
     const sent = await s.api(`/api/sessions/${id}/messages`, { body: { text: 'hello' } });
     expect(sent.body.data.uuid).toMatch(/^[0-9a-f-]{36}$/);
@@ -166,7 +166,7 @@ describe('interrupts, failures, continue and fork', () => {
     const before = (await entryOf(id)).stationCount as number;
     expect((await s.api(`/api/sessions/${id}/messages`, { body: { text: 'x' } })).body.error.code).toBe('not_live');
     const cont = await s.api(`/api/sessions/${id}/continue`, { body: {} });
-    expect(cont.body.data).toMatchObject({ id, live: 'atrium' });
+    expect(cont.body.data).toMatchObject({ id, live: 'simul' });
     await s.api(`/api/sessions/${id}/messages`, { body: { text: 'one more thing' } });
     await until(async () => (await entryOf(id)).stationCount === before + 1);
   });
@@ -178,7 +178,7 @@ describe('interrupts, failures, continue and fork', () => {
     const forkId = res.body.data.id;
     expect(forkId).not.toBe(s.ids.plain);
     // The fork exists from its first message on: the source's turns plus that one.
-    expect(res.body.data).toMatchObject({ origin: 'atrium', live: 'atrium', stationCount: before + 1 });
+    expect(res.body.data).toMatchObject({ origin: 'simul', live: 'simul', stationCount: before + 1 });
     expect((await entryOf(s.ids.plain)).stationCount).toBe(before);
   });
 

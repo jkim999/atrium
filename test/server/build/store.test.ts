@@ -8,7 +8,7 @@ import { S1, S2, brief, finding, review } from './fixtures';
 
 let home: string;
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), 'atrium-builds-'));
+  home = mkdtempSync(join(tmpdir(), 'simul-builds-'));
 });
 afterEach(() => rmSync(home, { recursive: true, force: true }));
 
@@ -58,7 +58,7 @@ describe('BuildStore', () => {
     expect(store.get(made.id)?.specPath).toBe('docs/specs/a.md');
   });
 
-  it('fails a review that was running when Atrium stopped', async () => {
+  it('fails a review that was running when Simul stopped', async () => {
     const store = await open();
     const made = await store.create(input);
     await store.saveReview(review({ buildId: made.id, status: 'running', endedAt: undefined }));

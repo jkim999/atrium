@@ -10,7 +10,7 @@ const homes = useStandardHome();
 function input(loaded: Loaded, over: Partial<BriefInput> = {}): BriefInput {
   return {
     sessionId: STANDARD_IDS.plain, chain: loaded.chain, unreadable: loaded.unreadable,
-    seenUuid: null, live: null, pending: null, summary: null, originAtrium: false, ...over,
+    seenUuid: null, live: null, pending: null, summary: null, originSimul: false, ...over,
   };
 }
 
@@ -132,21 +132,21 @@ describe('buildBrief on standard sessions', () => {
 
 describe('seen state', () => {
   it('implicit seen: terminal session with no mark → all seen, delta null', async () => {
-    const b = await brief('plain', { seenUuid: null, originAtrium: false });
+    const b = await brief('plain', { seenUuid: null, originSimul: false });
     expect(b.stations.every((s) => s.seen)).toBe(true);
     expect(b.delta).toBeNull();
   });
 
-  it('Atrium-origin with no mark → everything unseen', async () => {
-    const b = await brief('plain', { seenUuid: null, originAtrium: true });
+  it('Simul-origin with no mark → everything unseen', async () => {
+    const b = await brief('plain', { seenUuid: null, originSimul: true });
     expect(b.delta).toEqual({ fromStation: 0, stations: 3, files: ['src/app.ts', 'src/util.ts'], errors: 0 });
     expect(b.stations.every((s) => !s.seen)).toBe(true);
   });
 
   it('seen mark on station 1 → only station 2 unseen', async () => {
     const loaded = await loadStandard(homes(), 'plain');
-    const s1 = buildBrief(input(loaded, { originAtrium: true })).stations[1]?.uuid ?? null;
-    const b = buildBrief(input(loaded, { originAtrium: true, seenUuid: s1 }));
+    const s1 = buildBrief(input(loaded, { originSimul: true })).stations[1]?.uuid ?? null;
+    const b = buildBrief(input(loaded, { originSimul: true, seenUuid: s1 }));
     expect(b.stations.map((s) => s.seen)).toEqual([true, true, false]);
     expect(b.delta).toEqual({ fromStation: 2, stations: 1, files: ['src/util.ts'], errors: 0 });
   });
@@ -154,7 +154,7 @@ describe('seen state', () => {
   it('terminal session: implicit seen is the later of mark and last prompt', () => {
     const b = transcript().human('one').say('a').human('two').say('b');
     const loaded = fromBuilder(b);
-    const out = buildBrief(input(loaded, { seenUuid: b.uuids[0] ?? null, originAtrium: false }));
+    const out = buildBrief(input(loaded, { seenUuid: b.uuids[0] ?? null, originSimul: false }));
     expect(out.stations.every((s) => s.seen)).toBe(true);
   });
 
@@ -164,13 +164,13 @@ describe('seen state', () => {
     // human at T0, reply at T0+10s; human at T0+20s, reply at T0+30s.
     const twoTurns = () => transcript({ start: START }).human('one').say('a').human('two').say('b');
 
-    it('is unseen when it ended after Atrium started keeping watch', () => {
+    it('is unseen when it ended after Simul started keeping watch', () => {
       const out = buildBrief(input(fromBuilder(twoTurns()), { newsSince: T0 + 25_000 }));
       expect(out.stations.map((s) => s.seen)).toEqual([true, false]);
       expect(out.delta).toMatchObject({ fromStation: 1, stations: 1 });
     });
 
-    it('is seen when it ended before Atrium started keeping watch', () => {
+    it('is seen when it ended before Simul started keeping watch', () => {
       const out = buildBrief(input(fromBuilder(twoTurns()), { newsSince: T0 + 60_000 }));
       expect(out.stations.every((s) => s.seen)).toBe(true);
       expect(out.delta).toBeNull();
@@ -212,10 +212,10 @@ describe('seen state', () => {
     });
   });
 
-  it('Atrium-run: a turn that finished after the mark on it was made is unseen again', () => {
+  it('Simul-run: a turn that finished after the mark on it was made is unseen again', () => {
     const START = '2026-11-01T10:00:00.000Z';
     const b = transcript({ start: START }).human('one').say('a');
-    const base = { originAtrium: true, seenUuid: b.uuids[0] ?? null };
+    const base = { originSimul: true, seenUuid: b.uuids[0] ?? null };
     const T0 = Date.parse(START);
     expect(buildBrief(input(fromBuilder(b), { ...base, seenAt: T0 + 5_000 })).stations.map((s) => s.seen)).toEqual([false]);
     expect(buildBrief(input(fromBuilder(b), { ...base, seenAt: T0 + 15_000 })).stations.map((s) => s.seen)).toEqual([true]);
@@ -224,13 +224,13 @@ describe('seen state', () => {
 
   it('delta errors count tool errors and error outcomes', () => {
     const b = transcript().human('go').tool('Bash', { command: 'false' }, 'exit 1', { error: true }).apiError('overloaded');
-    const out = buildBrief(input(fromBuilder(b), { originAtrium: true }));
+    const out = buildBrief(input(fromBuilder(b), { originSimul: true }));
     expect(out.stations[0]?.activity.errors).toBe(1);
     expect(out.delta?.errors).toBe(2);
   });
 
   it('unknown seenUuid without entries → nothing seen, no throw', async () => {
-    const b = await brief('plain', { originAtrium: true, seenUuid: 'ffffffff-0000-4000-8000-000000000000' });
+    const b = await brief('plain', { originSimul: true, seenUuid: 'ffffffff-0000-4000-8000-000000000000' });
     expect(b.delta?.stations).toBe(3);
   });
 
@@ -242,7 +242,7 @@ describe('seen state', () => {
     const abandoned = b.uuids[2] ?? null;
     b.rewindTo(2).human('Replacement prompt').say('New reply.');
     const loaded = fromBuilder(b);
-    const base = input(loaded, { originAtrium: true, seenUuid: abandoned });
+    const base = input(loaded, { originSimul: true, seenUuid: abandoned });
     const prompts = buildBrief(base).stations.map((s) => s.prompt);
     expect(prompts).toEqual(['First prompt', 'Second prompt', 'Replacement prompt']);
     const withEntries = buildBrief({ ...base, entries: loaded.entries });
@@ -257,7 +257,7 @@ describe('seen state', () => {
     const abandoned = loaded.entries.filter((e) => e.type === 'user')
       .find((e) => JSON.stringify(e.message).includes('abandoned'))?.uuid ?? null;
     expect(abandoned).not.toBeNull();
-    const b = buildBrief(input(loaded, { originAtrium: true, seenUuid: abandoned, entries: loaded.entries }));
+    const b = buildBrief(input(loaded, { originSimul: true, seenUuid: abandoned, entries: loaded.entries }));
     expect(b.stations.map((s) => [s.prompt, s.seen])).toEqual([['First prompt', true], ['Replacement prompt', false]]);
     expect(b.delta).toMatchObject({ fromStation: 1, stations: 1 });
   });
@@ -265,7 +265,7 @@ describe('seen state', () => {
   it('a mark on a non-station entry counts its station as seen', async () => {
     const loaded = await loadStandard(homes(), 'plain');
     const reply = loaded.chain.filter((e) => e.type === 'assistant')[0]?.uuid ?? null;
-    const b = buildBrief(input(loaded, { originAtrium: true, seenUuid: reply }));
+    const b = buildBrief(input(loaded, { originSimul: true, seenUuid: reply }));
     expect(b.stations.map((s) => s.seen)).toEqual([true, false, false]);
   });
 });

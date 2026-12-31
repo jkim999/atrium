@@ -54,7 +54,7 @@ describe('CodexReviewer', () => {
   });
 
   it('is available once Codex is signed in', async () => {
-    const home = mkdtempSync(join(tmpdir(), 'atrium-codex-'));
+    const home = mkdtempSync(join(tmpdir(), 'simul-codex-'));
     const reviewer = new CodexReviewer({ CODEX_HOME: home });
     expect(await reviewer.available()).toEqual({ ok: false, reason: NOT_SIGNED_IN });
     writeFileSync(join(home, 'auth.json'), '{}');

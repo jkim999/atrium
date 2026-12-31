@@ -210,15 +210,15 @@ describe('open-session store', () => {
     get.mockRejectedValue(new ApiError({ code: 'not_found', message: 'No such session.', status: 404 }));
     await store().open(id());
     expect(store().status).toBe('missing');
-    get.mockRejectedValue(new ApiError({ code: 'network', message: "Can't reach Atrium's server.", status: 0 }));
+    get.mockRejectedValue(new ApiError({ code: 'network', message: "Can't reach Simul's server.", status: 0 }));
     await store().open(id());
     expect(store().status).toBe('error');
-    expect(store().loadError).toBe("Can't reach Atrium's server.");
+    expect(store().loadError).toBe("Can't reach Simul's server.");
   });
 
   it('continueHere adopts the returned entry and fork returns the new one', async () => {
     await store().open(id());
-    post.mockResolvedValueOnce({ ...detail.entry, live: 'atrium', title: 'Continued' });
+    post.mockResolvedValueOnce({ ...detail.entry, live: 'simul', title: 'Continued' });
     await store().continueHere();
     expect(post).toHaveBeenCalledWith(`/sessions/${id()}/continue`, undefined);
     expect(store().detail?.entry.title).toBe('Continued');
